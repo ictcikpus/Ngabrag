@@ -1,12 +1,12 @@
-
-
 'use strict';
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const cacheName = prefix + 'eb991ca4e479';
+const release = '9a3d16c0d1d1';
+const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
-const multiplayerConfig = new URL('./firebase-config.js', scope).href;
+const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
+  .map(path => new URL(path, scope).href));
 const files = new Set([
   './index.html',
   './pwa.js',
@@ -15,16 +15,19 @@ const files = new Set([
   './manifest.webmanifest',
   './vendor/three-r128.min.js',
   './vendor/tailwind.min.js',
-  './icons/icon-180.png',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/maskable-512.png'
+  './icons/ngabrag-favicon-64.png',
+  './icons/ngabrag-logo-180.png',
+  './icons/ngabrag-logo-192.png',
+  './icons/ngabrag-logo-512.png',
+  './icons/ngabrag-logo-maskable-512.png'
 ].map(path => new URL(path, scope).href));
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache =>
-    cache.addAll([...files].map(url => new Request(url, { cache: 'reload' })))
-  ));
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    await cache.addAll([...files].map(url => new Request(url, { cache: 'reload' })));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
@@ -34,6 +37,10 @@ self.addEventListener('activate', event => {
       .map(key => caches.delete(key)));
     await self.clients.claim();
   })());
+});
+
+self.addEventListener('message', event => {
+  if (event.data === 'ngabrag-release') event.ports[0]?.postMessage(release);
 });
 
 self.addEventListener('fetch', event => {
@@ -48,7 +55,7 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     const key = isLaunch ? shell : url.href;
-    if (key === multiplayerConfig) {
+    if (refreshOnRead.has(key)) {
       try {
         const response = await fetch(new Request(request, { cache: 'no-cache' }));
         if (response.ok) {
@@ -56,13 +63,9 @@ self.addEventListener('fetch', event => {
           return response;
         }
       } catch (error) {
-        // Use the last available configuration if the network is unavailable.
+        // Fall back to the cached release while offline.
       }
     }
     return (await cache.match(key)) || fetch(request);
   })());
 });
-
-
-
-

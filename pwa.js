@@ -1,5 +1,3 @@
-
-
 'use strict';
 
 (() => {
@@ -133,16 +131,68 @@
   else window.addEventListener('load', showFirstVisitOffer, { once: true });
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-      .then(() => navigator.serviceWorker.ready)
-      .then(() => { offlineStatus.textContent = 'File game siap dimainkan offline.'; })
+    const serviceWorker = navigator.serviceWorker;
+    const pageRelease = document.querySelector('meta[name="ngabrag-release"]')?.content;
+    let registration;
+    let updatePending = false;
+    let reloading = false;
+    let lastCheck = 0;
+
+    function reloadAtTitle() {
+      if (!updatePending || reloading || document.hidden || startScreen.classList.contains('hidden') ||
+          document.querySelector('dialog[open], #modal-customize:not(.hidden)') ||
+          document.activeElement?.matches('input, textarea')) return;
+      reloading = true;
+      location.reload();
+    }
+
+    function checkControllerRelease() {
+      const controller = serviceWorker.controller;
+      if (!controller || !pageRelease) return;
+      const channel = new MessageChannel();
+      const stop = () => channel.port1.close();
+      const timeout = setTimeout(stop, 1800);
+      channel.port1.onmessage = event => {
+        clearTimeout(timeout);
+        stop();
+        if (controller !== serviceWorker.controller || typeof event.data !== 'string' || event.data === pageRelease) return;
+        updatePending = true;
+        offlineStatus.textContent = 'Pembaruan siap. Versi baru dibuka dari halaman awal.';
+        reloadAtTitle();
+      };
+      controller.postMessage('ngabrag-release', [channel.port2]);
+    }
+
+    function checkForUpdate() {
+      reloadAtTitle();
+      if (!registration || !navigator.onLine || document.hidden || Date.now() - lastCheck < 15000) return;
+      lastCheck = Date.now();
+      registration.update().catch(() => {});
+    }
+
+    serviceWorker.addEventListener('controllerchange', checkControllerRelease);
+    document.addEventListener('visibilitychange', checkForUpdate);
+    document.addEventListener('close', reloadAtTitle, true);
+    document.addEventListener('focusout', () => { if (updatePending) setTimeout(reloadAtTitle, 0); });
+    window.addEventListener('focus', checkForUpdate);
+    window.addEventListener('pageshow', checkForUpdate);
+    window.addEventListener('online', checkForUpdate);
+    setInterval(checkForUpdate, 60000);
+
+    serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(result => {
+        registration = result;
+        checkControllerRelease();
+        checkForUpdate();
+        return serviceWorker.ready;
+      })
+      .then(() => {
+        if (!updatePending) offlineStatus.textContent = 'File game siap dimainkan offline.';
+        checkControllerRelease();
+      })
       .catch(error => {
         offlineStatus.textContent = 'File offline belum siap. Muat ulang saat terhubung.';
         console.warn('Cache offline NGABRAG:', error);
       });
   }
 })();
-
-
-
-
