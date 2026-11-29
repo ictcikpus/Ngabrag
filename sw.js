@@ -2,11 +2,14 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const cacheName = prefix + 'f3ff168a2127';
+const cacheName = prefix + '8a04ca2c2333';
 const shell = new URL('./index.html', scope).href;
+const multiplayerConfig = new URL('./firebase-config.js', scope).href;
 const files = new Set([
   './index.html',
   './pwa.js',
+  './multiplayer.js',
+  './firebase-config.js',
   './manifest.webmanifest',
   './vendor/three-r128.min.js',
   './vendor/tailwind.min.js',
@@ -43,6 +46,17 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     const key = isLaunch ? shell : url.href;
+    if (key === multiplayerConfig) {
+      try {
+        const response = await fetch(new Request(request, { cache: 'no-cache' }));
+        if (response.ok) {
+          await cache.put(key, response.clone());
+          return response;
+        }
+      } catch (error) {
+        // Use the last available configuration if the network is unavailable.
+      }
+    }
     return (await cache.match(key)) || fetch(request);
   })());
 });

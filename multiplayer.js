@@ -1,0 +1,572 @@
+import { firebaseConfig } from './firebase-config.js';
+
+const sdkBase = 'https://www.gstatic.com/firebasejs/13.4.0/';
+const namespace = 'ngabragMultiplayerV1';
+const roomAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const roomCodePattern = /^[A-HJ-NP-Z2-9]{8}$/;
+const roomLifetime = 8 * 60 * 60 * 1000;
+const maxPlayers = 8;
+const sendInterval = 125;
+const heartbeatInterval = 3500;
+const presenceTimeout = 18000;
+const spawnPoints = [[-5, 14], [-2, 14], [2, 14], [5, 14], [-5, 17], [-2, 17], [2, 17], [5, 17]];
+const joints = [
+  'pelvis', 'torso', 'head', 'leftShoulderPivot', 'rightShoulderPivot', 'leftElbowPivot',
+  'rightElbowPivot', 'leftHipPivot', 'rightHipPivot', 'leftKneePivot', 'rightKneePivot'
+];
+const styleGroups = {
+  hair: ['hair_short', 'hair_spiky', 'hair_cap', 'hair_helmet'],
+  top: ['top_kaos', 'top_jaket', 'top_batik', 'top_hoodie'],
+  pants: ['pants_jeans', 'pants_cargo', 'pants_shorts', 'pants_training']
+};
+const colors = { shirtColor: '#f59e0b', pantsColor: '#1e293b', shoesColor: '#f8fafc', skinColor: '#c68642' };
+const equipment = ['backpack', 'gloves', 'blaster', 'glasses', 'mask'];
+const vehicleTypes = new Set(['coupe', 'sedan', 'suv', 'motorbike', 'bicycle', 'horse']);
+const safeColor = /^#[a-f0-9]{6}$/i;
+const hexByte = value => value.toString(16).padStart(2, '0');
+const round = value => Math.round(value * 100) / 100;
+const wrapAngle = value => Math.atan2(Math.sin(value), Math.cos(value));
+const quantize = (value, scale) => hexByte(Math.max(0, Math.min(255, Math.round(value * scale) + 128)));
+const unpack = value => Array.from(value.match(/../g), byte => parseInt(byte, 16));
+const normalizeCode = value => String(value || '').trim().toUpperCase();
+const nowFromServer = backend => Date.now() + backend.offset;
+const playerError = message => Object.assign(new Error(message), { playerMessage: message });
+
+function withTimeout(promise, ms = 10000) {
+  let timer;
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(playerError('Firebase belum merespons. Periksa internet, lalu coba lagi.')), ms);
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
+function isDenied(error) {
+  return /permission.denied/i.test(error?.code || error?.message || '');
+}
+
+function errorText(error) {
+  if (error?.playerMessage) return error.playerMessage;
+  if (error?.code === 'auth/operation-not-allowed') return 'Aktifkan metode Anonymous di Firebase Authentication.';
+  if (error?.code === 'auth/unauthorized-domain') return 'Tambahkan domain game ke Authorized domains di Firebase Authentication.';
+  if (error?.code === 'auth/invalid-api-key' || error?.code === 'auth/configuration-not-found') return 'Periksa konfigurasi aplikasi Web di Firebase.';
+  if (isDenied(error)) return 'Akses ruang ditolak. Periksa Rules di Firebase Realtime Database.';
+  return 'Koneksi multiplayer gagal. Periksa internet dan pengaturan Firebase, lalu coba lagi.';
+}
+
+function disposeObject(object) {
+  object.parent?.remove(object);
+  const geometries = new Set(), materials = new Set();
+  object.traverse(node => {
+    if (node.geometry) geometries.add(node.geometry);
+    for (const material of [].concat(node.material || [])) materials.add(material);
+  });
+  geometries.forEach(geometry => geometry.dispose());
+  materials.forEach(material => material.dispose());
+}
+
+export function createFirebaseTransport(sdk, db, uid) {
+  const { ref, get, set, remove, onValue, onDisconnect, serverTimestamp, goOnline, goOffline } = sdk;
+  return {
+    uid,
+    offset: 0,
+    timestamp: serverTimestamp,
+    read: path => get(ref(db, path)).then(snapshot => snapshot.val()),
+    write: (path, value) => set(ref(db, path), value),
+    remove: path => remove(ref(db, path)),
+    watch: (path, emit, fail) => onValue(ref(db, path), snapshot => emit(snapshot.val()), fail),
+    removeOnDisconnect: path => onDisconnect(ref(db, path)).remove(),
+    open: () => goOnline(db),
+    close: () => goOffline(db)
+  };
+}
+
+async function connectFirebase() {
+  if (!firebaseConfig.apiKey || !firebaseConfig.projectId || !firebaseConfig.appId || !firebaseConfig.databaseURL) {
+    throw playerError('Multiplayer perlu diaktifkan melalui file firebase-config.js.');
+  }
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+    throw playerError('Buka game melalui alamat HTTPS untuk bermain multiplayer.');
+  }
+  if (!navigator.onLine) throw playerError('Sambungkan perangkat ke internet untuk masuk ke ruang.');
+  const [core, authApi, dbApi] = await Promise.all([
+    import(sdkBase + 'firebase-app.js'),
+    import(sdkBase + 'firebase-auth.js'),
+    import(sdkBase + 'firebase-database.js')
+  ]);
+  const appName = 'ngabrag-multiplayer';
+  const firebase = core.getApps().find(app => app.name === appName) || core.initializeApp(firebaseConfig, appName);
+  const auth = authApi.getAuth(firebase);
+  await auth.authStateReady();
+  const user = auth.currentUser || (await authApi.signInAnonymously(auth)).user;
+  return createFirebaseTransport(dbApi, dbApi.getDatabase(firebase), user.uid);
+}
+
+function encodeStyle(appearance, equipped) {
+  const options = Object.entries(styleGroups).map(([key, values]) => Math.max(0, values.indexOf(appearance[key]))).join('');
+  const palette = Object.entries(colors).map(([key, fallback]) => {
+    const color = safeColor.test(appearance[key]) ? appearance[key] : fallback;
+    return color.slice(1).toLowerCase();
+  }).join('');
+  const flags = equipment.reduce((bits, name, index) => bits | (equipped[name] ? 1 << index : 0), 0);
+  return options + palette + hexByte(flags);
+}
+
+function decodeStyle(style) {
+  const appearance = {}, equipped = {};
+  Object.entries(styleGroups).forEach(([key, values], index) => { appearance[key] = values[Number(style[index])]; });
+  Object.keys(colors).forEach((key, index) => { appearance[key] = '#' + style.slice(3 + index * 6, 9 + index * 6); });
+  const flags = parseInt(style.slice(-2), 16);
+  equipment.forEach((name, index) => { equipped[name] = Boolean(flags & (1 << index)); });
+  return { appearance, equipped };
+}
+
+function encodePose(rig, idle) {
+  let pose = quantize(idle ? 0 : rig.root.rotation.x, 27) + quantize(idle ? 0 : rig.root.rotation.z, 27) +
+    quantize((idle ? 0.975 : rig.pelvis.position.y) - 0.975, 72);
+  for (const name of joints) {
+    const { x, y, z } = rig[name].rotation;
+    pose += quantize(idle ? 0 : x, 27) + quantize(idle ? 0 : y, 27) + quantize(idle ? 0 : z, 27);
+  }
+  return pose;
+}
+
+function addNameTag(THREE, name) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 384;
+  canvas.height = 78;
+  const ctx = canvas.getContext('2d');
+  ctx.font = 'bold 29px sans-serif';
+  const width = Math.min(376, ctx.measureText(name).width + 42);
+  ctx.fillStyle = '#08232e';
+  ctx.fillRect((384 - width) / 2, 11, width, 56);
+  ctx.strokeStyle = '#67e8f9';
+  ctx.lineWidth = 3;
+  ctx.strokeRect((384 - width) / 2, 11, width, 56);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ecfeff';
+  ctx.fillText(name, 192, 40, 350);
+  const texture = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+  sprite.scale.set(3.15, 0.64, 1);
+  return sprite;
+}
+
+export class NgabragMultiplayer {
+  constructor(app, { THREE, state, factory, startGame, loadBackend = connectFirebase }) {
+    Object.assign(this, { app, THREE, state, factory, startGame, loadBackend });
+    this.peers = new Map();
+    this.dialog = document.getElementById('mp-dialog');
+    this.codeInput = document.getElementById('mp-code');
+    this.form = document.getElementById('mp-form');
+    this.activePanel = document.getElementById('mp-active');
+    this.status = document.getElementById('mp-status');
+    this.badge = document.getElementById('mp-badge');
+    this.link = document.getElementById('mp-link');
+    this.codeInput.value = normalizeCode(new URL(location.href).searchParams.get('room'));
+    this.form.addEventListener('submit', event => { event.preventDefault(); void this.enter(false); });
+    document.getElementById('mp-create').addEventListener('click', () => { void this.enter(true); });
+    document.getElementById('mp-leave').addEventListener('click', () => { void this.leave('Keluar dari ruang. Mode solo aktif.'); });
+    document.getElementById('mp-copy').addEventListener('click', () => { void this.copyLink(); });
+    this.dialog.addEventListener('cancel', event => { if (this.busy) event.preventDefault(); });
+    this.dialog.addEventListener('keydown', event => event.stopPropagation());
+    window.addEventListener('pagehide', () => this.backend?.close());
+    window.addEventListener('pageshow', event => { if (event.persisted && this.room) this.backend.open(); });
+  }
+
+  open() {
+    this.app.input.keys = {};
+    this.app.input.joyX = this.app.input.joyY = 0;
+    if (!this.dialog.open) this.dialog.showModal();
+  }
+
+  sharedHour() {
+    if (!this.room?.ready) return null;
+    return (16.5 + Math.max(0, nowFromServer(this.backend) - this.room.startedAt) / 60000) % 24;
+  }
+
+  setBusy(busy) {
+    this.busy = busy;
+    this.form.querySelectorAll('button, input').forEach(control => { control.disabled = busy; });
+    document.getElementById('mp-close').disabled = busy;
+    document.getElementById('mp-leave').disabled = busy;
+  }
+
+  async waitForConnection() {
+    const backend = this.backend;
+    let unsubscribe;
+    try {
+      await withTimeout(new Promise(resolve => {
+        unsubscribe = backend.watch('.info/connected', value => { if (value === true) resolve(); });
+      }));
+    } finally {
+      unsubscribe?.();
+    }
+  }
+
+  async enter(create) {
+    if (this.busy || this.room) return;
+    const requested = normalizeCode(this.codeInput.value);
+    if (!create && !roomCodePattern.test(requested)) {
+      this.status.textContent = 'Masukkan 8 karakter kode ruang dari teman.';
+      this.codeInput.focus();
+      return;
+    }
+    this.setBusy(true);
+    this.status.textContent = 'Menghubungkan ke Firebase…';
+    try {
+      this.backend ??= await withTimeout(this.loadBackend());
+      const backend = this.backend;
+      backend.open();
+      this.clockUnsubscribe = backend.watch('.info/serverTimeOffset', offset => { backend.offset = Number(offset) || 0; });
+      await this.waitForConnection();
+      const code = create ? this.generateCode() : requested;
+      const roomPath = namespace + '/' + code;
+      if (create) await withTimeout(backend.write(roomPath + '/meta', { startedAt: backend.timestamp() }));
+      const meta = await withTimeout(backend.read(roomPath + '/meta'));
+      if (!Number.isFinite(meta?.startedAt)) throw playerError('Ruang tidak ditemukan. Periksa kode dari teman.');
+      if (nowFromServer(backend) - meta.startedAt >= roomLifetime) throw playerError('Ruang ini sudah berakhir. Buat ruang baru.');
+      const token = Array.from(crypto.getRandomValues(new Uint8Array(12)), hexByte).join('');
+      const room = this.room = {
+        code, token, roomPath, startedAt: meta.startedAt, connected: true, connectionVersion: 0, soloHour: this.state.clock
+      };
+      const spawn = await this.claimSeat(room, true);
+      room.ready = true;
+      room.lastSent = 0;
+      if (!this.state.started) this.startGame();
+      if (spawn && !this.app.recovery.active) this.placeHero(spawn);
+
+      room.unsubSlots = backend.watch(roomPath + '/slots', slots => this.readPeers(room, slots), error => {
+        if (this.room === room) void this.leave(errorText(error));
+      });
+      room.unsubConnection = backend.watch('.info/connected', value => this.connectionChanged(room, value === true));
+      this.form.hidden = true;
+      this.activePanel.hidden = false;
+      document.getElementById('mp-room-code').textContent = code;
+      const invite = new URL(location.href);
+      invite.search = '';
+      invite.hash = '';
+      invite.searchParams.set('room', code);
+      this.link.value = invite.href;
+      this.status.textContent = 'Ruang siap. Bagikan tautan agar teman masuk ke arena yang sama.';
+      this.updateBadge();
+    } catch (error) {
+      await this.leave(errorText(error), false);
+    } finally {
+      this.setBusy(false);
+    }
+  }
+
+  generateCode() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(8)), n => roomAlphabet[n & 31]).join('');
+  }
+
+  canSpawn() {
+    return !this.app.recovery.active && !this.state.hospitalPending && !this.app.forest.active &&
+      !this.app.power.flying && !this.app.life.busy && !this.state.inVehicle &&
+      !this.state.vehicleTransition && !this.state.roomTransition;
+  }
+
+  placeHero(spawn) {
+    const hero = this.app.hero;
+    hero.pos.set(spawn.x, spawn.y, spawn.z);
+    hero.yaw = spawn.yaw;
+    hero.rig.root.rotation.set(0, hero.yaw, 0);
+    hero.rig.root.position.copy(hero.pos);
+    hero.velY = 0;
+    hero.isGrounded = true;
+    hero.jumpCount = 0;
+    this.state.currentBuilding = this.app.world.getBuildingAt(spawn.x, spawn.z);
+    this.app.camCtrl.currentLookAt.copy(hero.pos).add(new this.THREE.Vector3(0, 1.45, 0));
+  }
+
+  async claimSeat(room, initial, version = room.connectionVersion) {
+    const backend = this.backend;
+    const base = room.roomPath + '/slots';
+    const checkConnection = () => {
+      if (this.room !== room || room.connectionVersion !== version) throw playerError('Koneksi ruang berubah.');
+    };
+    for (let attempt = 0; attempt < maxPlayers; attempt++) {
+      const seats = await withTimeout(backend.read(base));
+      checkConnection();
+      const existing = spawnPoints.findIndex((_, i) => seats?.[i]?.[backend.uid]?.[room.token]);
+      const seat = existing >= 0 ? existing : spawnPoints.findIndex((_, i) => !seats?.[i]);
+      if (seat < 0) throw playerError('Ruang penuh. Maksimal 8 pemain.');
+      const mine = base + '/' + seat + '/' + backend.uid + '/' + room.token;
+      room.mine = mine;
+      const [x, z] = spawnPoints[seat];
+      const spawn = initial && this.canSpawn() ? { x, y: this.app.world.getGroundHeight(x, z), z, yaw: Math.PI } : null;
+      try {
+        await withTimeout(backend.removeOnDisconnect(mine));
+        checkConnection();
+        await withTimeout(backend.write(mine, {
+          claimedAt: backend.timestamp(), state: { ...this.snapshot(spawn), seen: backend.timestamp() }
+        }));
+        return spawn;
+      } catch (error) {
+        if (!isDenied(error) || seats?.[seat]?.[backend.uid]?.[room.token]) throw error;
+      }
+    }
+    throw playerError('Pemain lain sedang mengisi ruang. Coba gabung lagi.');
+  }
+
+  async connectionChanged(room, connected) {
+    if (this.room !== room || room.connected === connected) return;
+    room.connected = connected;
+    const version = ++room.connectionVersion;
+    if (!connected) {
+      room.syncing = true;
+      this.clearPeers();
+      this.status.textContent = 'Koneksi terputus. Mencoba menyambung kembali…';
+      this.updateBadge();
+      return;
+    }
+    try {
+      await this.claimSeat(room, false, version);
+      if (this.room !== room || room.connectionVersion !== version) return;
+      room.syncing = false;
+      room.signature = '';
+      this.status.textContent = 'Tersambung kembali ke ruang.';
+      this.updateBadge();
+    } catch (error) {
+      if (this.room === room && room.connectionVersion === version) await this.leave(errorText(error));
+    }
+  }
+
+  async leave(message, manageControls = true) {
+    if (manageControls) this.setBusy(true);
+    const room = this.room;
+    this.room = null;
+    room?.unsubSlots?.();
+    room?.unsubConnection?.();
+    this.clockUnsubscribe?.();
+    this.clearPeers();
+    try {
+      if (room?.mine && room.connected) await withTimeout(this.backend.remove(room.mine), 1800);
+    } catch (error) {
+      // onDisconnect remains registered on this unique connection path.
+    } finally {
+      this.backend?.close();
+      if (room?.ready) this.app.clock.setHour(room.soloHour);
+      this.form.hidden = false;
+      this.activePanel.hidden = true;
+      this.status.textContent = message;
+      this.updateBadge();
+      if (manageControls) this.setBusy(false);
+    }
+  }
+
+  snapshot(spawn = null) {
+    const { hero, forest } = this.app;
+    const rig = hero.rig;
+    const { x, y, z } = spawn || rig.root.position;
+    const rawName = this.state.started ? this.state.heroName : document.getElementById('start-hero-name').value || this.state.heroName;
+    const name = String(rawName).trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 18) || 'Hero';
+    const data = {
+      name, x: round(x), y: round(y), z: round(z),
+      yaw: round(wrapAngle(spawn?.yaw ?? rig.root.rotation.y)),
+      area: forest.active ? 'forest' : 'city',
+      style: encodeStyle(this.state.appearance, this.state.equipped),
+      pose: encodePose(rig, Boolean(spawn))
+    };
+    const vehicle = !spawn && this.state.inVehicle ? this.state.activeVehicle : null;
+    if (vehicle && vehicleTypes.has(vehicle.type)) {
+      data.vehicle = { type: vehicle.type, color: vehicle.color,
+        x: round(vehicle.mesh.position.x), y: round(vehicle.mesh.position.y), z: round(vehicle.mesh.position.z),
+        roll: round(wrapAngle(vehicle.mesh.rotation.z)) };
+    }
+    return data;
+  }
+
+  readPeers(room, slots) {
+    if (this.room !== room || !room.connected) return;
+    const seen = new Set();
+    for (const users of Object.values(slots || {})) {
+      for (const [uid, sessions] of Object.entries(users || {})) {
+        for (const [id, record] of Object.entries(sessions || {})) {
+          if (uid === this.backend.uid && id === room.token) continue;
+          const data = record?.state;
+          if (!data || nowFromServer(this.backend) - data.seen > presenceTimeout) continue;
+          const key = uid + '/' + id;
+          seen.add(key);
+          const peer = this.peers.get(key);
+          if (peer) peer.data = data;
+          else this.peers.set(key, { data });
+        }
+      }
+    }
+    for (const [key, peer] of this.peers) {
+      if (!seen.has(key)) this.removePeer(key, peer);
+    }
+    this.updateBadge();
+  }
+
+  updateBadge() {
+    const room = this.room;
+    this.badge.hidden = !room?.ready;
+    if (!room?.ready) return;
+    const count = this.peers.size + 1;
+    document.getElementById('mp-count').textContent = count + ' / ' + maxPlayers + ' pemain';
+    this.badge.textContent = room.connected && !room.syncing ? count + '/' + maxPlayers + ' Online' : 'Menyambung…';
+  }
+
+  async copyLink() {
+    try {
+      await navigator.clipboard.writeText(this.link.value);
+      this.status.textContent = 'Tautan ruang disalin.';
+    } catch (error) {
+      this.link.focus();
+      this.link.select();
+      this.status.textContent = 'Salin tautan yang dipilih dan kirim ke teman.';
+    }
+  }
+
+  update(dt, now) {
+    const room = this.room;
+    if (!room?.ready) return;
+    const serverNow = nowFromServer(this.backend);
+    if (serverNow - room.startedAt >= roomLifetime) {
+      void this.leave('Waktu ruang habis. Buat ruang baru untuk melanjutkan online.');
+      return;
+    }
+    if (!room.connected || room.syncing) return;
+    if (!room.pending && now >= (room.nextSend || 0)) {
+      room.nextSend = now + sendInterval;
+      const sample = this.snapshot();
+      const signature = JSON.stringify(sample);
+      if (signature !== room.signature || now - room.lastSent >= heartbeatInterval) {
+        room.pending = true;
+        const version = room.connectionVersion;
+        this.backend.write(room.mine + '/state', { ...sample, seen: this.backend.timestamp() }).then(() => {
+          if (room.connectionVersion !== version) return;
+          room.signature = signature;
+          room.lastSent = now;
+        }).catch(error => {
+          if (this.room === room && room.connectionVersion === version && room.connected && !room.syncing) {
+            void this.leave(errorText(error));
+          }
+        }).finally(() => { room.pending = false; });
+      }
+    }
+
+    const area = this.app.forest.active ? 'forest' : 'city';
+    const pos = this.app.hero.pos;
+    const alpha = 1 - Math.exp(-Math.min(dt, 0.12) * 19);
+    for (const [key, peer] of this.peers) {
+      const { data } = peer;
+      if (serverNow - data.seen > presenceTimeout) {
+        this.removePeer(key, peer);
+        this.updateBadge();
+        continue;
+      }
+      const near = data.area === area && Math.hypot(data.x - pos.x, data.z - pos.z) < 96;
+      if (near) this.animatePeer(peer, alpha);
+      else if (peer.group) peer.group.visible = false;
+    }
+  }
+
+  animatePeer(peer, alpha) {
+    const { THREE, factory } = this;
+    const { data } = peer;
+    if (!peer.group) {
+      peer.group = new THREE.Group();
+      const { appearance, equipped } = decodeStyle(data.style);
+      peer.rig = factory.createRig(appearance, equipped);
+      peer.rig.root.rotation.order = 'YXZ';
+      peer.style = data.style;
+      peer.group.add(peer.rig.root);
+      this.app.scene.add(peer.group);
+    } else if (peer.style !== data.style) {
+      const { appearance, equipped } = decodeStyle(data.style);
+      factory.applyAppearance(peer.rig, appearance, equipped);
+      peer.style = data.style;
+    }
+
+    if (peer.name !== data.name) {
+      this.removeTag(peer);
+      peer.tag = addNameTag(THREE, data.name);
+      peer.group.add(peer.tag);
+      peer.name = data.name;
+    }
+    if (peer.pose !== data.pose) {
+      peer.pose = data.pose;
+      peer.poseValues = unpack(data.pose);
+    }
+    const root = peer.rig.root, position = root.position;
+    const snap = !peer.group.visible || !peer.positioned ||
+      Math.hypot(data.x - position.x, data.y - position.y, data.z - position.z) > 9;
+    peer.positioned = peer.group.visible = true;
+    const k = snap ? 1 : alpha;
+    position.x += (data.x - position.x) * k;
+    position.y += (data.y - position.y) * k;
+    position.z += (data.z - position.z) * k;
+    root.rotation.y += wrapAngle(data.yaw - root.rotation.y) * k;
+    const pose = peer.poseValues;
+    root.rotation.x += wrapAngle((pose[0] - 128) / 27 - root.rotation.x) * k;
+    root.rotation.z += wrapAngle((pose[1] - 128) / 27 - root.rotation.z) * k;
+    peer.rig.pelvis.position.y += (0.975 + (pose[2] - 128) / 72 - peer.rig.pelvis.position.y) * k;
+    let i = 3;
+    for (const joint of joints) {
+      const rot = peer.rig[joint].rotation;
+      for (const axis of ['x', 'y', 'z']) rot[axis] += wrapAngle((pose[i++] - 128) / 27 - rot[axis]) * k;
+    }
+    this.animateVehicle(peer, k);
+    peer.rig.head.getWorldPosition(peer.tag.position);
+    peer.tag.position.y += data.vehicle ? 1.18 : 0.65;
+  }
+
+  animateVehicle(peer, alpha) {
+    const info = peer.data.vehicle;
+    const key = info ? info.type + '/' + info.color : '';
+    if (peer.vehicleKey !== key) {
+      if (peer.vehicle) disposeObject(peer.vehicle);
+      peer.vehicle = null;
+      peer.vehicleKey = key;
+      if (info) {
+        peer.vehicle = this.app.vehicles._createVehicleMesh(info).root;
+        peer.vehicle.position.set(info.x, info.y, info.z);
+        peer.group.add(peer.vehicle);
+      }
+    }
+    if (!peer.vehicle) return;
+    const { position, rotation } = peer.vehicle;
+    position.x += (info.x - position.x) * alpha;
+    position.y += (info.y - position.y) * alpha;
+    position.z += (info.z - position.z) * alpha;
+    rotation.y += wrapAngle(peer.data.yaw - rotation.y) * alpha;
+    rotation.z += wrapAngle(info.roll - rotation.z) * alpha;
+  }
+
+  removeTag(peer) {
+    if (!peer.tag) return;
+    peer.tag.parent?.remove(peer.tag);
+    peer.tag.material.map.dispose();
+    peer.tag.material.dispose();
+    peer.tag = null;
+  }
+
+  removePeer(key, peer) {
+    this.removeTag(peer);
+    if (peer.group) disposeObject(peer.group);
+    this.peers.delete(key);
+  }
+
+  clearPeers() {
+    for (const [key, peer] of this.peers) this.removePeer(key, peer);
+  }
+
+  drawMinimap(canvas, origin) {
+    if (!this.room?.ready) return;
+    const ctx = canvas.getContext('2d');
+    const area = this.app.forest.active ? 'forest' : 'city';
+    ctx.fillStyle = '#22d3ee';
+    for (const { data } of this.peers.values()) {
+      if (data.area !== area) continue;
+      const x = canvas.width / 2 + (data.x - origin.x) * 0.58;
+      const y = canvas.height / 2 + (data.z - origin.z) * 0.58;
+      ctx.beginPath();
+      ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}

@@ -121,6 +121,10 @@
     #hud-tr-row { position: relative; }
     #hud-mission-wrap { top: 4.6rem !important; }
     #hud-gear-pill.empty { display: none !important; }
+    #mp-badge[hidden], #mp-form[hidden], #mp-active[hidden] { display: none !important; }
+    #mp-dialog::backdrop { background: rgba(2, 6, 23, 0.78); }
+    #mp-dialog input { user-select: text; }
+    #mp-dialog button:disabled { opacity: .5; cursor: wait; }
     .glass-pill:active {
       transform: scale(0.95);
     }
@@ -351,6 +355,9 @@
           <span data-icon="play" data-icon-class="w-5 h-5"></span>
           <span>Mulai Bermain</span>
         </button>
+        <button id="btn-start-mp" type="button" class="mt-2 w-full rounded-2xl border border-cyan-400/40 bg-cyan-950/60 px-4 py-2.5 text-sm font-bold text-cyan-100 hover:bg-cyan-900">
+          Multiplayer Online
+        </button>
         <button id="btn-start-customize" type="button" class="mt-2 w-full rounded-2xl px-4 py-2.5 text-sm font-bold text-amber-100 hover:bg-white/10 inline-flex items-center justify-center gap-2">
           <span data-icon="shirt" data-icon-class="w-4 h-4"></span>
           <span>Atur Gaya</span>
@@ -362,6 +369,32 @@
   <!-- ===================================================================== -->
   <!-- MAIN IN-GAME HUD                                                      -->
   <!-- ===================================================================== -->
+  <dialog id="mp-dialog" aria-labelledby="mp-title" class="w-[min(92vw,400px)] max-h-[90dvh] overflow-y-auto rounded-2xl border border-cyan-300/30 bg-slate-950 p-4 text-slate-100">
+    <div class="mb-4 flex items-center justify-between gap-2">
+      <h2 id="mp-title" class="text-lg font-black text-cyan-100">Multiplayer Online</h2>
+      <button id="mp-close" type="button" class="rounded-lg border border-slate-600 px-3 py-2 text-xs font-bold">Kembali</button>
+    </div>
+    <form id="mp-form" class="space-y-3">
+      <button id="mp-create" type="button" class="w-full rounded-xl bg-cyan-300 px-3 py-2.5 text-sm font-black text-slate-950">Buat Ruang</button>
+      <label for="mp-code" class="block text-xs font-bold text-slate-300">Kode ruang teman</label>
+      <div class="flex gap-2">
+        <input id="mp-code" type="text" maxlength="8" placeholder="AB2C3DEF" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false"
+          class="w-full min-w-0 rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-base font-bold uppercase text-white">
+        <button type="submit" class="shrink-0 rounded-xl border border-cyan-300/60 px-4 py-2 text-sm font-bold text-cyan-100">Gabung</button>
+      </div>
+    </form>
+    <div id="mp-active" class="space-y-3" hidden>
+      <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-900 px-3 py-2">
+        <strong id="mp-room-code" class="font-mono text-lg tracking-widest text-cyan-100"></strong>
+        <span id="mp-count" class="text-xs text-slate-300"></span>
+      </div>
+      <label for="mp-link" class="block text-xs font-bold text-slate-300">Tautan undangan</label>
+      <input id="mp-link" type="url" readonly class="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-base text-white">
+      <button id="mp-copy" type="button" class="w-full rounded-xl bg-cyan-300 px-3 py-2.5 text-sm font-black text-slate-950">Salin Tautan</button>
+      <button id="mp-leave" type="button" class="w-full rounded-xl border border-slate-600 px-3 py-2 text-sm font-bold text-slate-200">Keluar dari Ruang</button>
+    </div>
+    <p id="mp-status" class="mt-3 text-xs leading-relaxed text-cyan-100" role="status" aria-live="polite"></p>
+  </dialog>
   <section id="recovery-overlay" hidden role="status" aria-live="polite"
     style="position:fixed;inset:0;z-index:100;color:#ecfdfa;pointer-events:auto">
     <div id="recovery-card" class="glass-panel" style="position:absolute;bottom:8%;left:50%;transform:translateX(-50%);width:min(88%,390px);border:1px solid #47756d;border-radius:18px;padding:16px;text-align:center;background:#081821">
@@ -405,6 +438,8 @@
           </button>
         </div>
 
+        <button id="mp-badge" type="button" hidden class="self-start rounded-full border border-cyan-300/50 bg-slate-950/90 px-2 py-0.5 text-[9px] font-bold text-cyan-100"></button>
+
         <!-- Primary Feature Pills -->
         <div class="hud-pill-row flex flex-wrap items-center gap-1">
           <button id="btn-hud-shop" type="button" class="glass-pill rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] font-extrabold text-amber-300 flex items-center gap-1.5 shadow">
@@ -421,6 +456,9 @@
           </button>
           <button id="btn-hud-customize" type="button" class="glass-pill rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] font-extrabold text-purple-300 flex items-center gap-1.5 shadow">
             <span data-icon="shirt" data-icon-class="w-3.5 h-3.5"></span><span>KOSTUM</span>
+          </button>
+          <button id="btn-hud-mp" type="button" class="glass-pill rounded-xl px-2 py-1.5 text-[11px] font-extrabold text-cyan-100 flex items-center gap-1.5">
+            <span data-icon="radio" data-icon-class="w-4 h-4"></span><span>MULTIPLAYER</span>
           </button>
           <button id="btn-hud-jurus" type="button" class="glass-pill rounded-xl px-2 py-1 text-[11px] font-extrabold text-cyan-200 flex items-center gap-1.5">
             <span data-icon="bolt" data-icon-class="w-3.5 h-3.5"></span><span>JURUS</span>
@@ -13109,7 +13147,7 @@
           const m = this.app.missions;
           const d = {
             v: 1, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
-            timePresetIndex: G.timePresetIndex, clock: G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats, ownedItems: [...G.ownedItems], eduSolved: [...G.eduSolved],
+            timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats, ownedItems: [...G.ownedItems], eduSolved: [...G.eduSolved],
             appearance: G.appearance, equipped: G.equipped, jurus: G.jurus, hospitalPending: G.hospitalPending, mgWins: G.mgWins || {}, counters: G.counters, achievements: G.achievements, daily: G.daily, streak: G.streak, tuning: G.tuning || {},
             audioEnabled: G.audioEnabled, missions: { done: m ? m.done : 0, earned: m ? m.earned : 0 }
           };
@@ -14097,7 +14135,7 @@
       }
 
       update(dt) {
-        GameState.clock = (GameState.clock + dt / 60) % 24;
+        GameState.clock = this.app.multiplayer?.sharedHour() ?? (GameState.clock + dt / 60) % 24;
         this.acc += dt;
         const f = this.app.forest;
         if (f && f.active) { this.app.sunLight.target.position.set(this.app.hero.pos.x, 0, this.app.hero.pos.z); this.app.sunLight.position.set(this.app.hero.pos.x - 35, 70, this.app.hero.pos.z + 45); }
@@ -15626,6 +15664,36 @@
           else showToast('Buka Menu → Jurus untuk menemukan panduan kekuatan.', 'route');
         };
         document.getElementById('btn-start-game')?.addEventListener('click', startGame);
+        let multiplayerLoading;
+        const openMultiplayer = async () => {
+          const dialog = document.getElementById('mp-dialog');
+          if (!this.multiplayer) {
+            if (!dialog.open) dialog.showModal();
+            document.getElementById('mp-status').textContent = 'Membuka multiplayer…';
+            const form = document.getElementById('mp-form');
+            form.hidden = true;
+            try {
+              multiplayerLoading ??= import('./multiplayer.js').then(({ NgabragMultiplayer }) => {
+                this.multiplayer = new NgabragMultiplayer(this, {
+                  THREE, state: GameState, factory: CharacterRigFactory, startGame
+                });
+              });
+              await multiplayerLoading;
+              form.hidden = false;
+              document.getElementById('mp-status').textContent = '';
+            } catch (error) {
+              multiplayerLoading = null;
+              document.getElementById('mp-status').textContent = 'Modul multiplayer belum tersedia. Muat ulang game saat online.';
+            }
+          } else {
+            this.multiplayer.open();
+          }
+        };
+        document.getElementById('mp-close').addEventListener('click', () => document.getElementById('mp-dialog').close());
+        document.getElementById('btn-start-mp').addEventListener('click', openMultiplayer);
+        document.getElementById('btn-hud-mp').addEventListener('click', openMultiplayer);
+        document.getElementById('mp-badge').addEventListener('click', openMultiplayer);
+        if (new URLSearchParams(location.search).has('room')) void openMultiplayer();
         startName?.addEventListener('keydown', (event) => {
           if (event.key !== 'Enter' || event.isComposing) return;
           event.preventDefault();
@@ -15644,6 +15712,10 @@
         document.getElementById('btn-hud-customize')?.addEventListener('click', () => this.shopCtrl.openCustomizer());
 
         document.getElementById('btn-hud-time')?.addEventListener('click', () => {
+          if (this.multiplayer?.room?.ready) {
+            showToast('Jam dunia sama untuk semua pemain di ruang ini.', 'moon');
+            return;
+          }
           const slot = (Math.floor(GameState.clock / 6) + 1) % 4;
           this.clock.setHour([0, 7, 13, 18.5][slot]);
           this.life.updateRoutines(0);
@@ -16105,6 +16177,7 @@
         const dt = Math.min(0.125, frameTime);
         if (this.recovery.active) {
           this.recovery.update(dt);
+          this.multiplayer?.update(dt, now);
           if (now >= (this.nextLightRefresh || 0)) {
             this._refreshLocalLights();
             this.nextLightRefresh = now + 350;
@@ -16112,7 +16185,10 @@
           this.renderer.render(this.scene, this.camera);
           return;
         }
-        if (GameState.paused) return;
+        if (GameState.paused) {
+          this.multiplayer?.update(dt, now);
+          return;
+        }
         if (GameState.started) this._adjustRenderQuality(frameTime);
 
         this.input.poll();
@@ -16124,6 +16200,7 @@
           if (this.recovery.active || GameState.paused) return;
         }
 
+        this.multiplayer?.update(dt, now);
         const vehicle = GameState.inVehicle && GameState.activeVehicle;
         const focusPos = vehicle ? vehicle.pos : this.hero.pos;
         const focusYaw = vehicle ? vehicle.yaw : this.hero.yaw;
@@ -16143,6 +16220,7 @@
             this.minimap.render(focusPos, focusYaw, this.world, this.vehicles, this.citizens);
             this.missions.drawMinimap(this.minimap.canvas, focusPos);
             this.power.drawGuide(this.minimap.canvas, focusPos);
+            this.multiplayer?.drawMinimap(this.minimap.canvas, focusPos);
           }
         }
 
