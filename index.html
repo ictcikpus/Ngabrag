@@ -116,7 +116,7 @@
     #hud-more-panel.open { display: grid; }
     #hud-more-panel .glass-pill { width: 2.2rem !important; height: 2.2rem !important; border-radius: 0.7rem !important; }
     #hud-more-panel .glass-pill svg { width: 1rem !important; height: 1rem !important; }
-    body.hud-min #hud-tr-row > button:not(#btn-hud-more) { display: none !important; }
+    body.hud-min #hud-tr-row > button:not(#btn-hud-more, #btn-hud-pause) { display: none !important; }
     body.hud-min #btn-hud-menu { display: none !important; }
     #hud-tr-row { position: relative; }
     #hud-mission-wrap { top: 4.6rem !important; }
@@ -125,6 +125,10 @@
     #mp-dialog::backdrop { background: rgba(2, 6, 23, 0.78); }
     #mp-dialog input { user-select: text; }
     #mp-dialog button:disabled { opacity: .5; cursor: wait; }
+    #invasion-scene { position: fixed; z-index: 60; inset: auto 0 13%; width: min(90%, 560px); margin: auto; text-align: center; pointer-events: none; padding: 1rem; }
+    #invasion-scene strong { letter-spacing: .09em; color: #fde68a; font-size: clamp(1rem, 4vw, 1.5rem); }
+    #invasion-scene p { margin: .4rem 0 0; font-size: clamp(.8rem, 2.8vw, 1rem); }
+    #pause-screen::backdrop { background: rgba(2, 6, 23, .7); }
     .glass-pill:active {
       transform: scale(0.95);
     }
@@ -369,6 +373,12 @@
   <!-- ===================================================================== -->
   <!-- MAIN IN-GAME HUD                                                      -->
   <!-- ===================================================================== -->
+  <section id="invasion-scene" class="glass-panel rounded-2xl" role="status" aria-live="polite" hidden><strong></strong><p></p></section>
+  <dialog id="pause-screen" aria-labelledby="pause-title" class="w-[min(90vw,340px)] rounded-2xl border border-amber-300/30 bg-slate-950 p-5 text-slate-100">
+    <h2 id="pause-title" class="text-lg font-black text-amber-100">Permainan Dijeda</h2>
+    <p id="pause-note" class="mt-2 text-sm text-slate-300"></p>
+    <button id="btn-hud-resume" type="button" class="mt-4 w-full rounded-xl bg-amber-300 px-4 py-3 text-sm font-black text-slate-950">Lanjut Bermain</button>
+  </dialog>
   <dialog id="mp-dialog" aria-labelledby="mp-title" class="w-[min(92vw,400px)] max-h-[90dvh] overflow-y-auto rounded-2xl border border-cyan-300/30 bg-slate-950 p-4 text-slate-100">
     <div class="mb-4 flex items-center justify-between gap-2">
       <h2 id="mp-title" class="text-lg font-black text-cyan-100">Multiplayer Online</h2>
@@ -470,6 +480,9 @@
       <div class="flex flex-col items-end gap-1.5 pointer-events-auto shrink-0">
         <div id="hud-tr-row" class="flex flex-wrap justify-end items-center gap-1 max-w-[120px] sm:max-w-[170px]">
           <button id="btn-hud-collapse" type="button" title="Ringkas / Tampilkan HUD" class="glass-pill w-8 h-8 rounded-xl flex items-center justify-center text-slate-200"><span id="hud-collapse-icon" data-icon="panelMin" data-icon-class="w-4 h-4"></span></button>
+          <button id="btn-hud-pause" type="button" aria-label="Jeda permainan" aria-keyshortcuts="Escape P" title="Jeda (Esc / P)" class="glass-pill w-8 h-8 rounded-xl flex items-center justify-center text-amber-100">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg>
+          </button>
           <button id="btn-hud-time" type="button" title="Ubah Waktu (Siang/Sore/Malam)" class="glass-pill w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-amber-300">
             <span id="hud-time-icon" data-icon="sunset" data-icon-class="w-4 h-4 sm:w-5 sm:h-5"></span>
           </button>
@@ -1053,7 +1066,7 @@
       quality: 'medium',
       audioEnabled: true,
       timePresetIndex: 0, // 0: Golden Afternoon, 1: Bright Noon, 2: Night Neon
-      clock: 16.5, dark: 0, bossKills: 0, cityDamage: {},
+      clock: 16.5, dark: 0, bossKills: 0, cityDamage: {}, invasionChapter: 'forest', cityVictories: 0, brokenRoads: [],
       hospitalPending: false,
       jurus: { training: 0, ibadah: 0, doa: 0, pills: 0, forest: false, selected: null, playedDays: 0, lastPlayDay: null, flightEarned: false },
       cameraMode: 0,      // 0: Standard, 1: Wide, 2: Close, 3: First-Person/Hood
@@ -1922,6 +1935,7 @@
         this.trafficLights = [];
         this.cashPickups = [];
         this.destructionTargets = [];
+        this.brokenRoads = [];
         this.worldLimit = 220;
         this.arena = { x: 900, z: 900, r: 60 };
         this.roadCoords = [-150, -70, 0, 70, 150];
@@ -1932,6 +1946,39 @@
         this._buildFoliageAndSoccerField();
         this._buildStreetLightsAndTraffic();
         this._buildCashPickups();
+        for (const segment of GameState.brokenRoads.slice(0, 9)) this.breakRoad(segment);
+      }
+
+      breakRoad(segment) {
+        if (!Array.isArray(segment) || segment.length !== 3) return false;
+        const [x, z, axis] = segment;
+        if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 135 || Math.abs(z) > 135 ||
+            !['x', 'z'].includes(axis) || this.brokenRoads.length >= 9 ||
+            this.brokenRoads.some(mark => Math.hypot(x - mark.x, z - mark.z) < 16)) return false;
+        const crater = new THREE.Group();
+        crater.position.set(x, this.getGroundHeight(x, z) + 0.07, z);
+        crater.rotation.y = axis === 'z' ? Math.PI / 2 : 0;
+        const roadVoid = new THREE.Shape();
+        roadVoid.moveTo(-5.5, -7.1);
+        for (const [px, pz] of [[-3,-4], [-6,-1], [-2,1], [-4,4], [-3,7.1], [3,7.1], [5,3], [2,0], [6,-2], [4,-7.1]]) {
+          roadVoid.lineTo(px, pz);
+        }
+        roadVoid.closePath();
+        const voidMesh = new THREE.Mesh(new THREE.ShapeGeometry(roadVoid),
+          new THREE.MeshBasicMaterial({ color: 0x130f15, side: THREE.DoubleSide }));
+        voidMesh.rotation.x = -Math.PI / 2;
+        crater.add(voidMesh);
+        const asphalt = new THREE.MeshStandardMaterial({ color: 0x3f4249, roughness: 1 });
+        for (let i = 0; i < 10; i++) {
+          const slab = new THREE.Mesh(new THREE.BoxGeometry(1.7 + (i % 3) * 0.5, 0.32, 1.45), asphalt);
+          slab.position.set((i % 2 ? 1 : -1) * (3.55 + (i % 3) * 0.4), 0.16 + (i % 3) * 0.12, i * 1.36 - 6.15);
+          slab.rotation.set(0.15 + i % 3 * 0.16, (i % 4) * 0.17, i % 2 ? -0.42 : 0.33);
+          crater.add(slab);
+        }
+        this.scene.add(crater);
+        this.addBoxCollider(x, z, axis === 'x' ? 7.9 : 13.4, axis === 'x' ? 13.4 : 7.9);
+        this.brokenRoads.push({ x, z, axis });
+        return true;
       }
 
       addBoxCollider(x, z, w, d) {
@@ -1996,7 +2043,7 @@
         if (!GameState.roomTransition) {
           for (let i = 0; i < this.doors.length; i++) {
             const d = this.doors[i];
-            if (d.isOpen) continue;
+            if (d.disabled || d.isOpen) continue;
             const halfW = d.axis === 'x' ? 1.45 : 0.35;
             const halfD = d.axis === 'z' ? 1.45 : 0.35;
             const closestX = clamp(pos.x, d.worldPos.x - halfW, d.worldPos.x + halfW);
@@ -2122,7 +2169,7 @@
       getBuildingAt(x, z) {
         for (let i = 0; i < this.buildings.length; i++) {
           const b = this.buildings[i];
-          if (Math.abs(x - b.x) < b.w * 0.5 - 0.35 && Math.abs(z - b.z) < b.d * 0.5 - 0.35) {
+          if (!b.collapsed && Math.abs(x - b.x) < b.w * 0.5 - 0.35 && Math.abs(z - b.z) < b.d * 0.5 - 0.35) {
             return b;
           }
         }
@@ -2279,7 +2326,18 @@
           });
 
           if (lm.enterable) {
+            const meshStart = this.scene.children.length;
+            const collisionStart = this.colliders.length;
+            const cameraStart = this.cameraObstacles.length;
             this._createEnterableBuilding(lm);
+            if (lm.serviceAction !== 'hospital') {
+              this.addDestructibleFacility(lm.title, lm, meshStart, collisionStart, {
+                building: this.buildings[this.buildings.length - 1],
+                door: this.doors[this.doors.length - 1],
+                zone: this.serviceZones[this.serviceZones.length - 1],
+                cameraStart
+              });
+            }
           } else {
             const tex = TextureFactory.createFacadeTexture(lm.base, lm.win, lm.accent);
             const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65 });
@@ -2301,28 +2359,71 @@
             const sign = new THREE.Mesh(new THREE.BoxGeometry(lm.w * 0.78, 2.6, 0.4), signMat);
             sign.position.set(lm.x, lm.h - 2.2, lm.z + lm.d * 0.5 + 0.25);
             this.scene.add(sign);
-            // Landmark dekoratif dapat hancur tanpa memutus layanan warteg, RS, dan bengkel.
             const target = {
               id: lm.title, x: lm.x, z: lm.z, w: lm.w, d: lm.d, h: lm.h,
               mesh: box, sign, collider: buildingCollider, damage: 0,
               collapsed: false, collapseTime: 0, rubble: []
             };
-            this.destructionTargets.push(target);
             this.addCameraObstacle(box, target);
-            const savedDamage = Number((GameState.cityDamage || {})[target.id] || 0);
-            target.damage = clamp(savedDamage, 0, 100);
-            if (target.damage >= 100) this._collapseLandmark(target, true);
+            this.registerDestructionTarget(target);
           }
         });
+      }
+
+      registerDestructionTarget(target) {
+        this.destructionTargets.push(target);
+        target.damage = clamp(Number(GameState.cityDamage?.[target.id]) || 0, 0, 100);
+        if (target.damage >= 100) this._collapseLandmark(target, true);
+      }
+
+      addDestructibleFacility(id, { x, z, w, d, h }, meshStart, collisionStart, options) {
+        const meshes = this.scene.children.slice(meshStart);
+        const mesh = new THREE.Group();
+        const baseY = this.getGroundHeight(x, z);
+        mesh.position.set(x, baseY, z);
+        this.scene.add(mesh);
+        const lights = meshes.filter(part => part.isPointLight);
+        for (const part of meshes) if (!part.isPointLight) mesh.attach(part);
+        const target = { id, x, z, w, d, h, mesh, baseY, rubble: [], collapsed: false,
+          lights, walls: this.colliders.slice(collisionStart), ...options };
+        if (options.cameraStart != null) {
+          for (const obstacle of this.cameraObstacles.slice(options.cameraStart)) obstacle.landmark = target;
+        }
+        this.registerDestructionTarget(target);
+      }
+
+      _setCollapsePose(target, t) {
+        const h = 1 - 0.84 * (t * t * (3 - 2 * t));
+        target.mesh.scale.y = h;
+        target.mesh.position.y = target.baseY ?? target.h * h * 0.5;
+        target.mesh.rotation.z = 0.11 * t;
       }
 
       _collapseLandmark(target, instant = false) {
         if (!target || target.collapsed) return;
         target.collapsed = true;
         target.collapseTime = instant ? 1 : 0;
-        target.sign.visible = false;
-        const idx = this.colliders.indexOf(target.collider);
-        if (idx >= 0) this.colliders.splice(idx, 1);
+        if (target.sign) target.sign.visible = false;
+        for (const wall of target.walls || [target.collider]) {
+          const idx = this.colliders.indexOf(wall);
+          if (idx >= 0) this.colliders.splice(idx, 1);
+        }
+        if (target.building) {
+          target.building.collapsed = true;
+          if (GameState.currentBuilding === target.building) GameState.currentBuilding = null;
+        }
+        if (target.door) {
+          target.door.disabled = true;
+          target.door.pivot.visible = false;
+          if (GameState.roomTransition?.door === target.door) GameState.roomTransition = null;
+          if (GameState.nearestDoor === target.door) GameState.nearestDoor = null;
+        }
+        if (target.zone) {
+          target.zone.destroyed = true;
+          target.zone.enabled = false;
+          if (GameState.nearestServiceZone === target.zone) GameState.nearestServiceZone = null;
+        }
+        for (const light of target.lights || []) this.scene.remove(light);
         const stone = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 1, flatShading: true });
         // Puing ringan, dibuat sekali per landmark agar tetap lancar di HP.
         for (let i = 0; i < 9; i++) {
@@ -2335,11 +2436,7 @@
           this.scene.add(block);
           target.rubble.push(block);
         }
-        if (instant) {
-          target.mesh.scale.y = 0.16;
-          target.mesh.position.y = target.h * 0.08;
-          target.mesh.rotation.z = 0.11;
-        }
+        if (instant) this._setCollapsePose(target, 1);
       }
 
       damageLandmark(target, amount, fx = null) {
@@ -2581,6 +2678,8 @@
           y: 0.22
         });
 
+        const ringMeshStart = this.scene.children.length;
+        const ringCollisionStart = this.colliders.length;
         // Elevated Boxing Ring Canvas
         const ringMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.6 });
         const ring = new THREE.Mesh(new THREE.BoxGeometry(10, 0.8, 10), ringMat);
@@ -2628,6 +2727,9 @@
           action: 'boxing_arena',
           label: 'Ikuti Turnamen Boxing Pantura [E]'
         });
+
+        this.addDestructibleFacility('SASANA TINJU PANTURA', { x: bx, z: bz, w: 10, d: 12, h: 5.5 },
+          ringMeshStart, ringCollisionStart, { zone: this.serviceZones[this.serviceZones.length - 1] });
 
         // Tropical Pantura Trees
         const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
@@ -2760,15 +2862,12 @@
         for (const target of this.destructionTargets) {
           if (!target.collapsed || target.collapseTime >= 1) continue;
           target.collapseTime = Math.min(1, target.collapseTime + dt * 0.48);
-          const t = target.collapseTime;
-          const h = 1 - 0.84 * (t * t * (3 - 2 * t));
-          target.mesh.scale.y = h;
-          target.mesh.position.y = target.h * h * 0.5;
-          target.mesh.rotation.z = 0.11 * t;
+          this._setCollapsePose(target, target.collapseTime);
         }
         // Animate Hinged Doors & close safely after Hero clears doorway
         for (let i = 0; i < this.doors.length; i++) {
           const d = this.doors[i];
+          if (d.disabled) continue;
           if (d.isOpen && d.autoCloseTimer > 0 && !GameState.roomTransition) {
             const heroClear = !heroPos || heroPos.distanceTo(d.worldPos) > 1.75;
             if (heroClear) {
@@ -3325,7 +3424,7 @@
         if (this.forest?.bossMelee(this, fwd, move.reach, move.combo, move) && !move.splash) return;
         const targets = move.splash
           ? citizens.list.filter(c => {
-            if (c.atHome || c.offShift || c.downTimer > 0 || Math.abs(c.pos.y - this.pos.y) > 1.35) return false;
+            if (c.atHome || c.offShift || c.grakhorCaptured || c.downTimer > 0 || Math.abs(c.pos.y - this.pos.y) > 1.35) return false;
             const dx = c.pos.x - this.pos.x, dz = c.pos.z - this.pos.z;
             const d = Math.hypot(dx, dz);
             return d > 0.08 && d <= move.reach && (dx * fwd.x + dz * fwd.z) / d >= move.cone;
@@ -3476,7 +3575,7 @@
       }
 
       startVehicleTransition(vehicle, entering) {
-        if (GameState.vehicleTransition || GameState.roomTransition) return;
+        if ((entering && vehicle.disabled) || GameState.vehicleTransition || GameState.roomTransition) return;
         const isBike = isTwoWheel(vehicle.type);
         const seatLocal = isBike
           ? rideSeat(vehicle.type)
@@ -3542,7 +3641,7 @@
       }
 
       startRoomTransition(door) {
-        if (GameState.roomTransition || GameState.inVehicle || GameState.vehicleTransition) return;
+        if (door.disabled || GameState.roomTransition || GameState.inVehicle || GameState.vehicleTransition) return;
         this.isCrouching = false;
         this.emoteTimer = 0;
         door.isOpen = true;
@@ -3700,7 +3799,7 @@
               tr.vehicle.doorPivot.rotation.y = 0;
               if (tr.useLeftDoor) this.sound.playDoorSound(false);
             }
-            if (tr.entering) {
+            if (tr.entering && !tr.vehicle.disabled) {
               GameState.inVehicle = true;
               GameState.activeVehicle = tr.vehicle;
               this.sound.syncRadio(!tr.vehicle.noEngine);
@@ -4541,7 +4640,7 @@
         const t = v.traffic;
         const hour = GameState.clock ?? 16.5;
         const isDay = hour >= 6 && hour < 18;
-        v.mesh.visible = isDay;
+        v.mesh.visible = isDay || v.disabled;
         if (!isDay || v.disabled) { v.speed = 0; return; }
 
         const fx = Math.sin(v.yaw);
@@ -4558,6 +4657,7 @@
         for (const other of this.list) {
           if (other !== v && other.mesh.visible) clearance(other.pos.x, other.pos.z, 1.8, 4.6);
         }
+        for (const road of this.world.brokenRoads) clearance(road.x, road.z, 7.5, 11);
         if (hero && !GameState.inVehicle) clearance(hero.pos.x, hero.pos.z, 1.55, 3.2);
         const northSouth = Math.abs(fz) > 0.75;
         const eastWest = Math.abs(fx) > 0.75;
@@ -4898,6 +4998,8 @@
         if (v.bodyMat && v.type !== 'horse') {
           v.bodyMat.emissive = new THREE.Color(0x240300);
           v.bodyMat.emissiveIntensity = 0.3;
+          v.bodyMat.color.multiplyScalar(0.35);
+          v.mesh.rotation.z = v.type === 'motorbike' || v.type === 'bicycle' ? 0.85 : 0.12;
         }
         if (GameState.inVehicle && GameState.activeVehicle === v && app && app.citizens) {
           app.citizens.forceHeroOut(v, attacker, true);
@@ -4992,7 +5094,7 @@
             if (citizens && citizens.list && Math.abs(v.speed) > 4.5) {
               for (let j = 0; j < citizens.list.length; j++) {
                 const c = citizens.list[j];
-                if (!c.atHome && !c.offShift && v.pos.distanceTo(c.pos) < radius + 0.65) {
+                if (!c.atHome && !c.offShift && !c.grakhorCaptured && v.pos.distanceTo(c.pos) < radius + 0.65) {
                   const pushDir = new THREE.Vector3().subVectors(c.pos, v.pos).normalize();
                   citizens.onHitCitizen(c, 35, pushDir, true);
                   v.speed *= 0.72;
@@ -5352,7 +5454,7 @@
         let bestD = maxDist;
         for (let i = 0; i < this.list.length; i++) {
           const c = this.list[i];
-          if (c.atHome || c.offShift) continue;
+          if (c.atHome || c.offShift || c.grakhorCaptured) continue;
           const d = pos.distanceTo(c.pos);
           if (d < bestD) {
             bestD = d;
@@ -5367,7 +5469,7 @@
         let bestD = maxDist;
         for (let i = 0; i < this.list.length; i++) {
           const c = this.list[i];
-          if (c.atHome || c.offShift) continue;
+          if (c.atHome || c.offShift || c.grakhorCaptured) continue;
           const toC = new THREE.Vector3().subVectors(c.pos, origin);
           toC.y = 0;
           const dist = toC.length();
@@ -5670,7 +5772,7 @@
           if (!d.root.parent) this.scene.add(d.root);
           if (!d.leash.parent) this.scene.add(d.leash);
           if (!isFinite(d.pos.x) || !isFinite(d.pos.z)) { d.pos.set(c.pos.x - 1, c.pos.y, c.pos.z - 1); }
-          d.root.visible = !c.atHome && !c.offShift && c.rig.root.visible;
+          d.root.visible = !c.atHome && !c.offShift && !c.grakhorCaptured && c.rig.root.visible;
           d.leash.visible = d.root.visible;
           if (!d.root.visible) return;
           const hx = hero.pos.x - d.pos.x; const hz = hero.pos.z - d.pos.z;
@@ -5745,10 +5847,10 @@
         const startX = hero?.pos.x, startZ = hero?.pos.z;
         for (let i = 0; i < L.length; i++) {
           const a = L[i];
-          if (!a.rig.root.visible || a.atHome || a.offShift) continue;
+          if (!a.rig.root.visible || a.atHome || a.offShift || a.grakhorCaptured) continue;
           for (let j = i + 1; j < L.length; j++) {
             const b = L[j];
-            if (!b.rig.root.visible || b.atHome || b.offShift) continue;
+            if (!b.rig.root.visible || b.atHome || b.offShift || b.grakhorCaptured) continue;
             const dx = b.pos.x - a.pos.x;
             const dz = b.pos.z - a.pos.z;
             const d2 = dx * dx + dz * dz;
@@ -5811,7 +5913,7 @@
         for (const c of L) {
           if (!c.tag) continue;
           const sprite = c.tag.sp;
-          sprite.visible = c.rig.root.visible && !c.atHome && !c.offShift && c.downBlend < 0.6 &&
+          sprite.visible = c.rig.root.visible && !c.atHome && !c.offShift && !c.grakhorCaptured && c.downBlend < 0.6 &&
             !!hero && Math.hypot(hero.pos.x - c.pos.x, hero.pos.z - c.pos.z) < 24;
           if (!sprite.visible) continue;
           c.rig.head.getWorldPosition(sprite.position);
@@ -5821,11 +5923,45 @@
         }
       }
 
+      _runFromGrakhor(c, dt) {
+        const source = this.life.app.forest.boss?.pos;
+        c.grakhorPanic = Math.max(0, c.grakhorPanic - dt);
+        if (source) {
+          const away = Math.atan2(c.pos.x - source.x, c.pos.z - source.z);
+          const steer = away + (c.grakhorDetour || 0);
+          const delta = steer - c.yaw;
+          c.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 13);
+        }
+        c.pos.x += Math.sin(c.yaw) * 5.8 * dt;
+        c.pos.z += Math.cos(c.yaw) * 5.8 * dt;
+        if (this.world.resolveCircleCollision(c.pos, 0.55)) {
+          c.grakhorDetour = (c.grakhorDetour || 0) + (Math.PI * 0.45);
+        } else c.grakhorDetour = (c.grakhorDetour || 0) * Math.max(0, 1 - dt * 0.9);
+        c.pos.y = this.world.getGroundHeight(c.pos.x, c.pos.z);
+        c.rig.root.position.copy(c.pos);
+        c.rig.root.rotation.set(0, c.yaw, 0);
+        c.walkCycle += dt * 15;
+        const stride = Math.sin(c.walkCycle);
+        LifePoses.apply(c.rig, {
+          py: 0.975, torso: [0.21, 0, 0], head: [-0.12, 0, 0],
+          hl: [stride * 0.85, 0, 0], hr: [-stride * 0.85, 0, 0],
+          kl: Math.max(0, -stride) * 0.95, kr: Math.max(0, stride) * 0.95,
+          ls: [-stride * 0.8, 0, 0.12], rs: [stride * 0.8, 0, -0.12],
+          le: -0.85, re: -0.85
+        });
+      }
+
       _updateCore(dt, hero) {
         for (let i = 0; i < this.list.length; i++) {
           const c = this.list[i];
           c._busy = false;
-          if (c.atHome || c.offShift) continue;
+          if (c.atHome || c.offShift || c.grakhorCaptured) continue;
+          if (c.cityDefender) { c._busy = true; continue; }
+          if (c.rampageKnockdown > 0) c.rampageKnockdown = Math.max(0, c.rampageKnockdown - dt);
+          if (c.grakhorPanic > 0) {
+            this._runFromGrakhor(c, dt);
+            continue;
+          }
           if (c.flashTimer > 0) c.flashTimer -= dt;
           if (c.staggerTimer > 0) c.staggerTimer -= dt;
           if (c.truce > 0) c.truce -= dt;
@@ -6219,6 +6355,13 @@
           ctx.fillRect(minX, rz - 4, size, 8);
         });
 
+        for (const road of world.brokenRoads) {
+          const x = cx + (road.x - heroPos.x) * scale;
+          const y = cy + (road.z - heroPos.z) * scale;
+          ctx.fillStyle = '#f87171';
+          ctx.fillRect(x - 2, y - 2, 4, 4);
+        }
+
         // Alun-Alun & Sasana Tinju
         ctx.fillStyle = '#15803d';
         ctx.fillRect(cx + (-16 - heroPos.x) * scale, cy + (-11 - heroPos.z) * scale, 32 * scale, 22 * scale);
@@ -6311,6 +6454,12 @@
         this._bindDockButtons();
       }
 
+      resetMovement() {
+        this.keys = {};
+        this.joyX = this.joyY = this.moveX = this.moveY = 0;
+        this.touchSprint = this.touchBrake = this.touchDrift = this.sprint = this.crouch = false;
+      }
+
       _bindKeyboard() {
         window.addEventListener('keydown', (e) => {
           if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
@@ -6318,7 +6467,7 @@
           const firstPress = !this.keys[code];
           this.keys[code] = true;
 
-          if (!firstPress || !GameState.started || GameState.paused) return;
+          if (!firstPress || !GameState.started || GameState.paused || window.ngabragApp?.manualPause || window.ngabragApp?.forest.chapterScene) return;
 
           if (code === 'Space') {
             e.preventDefault();
@@ -6421,6 +6570,7 @@
           if (!btn) return;
           btn.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
+            if (window.ngabragApp?.manualPause || window.ngabragApp?.forest.chapterScene) return;
             btn.classList.add('is-pressed');
             if (onHoldStart) onHoldStart();
             if (onTap) onTap();
@@ -7468,6 +7618,11 @@
       }
 
       launchGame(type) {
+        if (type === 'boxing' && this.app.world.destructionTargets.find(target => target.zone?.action === 'boxing_arena')?.collapsed) {
+          showToast('Sasana Tinju runtuh. Turnamen tinju ditutup.', 'alert');
+          this.showHub();
+          return;
+        }
         this._mgStop && this._mgStop();
         clearInterval(this.activeTimer);
         this.activeTimer = null;
@@ -10472,6 +10627,7 @@
           this.shiftTime = 0;
           const night = slot === 0 || slot === 3;
           this.nightActors.forEach((c, i) => {
+            if (c.grakhorCaptured) return;
             const off = !night || (slot === 3 && i === 2);
             if (c.offShift && !off) c.pos.copy(c.nightAnchor);
             c.offShift = off;
@@ -10484,7 +10640,7 @@
           });
           for (const c of this.citizens.list) {
             const r = c.routine;
-            if (!r) continue;
+            if (!r || c.grakhorCaptured) continue;
             r.path = null;
             r.working = false;
             r.returning = false;
@@ -11161,7 +11317,7 @@
             b.sp.position.set(c.pos.x, c.pos.y + hY + 0.62, c.pos.z);
             const d = Math.hypot(hero.pos.x - c.pos.x, hero.pos.z - c.pos.z);
             const pop = Math.min(1, (b.dur - b.t) * 7);
-            b.sp.visible = !c.atHome && !c.offShift && b.t > 0 && d < 26;
+            b.sp.visible = !c.atHome && !c.offShift && !c.grakhorCaptured && b.t > 0 && d < 26;
             b.sp.scale.set(3.0 * pop, 1.0 * pop, 1);
             if (b.t <= 0) b.sp.visible = false;
           }
@@ -12034,7 +12190,7 @@
           offers.push({ type: 'paket', title: 'Antar Paket Kilat', desc: `Ambil paket di ${a.name}, antar ke ${b.name}.`, a, b, time: Math.round(30 + d * 0.5), reward: Math.round((40000 + d * 900) / 1000) * 1000, xp: ['kelincahan', 1] });
         }
         offers.push({ type: 'copet', title: 'Kejar Copet!', desc: 'Ada copet kabur bawa dompet warga. Kejar dan pukul dia sebelum hilang (50 detik).', time: 50, reward: 120000, xp: ['kelincahan', 2] });
-        const strong = this.app.citizens.list.filter(c => c.tier && !c.atHome && !c.nightAnchor && ['jagoan', 'preman'].includes(c.tier));
+        const strong = this.app.citizens.list.filter(c => c.tier && !c.atHome && !c.grakhorCaptured && !c.nightAnchor && ['jagoan', 'preman'].includes(c.tier));
         if (strong.length) { const t = pick(strong); offers.push({ type: 'bounty', title: 'Buru Jagoan Kampung', desc: `Warga resah dengan ${t.name} (${CitizenManager.TIERS[t.tier].label}). Kalahkan dia sampai KO.`, target: t, reward: t.tier === 'preman' ? 250000 : 150000, xp: ['kekuatan', 2] }); }
         const games = [['motor', 'Balap Motor'], ['sack', 'Balap Karung'], ['panco', 'Adu Panco'], ['sumo', 'Sumo Pantura'], ['shooting', 'Lomba Tembak']];
         const g = pick(games);
@@ -12045,7 +12201,7 @@
       openBoard(preferredEvent = null) {
         if (!GameState.started || GameState.paused) return;
         if (GameState.inVehicle || GameState.vehicleTransition) { showToast('Turun dari kendaraan dulu untuk membuka Papan Misi', 'flag'); return; }
-        this.offers = this.offers.filter(o => !o.event && (o.type !== 'bounty' || !o.target.atHome));
+        this.offers = this.offers.filter(o => !o.event && (o.type !== 'bounty' || (!o.target.atHome && !o.target.grakhorCaptured)));
         if (!this.offers.length) this._genOffers();
         this.preferredEvent = preferredEvent;
         this.newOfferButton.classList.add('hidden');
@@ -13088,6 +13244,9 @@
           const G = GameState;
           ['heroName', 'cash', 'boxingStage', 'gymPassUntil', 'fishCaught', 'boxingWins', 'timePresetIndex', 'fat', 'clock', 'bossKills'].forEach(k => { if (d[k] !== undefined) G[k] = d[k]; });
           if (d.cityDamage && typeof d.cityDamage === 'object') G.cityDamage = d.cityDamage;
+          if (['forest', 'city', 'celebration', 'moon', 'defended'].includes(d.invasionChapter)) G.invasionChapter = d.invasionChapter;
+          G.cityVictories = Math.floor(clamp(Number(d.cityVictories) || 0, 0, 3));
+          if (Array.isArray(d.brokenRoads)) G.brokenRoads = d.brokenRoads.slice(0, 9);
           G.hospitalPending = d.hospitalPending === true;
           if (d.jurus && typeof d.jurus === 'object') {
             G.jurus.training = Number.isInteger(d.jurus.training) ? clamp(d.jurus.training, 0, 3) : 0;
@@ -13147,7 +13306,8 @@
           const m = this.app.missions;
           const d = {
             v: 1, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
-            timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats, ownedItems: [...G.ownedItems], eduSolved: [...G.eduSolved],
+            timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, invasionChapter: G.invasionChapter, cityVictories: G.cityVictories,
+            brokenRoads: G.brokenRoads, fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats, ownedItems: [...G.ownedItems], eduSolved: [...G.eduSolved],
             appearance: G.appearance, equipped: G.equipped, jurus: G.jurus, hospitalPending: G.hospitalPending, mgWins: G.mgWins || {}, counters: G.counters, achievements: G.achievements, daily: G.daily, streak: G.streak, tuning: G.tuning || {},
             audioEnabled: G.audioEnabled, missions: { done: m ? m.done : 0, earned: m ? m.earned : 0 }
           };
@@ -14154,14 +14314,306 @@
         this.EX = -128; this.EZ = 118;
         this.active = false; this.cool = 0; this.t = 0; this.hinted = false;
         this.boss = null; this.rings = []; this.portals = []; this.fireflies = null;
-        this.cityRampage = false; this.cityRageTimer = 6; this.cityAssaults = 0;
+        this.cityRampage = false; this.cityRageTimer = 6; this.swallowed = 0;
         this.arenaPillars = []; this.arenaDamage = 0; this.roadScars = [];
+        this.ruinFires = []; this.fireFrame = 0; this.fireTransform = new THREE.Object3D();
+        this.defenders = [];
+        this.chapterRestored = false;
+        this.chapterScene = null;
+        for (const target of this.world.destructionTargets) this._igniteRuins(target);
         const M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.92 }, o || {}));
         this.M = M;
         this._buildEntrance();
         this._buildArena();
         if (GameState.bossKills > 0) this._damageArena(Math.min(10, GameState.bossKills * 2), true);
         this._buildHud();
+      }
+
+      _restoreChapter() {
+        this.chapterRestored = true;
+        if (GameState.invasionChapter === 'celebration') this._celebrateCity();
+        else if (GameState.invasionChapter === 'moon') this._beginMoonArrival();
+        else if (GameState.invasionChapter === 'city') {
+          this.cityRampage = true;
+          this._respawnCityBoss();
+        }
+      }
+
+      _igniteRuins(target) {
+        if (!target.collapsed || this.ruinFires.some(fire => fire.target === target)) return;
+        const count = 8;
+        const flameGeo = new THREE.ConeGeometry(0.6, 1.9, 5);
+        const outer = new THREE.InstancedMesh(flameGeo,
+          new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.86, depthWrite: false }), count);
+        const inner = new THREE.InstancedMesh(flameGeo,
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.94, depthWrite: false }), count);
+        const smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0),
+          new THREE.MeshBasicMaterial({ color: 0x252332, transparent: true, opacity: 0.27, depthWrite: false }), count);
+        for (const part of [outer, inner, smoke]) {
+          part.frustumCulled = false;
+          part.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          this.scene.add(part);
+        }
+        this.ruinFires.push({ target, outer, inner, smoke });
+      }
+
+      _updateRuinFires(dt) {
+        this.fireFrame -= dt;
+        if (this.fireFrame > 0) return;
+        this.fireFrame = 1 / 18;
+        const dummy = this.fireTransform, hero = this.app.hero.pos;
+        for (const { target, outer, inner, smoke } of this.ruinFires) {
+          const visible = Math.hypot(target.x - hero.x, target.z - hero.z) < 104;
+          outer.visible = inner.visible = smoke.visible = visible;
+          if (!visible) continue;
+          for (let i = 0; i < outer.count; i++) {
+            const angle = i * Math.PI * 0.75;
+            const x = target.x + Math.cos(angle) * target.w * 0.4;
+            const z = target.z + Math.sin(angle) * target.d * 0.41;
+            const y = this.world.getGroundHeight(x, z);
+            const flicker = Math.sin(this.t * 13 + i * 1.89) * 0.24;
+            dummy.position.set(x, y + 1.05, z);
+            dummy.rotation.set(flicker * 0.7, angle, flicker * 0.8);
+            dummy.scale.set(1.25, 1.35 + flicker, 1.25);
+            dummy.updateMatrix();
+            outer.setMatrixAt(i, dummy.matrix);
+            dummy.position.y -= 0.29;
+            dummy.scale.multiplyScalar(0.58);
+            dummy.updateMatrix();
+            inner.setMatrixAt(i, dummy.matrix);
+            const rise = (this.t * 0.34 + i * 0.273) % 1;
+            dummy.position.set(x + rise * 2, y + 2 + rise * 7, z - rise * 1.4);
+            dummy.scale.setScalar(0.68 + rise * 1.35);
+            dummy.updateMatrix();
+            smoke.setMatrixAt(i, dummy.matrix);
+          }
+          for (const part of [outer, inner, smoke]) part.instanceMatrix.needsUpdate = true;
+        }
+      }
+
+      _callDefenders(b) {
+        const names = ['Pak Wawan', 'Bu Rini', 'Relawan Pantura', 'Petugas Raka', 'Petugas Dedi'];
+        for (let i = 0; i < names.length; i++) {
+          const angle = i * Math.PI * 2 / names.length;
+          const x = b.pos.x + Math.sin(angle) * 13, z = b.pos.z + Math.cos(angle) * 13;
+          if (this.world.isCircleBlocked(x, z, 0.7) || this.world.getBuildingAt(x, z)) continue;
+          const officer = i >= 3;
+          const c = this.app.citizens.spawnCitizen({ x, z, name: names[i], female: i === 1,
+            shirt: officer ? '#284b7f' : ['#b45309', '#0f766e', '#d49b25'][i] });
+          c.cityDefender = true;
+          this.defenders.push(c);
+        }
+        if (this.defenders.some(c => c.cityDefender)) {
+          b.defenseTime = 8;
+          showToast('Warga dan petugas mencoba mengepung Grakhor!', 'shield');
+        }
+      }
+
+      _updateDefenders(b, dt) {
+        if (!b || b.lunar || b.state === 'dead') return;
+        if ((GameState.cityVictories || 0) < 1) return;
+        if (!b.defendersCalled) {
+          if (b.state !== 'chase') return;
+          b.defendersCalled = true;
+          this._callDefenders(b);
+        }
+        if (!(b.defenseTime > 0)) return;
+        const before = b.defenseTime;
+        b.defenseTime -= dt;
+        if (b.defenseTime <= 0) {
+          for (const c of this.defenders) {
+            if (!c.cityDefender) continue;
+            c.cityDefender = false;
+            c.downTimer = c.rampageKnockdown = 1.8;
+            const push = c.pos.clone().sub(b.pos).setY(0).normalize().multiplyScalar(12);
+            c.knockbackVel.copy(push);
+          }
+          this._ring(b.pos.x, b.pos.z, 20, 19, 0, 0);
+          this._roar(0.75);
+          showToast('Barisan warga dan petugas terpukul mundur!', 'alert');
+          return;
+        }
+        if (Math.floor(b.defenseTime * 1.7) < Math.floor(before * 1.7) &&
+            this.defenders.some(c => c.cityDefender && c.pos.distanceTo(b.pos) < 13)) {
+          b.hp = Math.max(1, b.hp - 24);
+          b.flash = 0.14;
+        }
+        for (const c of this.defenders) {
+          if (!c.cityDefender) continue;
+          const dx = b.pos.x - c.pos.x, dz = b.pos.z - c.pos.z;
+          const distance = Math.hypot(dx, dz) || 1;
+          c.yaw = Math.atan2(dx, dz);
+          const moving = distance > 5.2 * b.sizeMult;
+          if (moving) {
+            const x = c.pos.x + dx / distance * dt * 4, z = c.pos.z + dz / distance * dt * 4;
+            if (!this.world.isCircleBlocked(x, z, 0.58)) { c.pos.x = x; c.pos.z = z; }
+          }
+          c.pos.y = this.world.getGroundHeight(c.pos.x, c.pos.z);
+          c.rig.root.position.copy(c.pos);
+          c.rig.root.rotation.set(0, c.yaw, 0);
+          const swing = Math.sin(this.t * 13 + c.pos.x);
+          LifePoses.apply(c.rig, moving ? { hl: [swing * 0.62, 0, 0], hr: [-swing * 0.62, 0, 0] } :
+            { ls: [-1.3 - swing * 0.7, 0, 0.14], rs: [-1.3 + swing * 0.7, 0, -0.14], le: -0.7, re: -0.7 });
+        }
+      }
+
+      _showChapter(title, detail) {
+        const panel = document.getElementById('invasion-scene');
+        panel.querySelector('strong').textContent = title;
+        panel.querySelector('p').textContent = detail;
+        panel.hidden = false;
+      }
+
+      _placeCelebrationHero() {
+        const { hero, power, life, sound } = this.app;
+        if (life.busy) life.endHeroActivity();
+        if (power.flying) power.stopFlight();
+        if (GameState.activeVehicle) {
+          GameState.activeVehicle.speed = 0;
+          sound.stopVehicleEngine();
+          sound.syncRadio(false);
+        }
+        if (GameState.vehicleTransition?.vehicle.doorPivot) GameState.vehicleTransition.vehicle.doorPivot.rotation.y = 0;
+        GameState.vehicleTransition = GameState.roomTransition = GameState.activeVehicle = GameState.currentBuilding = null;
+        GameState.inVehicle = false;
+        hero.attackTimer = hero.rollTimer = hero.guardTimer = hero.emoteTimer = hero.consumeTimer = 0;
+        hero.pendingHit = null;
+        hero.stance = GameState.heroStance = 0;
+        hero.isCrouching = false;
+        hero.velY = 0;
+        hero.isGrounded = true;
+        hero.jumpCount = 0;
+        hero.yaw = 0;
+        hero.pos.set(0, this.world.getGroundHeight(0, 12), 12);
+        hero.rig.root.position.copy(hero.pos);
+        hero.rig.root.rotation.set(0, 0, 0);
+        LifePoses.apply(hero.rig, { py: 0.975 });
+      }
+
+      _celebrateCity(final = false) {
+        this.cityRampage = false;
+        this.active = false;
+        this._clearBoss();
+        for (const c of this.app.citizens.list) {
+          c.hostile = c.grakhorPanic = 0;
+          c.atk = null;
+          c.cityDefender = false;
+        }
+        this._placeCelebrationHero();
+        this.chapterScene = { type: 'celebration', time: 0, final, crowd: [] };
+        const palette = ['#c15028', '#245f86', '#53753c', '#c18e36'];
+        for (let i = 0; i < 8; i++) {
+          const x = (i % 2 ? -1 : 1) * (3 + Math.floor(i / 2) * 0.69);
+          const z = 12 + Math.floor(i / 2) * 1.2;
+          const appearance = { hair: i % 3 === 0 ? 'hair_cap' : 'hair_short', top: 'top_kaos',
+            pants: 'pants_jeans', shirtColor: palette[i % palette.length] };
+          const rig = CharacterRigFactory.createRig(appearance);
+          rig.root.position.set(x, this.world.getGroundHeight(x, z), z);
+          rig.root.rotation.y = Math.atan2(-x, 12 - z);
+          this.scene.add(rig.root);
+          this.chapterScene.crowd.push(rig);
+        }
+        this._showChapter('PAHLAWAN PANTURA', final
+          ? `${GameState.heroName} mengalahkan Varkal. Warga menyambut Hero di Alun-Alun.`
+          : `Grakhor hancur. Warga menyambut ${GameState.heroName} di Alun-Alun.`);
+        this.app.sound.playMissionComplete();
+      }
+
+      _beginMoonArrival() {
+        this.cityRampage = true;
+        this._spawnBoss(true);
+        const b = this.boss;
+        b.pos.set(0, 0.22, -8);
+        b.root.position.set(0, 68, -8);
+        b.root.scale.setScalar(b.targetScale);
+        b.yaw = 0;
+        b.state = 'descend';
+        this.cityRageTimer = 3.5;
+        const moon = new THREE.Group();
+        const disc = new THREE.Mesh(new THREE.SphereGeometry(6.5, 20, 14),
+          new THREE.MeshBasicMaterial({ color: 0xf7f1e9, fog: false }));
+        moon.add(disc);
+        const rim = new THREE.Mesh(new THREE.SphereGeometry(7.1, 20, 14),
+          new THREE.MeshBasicMaterial({ color: 0xc4b5fd, transparent: true, opacity: 0.2, depthWrite: false, fog: false }));
+        moon.add(rim);
+        moon.position.set(0, 75, -21);
+        this.scene.add(moon);
+        this.chapterScene = { type: 'descent', time: 0, moon };
+        this._showChapter('VARKAL TURUN DARI BULAN', 'Pukulan lebih kuat dan gelombang gravitasi. Awasi lingkaran ungu di tanah.');
+      }
+
+      _updateChapterScene(dt) {
+        const scene = this.chapterScene;
+        const { hero, camera, camCtrl, clock } = this.app;
+        scene.time += dt;
+        if (scene.type === 'celebration') {
+          for (let i = 0; i < scene.crowd.length; i++) {
+            const wave = Math.sin(scene.time * 8 + i * 1.2) * 0.4;
+            LifePoses.apply(scene.crowd[i], { ls: [-2.45 + wave, 0, 0.22], rs: [-2.40 - wave, 0, -0.22] });
+          }
+          camera.position.set(hero.pos.x + Math.sin(scene.time * 0.48) * 2.3, 3.1, hero.pos.z + 7.6);
+          camera.lookAt(hero.pos.x, 1.35, hero.pos.z);
+          if (scene.time < 5.2) return;
+          for (const rig of scene.crowd) {
+            this.scene.remove(rig.root);
+            const geos = new Set(), mats = new Set();
+            rig.root.traverse(part => { if (part.isMesh) { geos.add(part.geometry); mats.add(part.material); } });
+            geos.forEach(geo => geo.dispose());
+            mats.forEach(mat => mat.dispose());
+          }
+          if (!scene.final) {
+            GameState.invasionChapter = 'moon';
+            this.app.progress.save();
+            this._beginMoonArrival();
+            return;
+          }
+        } else {
+          const b = this.boss;
+          if (scene.time <= dt) clock.setHour(23.65);
+          const progress = Math.min(1, scene.time / 4.8);
+          const altitude = 68 * (1 - progress * progress);
+          b.root.position.set(b.pos.x, b.pos.y + altitude, b.pos.z);
+          b.root.rotation.y = Math.PI * 2 * (1 - progress);
+          camera.position.set(12, 9 + altitude * 0.2, 26);
+          camera.lookAt(b.pos.x, b.pos.y + altitude + (1 - progress) * 9 + 3, b.pos.z);
+          if (progress < 1) return;
+          this.scene.remove(scene.moon);
+          for (const part of scene.moon.children) { part.geometry.dispose(); part.material.dispose(); }
+          b.state = 'recover'; b.st = 1.3;
+          this._ring(b.pos.x, b.pos.z, 19, 18, 0, 0);
+          this._damageRoadNear(b.pos.x, b.pos.z + 8, 17);
+          this._roar(1.15);
+          this.app.progress.save();
+        }
+        this.chapterScene = null;
+        document.getElementById('invasion-scene').hidden = true;
+        camCtrl.yaw = Math.PI;
+        camCtrl.currentLookAt.copy(hero.pos).add(new THREE.Vector3(0, 1.4, 0));
+        camera.position.copy(hero.pos).add(new THREE.Vector3(0, 3, 6));
+      }
+
+      _damageRoadNear(x, z, reach = 15) {
+        const candidates = [];
+        for (const road of this.world.roadCoords) {
+          for (const [axis, distance, along] of [['x', Math.abs(z - road), x], ['z', Math.abs(x - road), z]]) {
+            if (distance > reach) continue;
+            const pos = Math.round(along / 8) * 8;
+            if (this.world.roadCoords.some(other => Math.abs(pos - other) < 11)) continue;
+            const [rx, rz] = axis === 'x' ? [pos, road] : [road, pos];
+            if ((Math.abs(rx) < 25 && Math.abs(rz) < 25) || Math.hypot(rx - 36, rz + 105) < 26 ||
+                this.world.elevatedZones.some(zone => Math.abs(rx - zone.x) < zone.halfW + 3 && Math.abs(rz - zone.z) < zone.halfD + 3)) continue;
+            candidates.push({ rx, rz, axis, distance });
+          }
+        }
+        candidates.sort((a, b) => a.distance - b.distance);
+        for (const { rx, rz, axis } of candidates) {
+          const segment = [rx, rz, axis];
+          if (!this.world.breakRoad(segment)) continue;
+          GameState.brokenRoads.push(segment);
+          this.app.progress.save();
+          return true;
+        }
+        return false;
       }
 
       _portal(parent, x, z, rotY, col, ground) {
@@ -14277,7 +14729,8 @@
       // ---------------- masuk / keluar ----------------
       enter() {
         const app = this.app, hero = app.hero;
-        if (this.cityRampage) { showToast('Grakhor sedang menyerang kota! Hentikan monster dahulu.', 'alert'); return; }
+        if (this.cityRampage || this.chapterScene) { showToast('Kota sedang diserang. Hentikan monster dahulu.', 'alert'); return; }
+        if (GameState.invasionChapter === 'defended') { showToast('Gerbang Hutan Terlarang telah tersegel.', 'shield'); return; }
         this.active = true; this.cool = 3;
         if (app.fx) app.fx.screenFlash('10,5,25', 0.95, 900);
         app.sound.playTone(90, 1.2, 'sine', 0.16, 45);
@@ -14310,6 +14763,9 @@
       // ---------------- boss ----------------
       _clearBoss() {
         const b = this.boss; if (!b) return;
+        if (b.victim) this._finishGrab(b, false);
+        for (const c of this.defenders) c.cityDefender = false;
+        this.defenders.length = 0;
         this.scene.remove(b.root); b.tele.forEach(t => this.scene.remove(t)); this.rings.forEach(r => this.scene.remove(r.mesh)); this.rings = [];
         this.boss = null; this.hudEl.style.display = 'none';
       }
@@ -14364,6 +14820,8 @@
       _breachCity() {
         const app = this.app, hero = app.hero;
         this.active = false;
+        this.chapterRestored = true;
+        GameState.invasionChapter = 'city';
         this.cityRampage = true;
         this.cityRageTimer = 3;
         this.cool = 5;
@@ -14377,10 +14835,12 @@
         b.pos.set(-92, this.world.getGroundHeight(-92, 105), 105);
         b.root.position.copy(b.pos);
         b.state = 'intro'; b.st = 2.8;
+        this._refreshCityRageHud();
         this._spawnCityScar(-105, 108);
         app.clock.apply();
         if (app.fx) app.fx.screenFlash('239,68,68', 0.8, 1000);
         this._roar(1.8);
+        this.app.progress.save();
         showToast('GRAKHOR MENEMBUS GERBANG! Monster raksasa kini menyerang kota Pantura!', 'alert');
       }
 
@@ -14392,58 +14852,126 @@
         b.pos.y = this.world.getGroundHeight(b.pos.x, b.pos.z);
         b.root.position.copy(b.pos);
         this.cityRageTimer = 3;
+        this._refreshCityRageHud();
         showToast(`GRAKHOR BANGKIT LAGI! Tahap ${b.level + 1}, tubuh makin besar dan serangannya makin kuat!`, 'alert');
       }
 
       _cityRageTick(dt) {
         const b = this.boss;
         if (!this.cityRampage || !b || b.state === 'dead') return;
-        // Warga sekitar menjauhi raksasa; NPC tidak dihapus dari sistem semula.
+        let closest = null, catchDistance = 8.8 * b.sizeMult;
         for (const c of this.app.citizens.list) {
-          if (c.atHome || c.offShift || c.downTimer > 0 || c.enforcer || c.mission || c.fixed || c.act) continue;
-          const distance = Math.hypot(c.pos.x - b.pos.x, c.pos.z - b.pos.z);
-          if (distance < 23 * b.sizeMult) {
-            c.flee = Math.max(c.flee || 0, 2.2);
-            c.yaw = Math.atan2(c.pos.x - b.pos.x, c.pos.z - b.pos.z);
-            c.pos.x += Math.sin(c.yaw) * 3.5 * dt;
-            c.pos.z += Math.cos(c.yaw) * 3.5 * dt;
+          if (c.atHome || c.offShift || c.grakhorCaptured || c.cityDefender) continue;
+          const dx = c.pos.x - b.pos.x, dz = c.pos.z - b.pos.z;
+          const distance = Math.hypot(dx, dz);
+          if (distance >= 34 * b.sizeMult || c.rampageKnockdown > 0) continue;
+          if (!(c.grakhorPanic > 0)) {
+            c.hostile = c.downTimer = c.downBlend = c.staggerTimer = 0;
+            c.atk = null;
+            c.knockbackVel.set(0, 0, 0);
+            c.yaw = Math.atan2(dx, dz);
+            if (c.routine) { c.routine.working = false; c.routine.path = null; }
+            if (c.routine?.prop) c.routine.prop.visible = false;
+            if (c.rig.root.visible && Math.random() < 0.2) this.app.life.say(c, 'Grakhor! Lari!', 1.7);
+          }
+          c.grakhorPanic = 3.4;
+          if (distance < catchDistance && !this.world.getBuildingAt(c.pos.x, c.pos.z) &&
+              c.pos.y < 3 && c.rig.root.visible && dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw) >= -1) {
+            catchDistance = distance;
+            closest = c;
           }
         }
+        b.grabCooldown = Math.max(0, (b.grabCooldown || 0) - dt);
+        if (closest && b.state === 'chase' && !b.grabCooldown) this._grabCitizen(b, closest);
+
         this.cityRageTimer -= dt;
         if (this.cityRageTimer > 0) return;
-        this.cityRageTimer = Math.max(4.5, 9 - b.level * 0.65);
-        this.cityAssaults++;
+        this.cityRageTimer = Math.max(3.8, 7.2 - b.level * 0.55);
+        const radius = (b.lunar ? 14 : 11.5) * b.sizeMult;
         for (const vehicle of this.app.vehicles.list) {
-          if (vehicle.disabled || !vehicle.mesh.visible || Math.hypot(vehicle.pos.x - b.pos.x, vehicle.pos.z - b.pos.z) > 18 * b.sizeMult) continue;
-          this.app.vehicles.damageVehicle(vehicle, 12 + b.level * 4, { name: 'Gelombang Grakhor' });
+          if (vehicle.disabled || !vehicle.mesh.visible || Math.hypot(vehicle.pos.x - b.pos.x, vehicle.pos.z - b.pos.z) > radius) continue;
+          this.app.vehicles.damageVehicle(vehicle, Math.max(100, vehicle.maxIntegrity * 0.63), { name: 'Gelombang Grakhor' });
         }
-        const candidates = this.world.destructionTargets.filter(t => !t.collapsed);
-        if (candidates.length) {
-          const target = candidates[(this.cityAssaults - 1) % candidates.length];
-          const collapsed = this.world.damageLandmark(target, 40 + b.level * 4, this.app.fx);
-          if (!collapsed && this.cityAssaults % 2 === 0) showToast(`${target.id} rusak akibat gelombang kemarahan Grakhor!`, 'alert');
-          this._spawnCityScar(target.x + (Math.random() - 0.5) * 17, target.z + 12);
-        } else if (this.cityAssaults % 3 === 0) {
-          showToast('KOTA PANTURA PORAK-PORANDA! Semua landmark besar telah runtuh.', 'alert');
+        const target = this._nearestCityTarget(b, radius);
+        if (target) {
+          const collapsed = this.world.damageLandmark(target, b.lunar ? 110 : 57 + b.level * 6, this.app.fx);
+          if (collapsed) {
+            this._igniteRuins(target);
+            this._damageRoadNear(target.x, target.z + target.d * 0.5, 22);
+          }
+          this._spawnCityScar(target.x, target.z + target.d * 0.5);
+          this.app.progress.save();
         }
+        this._damageRoadNear(b.pos.x, b.pos.z, b.lunar ? 21 : 10);
         this._spawnCityScar(b.pos.x + Math.sin(b.yaw) * 4, b.pos.z + Math.cos(b.yaw) * 4);
-        const total = this.world.destructionTargets.length;
-        this.hudRage.textContent = `TAHAP ${b.level + 1} • AMUK KOTA • BANGUNAN RUNTUH ${total - candidates.filter(t => !t.collapsed).length}/${total}`;
-        if (this.app.fx) this.app.fx.screenFlash('250,113,22', 0.2, 210);
-        if (this.app.camCtrl && Math.hypot(b.pos.x - this.app.hero.pos.x, b.pos.z - this.app.hero.pos.z) < 75) this.app.camCtrl.addShake(0.25, 0.3);
-        this.app.sound.playTone(65, 0.55, 'sawtooth', 0.08, 32);
-        if (this.app.progress && this.app.progress.save) this.app.progress.save();
+        this._refreshCityRageHud();
+        if (Math.hypot(b.pos.x - this.app.hero.pos.x, b.pos.z - this.app.hero.pos.z) < 60) {
+          this.app.camCtrl.addShake(0.25, 0.3);
+          this.app.sound.playTone(65, 0.55, 'sawtooth', 0.08, 32);
+        }
       }
 
-      _spawnBoss() {
+      _nearestCityTarget(b, radius = Infinity) {
+        let nearest = null;
+        for (const target of this.world.destructionTargets) {
+          if (target.collapsed) continue;
+          const distance = Math.hypot(Math.max(0, Math.abs(target.x - b.pos.x) - target.w / 2),
+            Math.max(0, Math.abs(target.z - b.pos.z) - target.d / 2));
+          if (distance >= radius) continue;
+          radius = distance;
+          nearest = target;
+        }
+        return nearest;
+      }
+
+      _refreshCityRageHud() {
+        const targets = this.world.destructionTargets;
+        const down = targets.filter(target => target.collapsed).length;
+        const phase = this.boss?.lunar ? 'INVASI BULAN' : `AMUK KOTA ${Math.min(3, GameState.cityVictories + 1)}/3`;
+        this.hudRage.textContent = `${phase} • RUNTUH ${down}/${targets.length} • WARGA DIMAKAN ${this.swallowed}`;
+      }
+
+      _grabCitizen(b, citizen) {
+        b.victim = { citizen, start: citizen.rig.root.position.clone(), scale: citizen.rig.root.scale.clone() };
+        b.state = 'grab';
+        b.st = 1.25;
+        b.grabCooldown = 5.2;
+        citizen.grakhorCaptured = true;
+        if (citizen.tag) citizen.tag.sp.visible = false;
+        if (citizen.bubble) { citizen.bubble.t = 0; citizen.bubble.sp.visible = false; }
+        if (citizen.dog) { citizen.dog.root.visible = false; citizen.dog.leash.visible = false; }
+        this._roar(0.65);
+      }
+
+      _finishGrab(b, swallowed) {
+        const { citizen, scale } = b.victim;
+        b.victim = null;
+        citizen.rig.root.scale.copy(scale);
+        if (!swallowed) {
+          citizen.grakhorCaptured = false;
+          citizen.rig.root.position.copy(citizen.pos);
+          return;
+        }
+        citizen.rig.root.visible = false;
+        this.swallowed++;
+        const missions = this.app.missions;
+        if (missions.active?.target === citizen || missions.active?.thief === citizen) {
+          missions._fail('Target tertangkap Grakhor');
+        }
+        this._refreshCityRageHud();
+      }
+
+      _spawnBoss(lunar = false) {
         this._clearBoss();
         const level = Math.min(5, Math.max(0, GameState.bossKills || 0));
-        const sizeMult = 1 + level * 0.29;
+        const sizeMult = lunar ? 2.65 : 1 + level * 0.29;
         const targetScale = 0.8 * sizeMult;
-        const maxHealth = Math.round(3200 * (1 + level * 0.4));
+        const maxHealth = lunar ? 15200 : Math.round(3200 * (1 + level * 0.4));
         const M = this.M, B = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-        const skin = M(0x4a5d34), dark = M(0x2f3b22), bark = M(0x5a3f2a), bone = M(0xe3dcc3), moss = M(0x2f7a3a);
-        const eyeM = new THREE.MeshBasicMaterial({ color: 0xff3b1a }), coreM = new THREE.MeshBasicMaterial({ color: 0xfb923c });
+        const skin = M(lunar ? 0x403465 : 0x4a5d34), dark = M(lunar ? 0x181b44 : 0x2f3b22);
+        const bark = M(lunar ? 0x7069ba : 0x5a3f2a), bone = M(lunar ? 0xd8ccff : 0xe3dcc3), moss = M(lunar ? 0x8c5ccf : 0x2f7a3a);
+        const eyeM = new THREE.MeshBasicMaterial({ color: lunar ? 0xc4faff : 0xff3b1a });
+        const coreM = new THREE.MeshBasicMaterial({ color: lunar ? 0xa78bfa : 0xfb923c });
         const mats = [skin, dark, bark, moss];
         const root = new THREE.Group(); root.scale.setScalar(targetScale * 0.6);
         const body = new THREE.Group(); root.add(body);
@@ -14478,19 +15006,34 @@
           return { sh, el };
         };
         const AL = arm(-1), AR = arm(1);
+        if (lunar) {
+          const crest = new THREE.Mesh(new THREE.OctahedronGeometry(1.05), coreM);
+          crest.position.set(0, 3.4, 0.55);
+          head.add(crest);
+          for (const side of [-1, 1]) {
+            for (let i = 0; i < 3; i++) {
+              const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.76), i % 2 ? moss : coreM);
+              shard.scale.y = 2.45;
+              shard.position.set(side * (2.5 + i * 0.83), 4.6 + i * 0.37, -0.85);
+              shard.rotation.z = side * -0.54;
+              torso.add(shard);
+            }
+          }
+        }
         root.position.set(this.AX, 0, this.AZ - 8);
         this.scene.add(root);
         this.boss = {
-          root, body, torso, head, L, R, AL, AR, mats, eyeM,
+          root, body, torso, head, jaw, L, R, AL, AR, mats, eyeM, lunar,
           pos: new THREE.Vector3(this.AX, 0, this.AZ - 8), yaw: 0, hp: maxHealth, max: maxHealth,
           level, sizeMult, targetScale, growTimer: 2.8,
           state: 'intro', st: 2.2, atk: null, cd: 1.5, t: 0, flash: 0, poise: 0, enraged: false, walk: 0, stepT: 0,
           tele: [], dir: new THREE.Vector3(), hitDone: false, dead: 0, y: 0,
           pose: { shL: 0, shR: 0, elL: -0.25, elR: -0.25, tx: 0, ty: 0, hx: 0, crouch: 0 }
         };
-        this.hudEl.style.display = 'block'; this.hudFill.style.width = '100%'; this.hudName.textContent = this.cityRampage ? 'GRAKHOR — PENGHANCUR PANTURA' : 'RAKSASA HUTAN — GRAKHOR';
+        this.hudEl.style.display = 'block'; this.hudFill.style.width = '100%'; this.hudName.textContent = lunar ? 'VARKAL — RAKSASA BULAN'
+          : this.cityRampage ? 'GRAKHOR — PENGHANCUR PANTURA' : 'RAKSASA HUTAN — GRAKHOR';
         this.hudRage.textContent = `TAHAP ${level + 1} • KEMARAHAN ${Math.min(100, 15 + level * 20)}% • UKURAN ${Math.round(sizeMult * 100)}%`;
-        this.hudFill.style.background = 'linear-gradient(90deg,#b91c1c,#f97316)';
+        this.hudFill.style.background = lunar ? 'linear-gradient(90deg,#5b21b6,#67e8f9)' : 'linear-gradient(90deg,#b91c1c,#f97316)';
         this._roar(1);
       }
 
@@ -14524,7 +15067,7 @@
         const up = hero.pos.clone(); up.y += 2.3;
         if (hero.rollTimer > 0) { if (fx) fx.floatText(up, 'DIHINDARI!', '#67e8f9', 1.0); return false; }
         const dir = new THREE.Vector3(hero.pos.x - srcX, 0, hero.pos.z - srcZ); if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1); dir.normalize();
-        let d = dmg;
+        let d = dmg * (this.boss?.lunar ? 1.52 : 1);
         if (hero.guardTimer > 0) { d *= 0.35; app.sound.playBlock(); if (fx) fx.floatText(up, 'TANGKIS!', '#7dd3fc', 0.9); }
         else { app.sound.playHitImpact(true, false); if (fx) fx.screenFlash('239,68,68', 0.4, 300); }
         d = Math.round(d);
@@ -14573,12 +15116,12 @@
       }
 
       damageBoss(n, stagger) {
-        const b = this.boss; if (!b || b.state === 'dead') return;
+        const b = this.boss; if (!b || b.state === 'dead' || b.state === 'descend') return;
         b.hp = Math.max(0, b.hp - n); b.flash = 0.12; b.poise += n;
         if (!b.enraged && b.hp < b.max * 0.5) {
-          b.enraged = true; b.eyeM.color.setHex(0xffd000); this._roar(1.2);
-          showToast('GRAKHOR MENGAMUK! Gerakannya lebih cepat!', 'alert');
-          this.hudFill.style.background = 'linear-gradient(90deg,#7f1d1d,#ef4444)';
+          b.enraged = true; b.eyeM.color.setHex(b.lunar ? 0xf0abfc : 0xffd000); this._roar(1.2);
+          showToast(b.lunar ? 'Varkal menguatkan gelombang gravitasinya!' : 'GRAKHOR MENGAMUK! Gerakannya lebih cepat!', 'alert');
+          this.hudFill.style.background = b.lunar ? 'linear-gradient(90deg,#7e22ce,#e879f9)' : 'linear-gradient(90deg,#7f1d1d,#ef4444)';
           if (this.app.fx) this.app.fx.screenFlash('255,60,30', 0.3, 500);
         }
         if (b.hp <= 0) { this._die(); return; }
@@ -14590,8 +15133,14 @@
         b.state = 'dead'; b.dead = 0; this._clearTele();
         this.rings.forEach(r => this.scene.remove(r.mesh)); this.rings = [];
         const first = (GameState.bossKills || 0) === 0;
-        const reward = first ? 500000 : 150000;
-        GameState.bossKills = (GameState.bossKills || 0) + 1;
+        if (!b.lunar) {
+          GameState.bossKills = (GameState.bossKills || 0) + 1;
+          if (this.cityRampage) {
+            GameState.cityVictories = Math.min(3, GameState.cityVictories + 1);
+            if (GameState.cityVictories === 3) GameState.invasionChapter = 'celebration';
+          }
+        } else GameState.invasionChapter = 'defended';
+        const reward = b.lunar ? 1250000 : GameState.invasionChapter === 'celebration' ? 750000 : first ? 500000 : 150000;
         const foundPill = !GameState.jurus.forest && GameState.jurus.pills === 0;
         if (foundPill) GameState.jurus.pills++;
         GameState.cash += reward;
@@ -14599,14 +15148,17 @@
         if (this.active) this._damageArena();
         app.sound.playLevelUp(); this._roar(1.4);
         if (app.fx) { const p = b.pos.clone(); p.y = 5; app.fx.floatText(p, '+' + formatRupiah(reward), '#fde047', 1.6); app.fx.screenFlash('255,230,150', 0.6, 900); app.fx.impactBurst(p, new THREE.Vector3(0, 1, 0), 2.0); }
-        showToast('GRAKHOR TUMBANG! Hadiah ' + formatRupiah(reward) + (foundPill ? ' dan Pil Kuat (Menu → Jurus).' : '.') + ' Monster akan bangkit lebih besar! Kembali lewat gerbang hijau untuk menghindari amukannya.', 'trophy');
+        const aftermath = b.lunar || GameState.invasionChapter === 'celebration'
+          ? ' Warga menunggu Hero di Alun-Alun.' : ' Monster akan bangkit lebih besar!';
+        showToast((b.lunar ? 'VARKAL HANCUR!' : 'GRAKHOR TUMBANG!') + ' Hadiah ' + formatRupiah(reward)
+          + (foundPill ? ' dan Pil Kuat (Menu → Jurus).' : '.') + aftermath, 'trophy');
         if (app.progress && app.progress.save) try { app.progress.save(); } catch (e) { /* abaikan */ }
         app.updateHUD();
         setTimeout(() => { if (this.boss === b) this.hudEl.style.display = 'none'; }, 1800);
       }
 
-      _ring(x, z, max, speed, dmg, delay) {
-        const m = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 56), new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.8, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      _ring(x, z, max, speed, dmg, delay, color = 0xfb923c) {
+        const m = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 56), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
         m.rotation.x = -Math.PI / 2; m.position.set(x, 0.12, z); m.scale.setScalar(0.01); m.visible = false; this.scene.add(m);
         this.rings.push({ x, z, r: 0, max, speed, dmg, delay: delay || 0, hit: false, mesh: m });
       }
@@ -14614,12 +15166,16 @@
       _begin(type) {
         const b = this.boss, hero = this.app.hero, en = b.enraged ? 0.8 : 1;
         b.atk = type; b.state = 'windup'; b.hitDone = false;
-        b.st = { slam: 0.95, sweep: 0.7, stomp: 0.8, charge: 0.9 }[type] * en; b.stMax = b.st;
+        b.st = { slam: 0.95, sweep: 0.7, stomp: 0.8, charge: 0.9, gravity: 1.28 }[type] * en; b.stMax = b.st;
         const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw);
         if (type === 'slam') { b.tx = b.pos.x + fx * 5.4; b.tz = b.pos.z + fz * 5.4; this._tele('disc', b.tx, b.tz, 0, 4.7); }
         if (type === 'sweep') this._tele('sector', b.pos.x, b.pos.z, b.yaw);
         if (type === 'charge') { b.dir.set(hero.pos.x - b.pos.x, 0, hero.pos.z - b.pos.z).normalize(); b.yaw = Math.atan2(b.dir.x, b.dir.z); this._tele('line', b.pos.x, b.pos.z, b.yaw); }
-        if (type === 'stomp') this._roar(0.4);
+        if (type === 'gravity') {
+          const marker = this._tele('disc', b.pos.x, b.pos.z, 0, 15);
+          marker.material.color.setHex(0xa78bfa);
+        }
+        if (type === 'stomp' || type === 'gravity') this._roar(0.4);
       }
 
       _strike() {
@@ -14627,7 +15183,13 @@
         this._clearTele();
         b.state = 'strike'; b.hitDone = false;
         const dist = (x, z) => Math.hypot(hero.pos.x - x, hero.pos.z - z);
-        if (b.atk === 'slam') {
+        if (b.atk === 'gravity') {
+          b.st = 0.58;
+          this._ring(b.pos.x, b.pos.z, 34, 17, 22, 0, 0xa78bfa);
+          this._ring(b.pos.x, b.pos.z, 39, 22, 19, 0.65, 0x67e8f9);
+          if (b.enraged) this._ring(b.pos.x, b.pos.z, 42, 25, 14, 1.25, 0xe879f9);
+          this._damageRoadNear(b.pos.x, b.pos.z, 22);
+        } else if (b.atk === 'slam') {
           b.st = 0.2;
           const P = new THREE.Vector3(b.tx, 0.3, b.tz);
           app.sound.playNoiseBurst({ duration: 0.5, filterType: 'lowpass', startFreq: 600, endFreq: 70, Q: 0.8, gainVal: 0.4, attack: 0.003 }); app.sound.playTone(60, 0.5, 'sine', 0.25, 30);
@@ -14652,23 +15214,31 @@
         if (app.fx) app.fx.impactBurst(new THREE.Vector3(b.pos.x, 0.4, b.pos.z), new THREE.Vector3(0, 1, 0), 2.0);
         this._ring(b.pos.x, b.pos.z, 28, 19, 26, 0);
         if (b.enraged) this._ring(b.pos.x, b.pos.z, 28, 19, 26, 0.55);
-        if (this.cityRampage) this._spawnCityScar(b.pos.x, b.pos.z);
+        if (this.cityRampage) {
+          this._spawnCityScar(b.pos.x, b.pos.z);
+          this._damageRoadNear(b.pos.x, b.pos.z, b.lunar ? 20 : 13);
+        }
       }
 
       update(dt) {
         this.t += dt; this.cool = Math.max(0, this.cool - dt);
         const app = this.app, hero = app.hero;
+        if (!this.chapterRestored) this._restoreChapter();
+        this._updateRuinFires(dt);
+        if (this.chapterScene) { this._updateChapterScene(dt); return; }
         // animasi gerbang
         this.portals.forEach((p, i) => { const k = this.t * 1.6 + p.ph; p.planes[0].material.opacity = 0.42 + Math.sin(k) * 0.14; p.planes[1].material.opacity = 0.3 + Math.cos(k * 1.3) * 0.12; p.planes[1].scale.set(1 + Math.sin(k * 0.7) * 0.06, 1, 1); });
         if (!this.active) {
           this.wisps.forEach(w => { const u = w.userData, a = u.a + this.t * 0.6; w.position.set(this.EX + 1.5 + Math.cos(a) * u.r * 0.5, u.y + Math.sin(a * 1.7) * 0.5, this.EZ + Math.sin(a) * u.r); });
           if (this.cityRampage) {
             if (this.boss) this._bossUpdate(dt);
+            if (this.chapterScene) return;
+            this._updateDefenders(this.boss, dt);
             this._cityRageTick(dt);
           } else {
             const dx = hero.pos.x - this.EX, dz = hero.pos.z - this.EZ, d = Math.hypot(dx, dz);
             if (d < 16 && !this.hinted) { this.hinted = true; showToast('Ada cahaya ungu aneh di balik pepohonan...', 'alert'); }
-            if (d < 1.7 && this.cool <= 0 && !GameState.currentBuilding && !app.power?.flying && hero.pos.y < 2.2) {
+            if (GameState.invasionChapter !== 'defended' && d < 1.7 && this.cool <= 0 && !GameState.currentBuilding && !app.power?.flying && hero.pos.y < 2.2) {
               if (GameState.inVehicle || (app.life && app.life.busy)) { showToast('Turun dari kendaraan / hentikan aktivitas dulu untuk masuk gerbang.', 'alert'); this.cool = 2.5; }
               else this.enter();
             }
@@ -14700,7 +15270,7 @@
           const progress = 1 - b.growTimer / 2.8;
           b.root.scale.setScalar(b.targetScale * (0.6 + 0.4 * (progress * progress * (3 - 2 * progress))));
         }
-        const en = (b.enraged ? 1.35 : 1) * (1 + b.level * 0.07);
+        const en = (b.enraged ? 1.35 : 1) * (b.lunar ? 1.58 : 1 + b.level * 0.07);
         let dx = hero.pos.x - b.pos.x, dz = hero.pos.z - b.pos.z; const d = Math.hypot(dx, dz) || 0.001;
         const turn = (rate) => { const want = Math.atan2(dx, dz); let df = want - b.yaw; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2; b.yaw += clamp(df, -rate * dt, rate * dt); };
         let walking = 0, k = 7;
@@ -14711,19 +15281,50 @@
             b.st -= dt; tsl = tsr = -2.5; tel = ter = -0.3; ttx = -0.3; thx = -0.5; k = 4;
             if (b.st <= 0) b.state = 'chase';
             break;
-          case 'chase':
+          case 'chase': {
+            if (this.cityRampage && (d > 24 * b.sizeMult || hero.pos.y > 8)) {
+              const target = this._nearestCityTarget(b);
+              if (target) {
+                dx = target.x - b.pos.x;
+                dz = target.z - b.pos.z;
+                const dist = Math.hypot(dx, dz) || 0.001;
+                turn(2.4 * en);
+                if (dist > 6) {
+                  b.pos.x += dx / dist * 3.8 * en * dt;
+                  b.pos.z += dz / dist * 3.8 * en * dt;
+                  walking = 1;
+                }
+                break;
+              }
+            }
             turn(2.4 * en);
             if (d > 6.2 * b.sizeMult) { const sp = 3.3 * en; b.pos.x += dx / d * sp * dt; b.pos.z += dz / d * sp * dt; walking = 1; }
             if (b.cd <= 0) {
               const r = Math.random(); let a = null;
-              if (d < 9.5 * b.sizeMult) a = r < 0.6 ? 'slam' : 'sweep';
+              if (b.lunar && d < 35 && r < 0.48) a = 'gravity';
+              else if (d < 9.5 * b.sizeMult) a = r < 0.6 ? 'slam' : 'sweep';
               else if (d < 32 * b.sizeMult) a = r < 0.4 ? 'stomp' : (r < 0.4 + (b.enraged ? 0.45 : 0.25) ? 'charge' : null);
               if (a) this._begin(a); else b.cd = 0.45;
             }
             break;
+          }
+          case 'grab': {
+            b.st = Math.max(0, b.st - dt);
+            const f = 1 - b.st / 1.25;
+            dx = b.victim.start.x - b.pos.x;
+            dz = b.victim.start.z - b.pos.z;
+            turn(4.8);
+            tsr = -0.85 - Math.sin(f * Math.PI * 0.86) * 1.25;
+            ter = -0.5 - f * 1.1;
+            thx = -0.24;
+            ttx = Math.sin(f * Math.PI) * 0.24;
+            k = 12;
+            break;
+          }
           case 'windup': {
             b.st -= dt; const f = 1 - b.st / b.stMax; k = 9;
-            if (b.atk === 'slam') { turn(1.2); tsl = tsr = -2.9; ttx = -0.3; thx = -0.2; const m = b.tele[0]; if (m) m.material.opacity = 0.3 + f * 0.35; }
+            if (b.atk === 'gravity') { tsl = tsr = -1.7; thx = -0.55; const m = b.tele[0]; if (m) m.material.opacity = 0.25 + f * 0.55; }
+            else if (b.atk === 'slam') { turn(1.2); tsl = tsr = -2.9; ttx = -0.3; thx = -0.2; const m = b.tele[0]; if (m) m.material.opacity = 0.3 + f * 0.35; }
             else if (b.atk === 'sweep') { tsl = tsr = -1.45; tel = ter = -0.1; tty = 1.1; ttx = 0.05; const m = b.tele[0]; if (m) m.material.opacity = 0.3 + f * 0.35; }
             else if (b.atk === 'stomp') { turn(2); tsl = tsr = -2.6; P.crouch += (1 - P.crouch) * Math.min(1, dt * 10); ttx = 0.2; }
             else if (b.atk === 'charge') { tsl = tsr = 0.9; ttx = 0.55; const m = b.tele[0]; if (m) m.material.opacity = 0.25 + f * 0.4 + Math.sin(b.t * 30) * 0.08; }
@@ -14732,7 +15333,10 @@
           }
           case 'strike':
             b.st -= dt; k = 18;
-            if (b.atk === 'slam') { tsl = tsr = -0.6; ttx = 0.4; thx = 0.2; if (b.st <= 0) { b.state = 'recover'; b.st = 0.95 / (b.enraged ? 1.3 : 1); } }
+            if (b.atk === 'gravity') {
+              tsl = tsr = -0.6; ttx = 0.37;
+              if (b.st <= 0) { b.state = 'recover'; b.st = 0.9; }
+            } else if (b.atk === 'slam') { tsl = tsr = -0.6; ttx = 0.4; thx = 0.2; if (b.st <= 0) { b.state = 'recover'; b.st = 0.95 / (b.enraged ? 1.3 : 1); } }
             else if (b.atk === 'sweep') {
               b.sweepT += dt; tsl = tsr = -1.45; tel = ter = -0.1; tty = -1.1;
               if (!b.hitDone && b.sweepT > 0.12) { b.hitDone = true; app.sound.playNoiseBurst({ duration: 0.3, filterType: 'bandpass', startFreq: 900, endFreq: 200, Q: 1, gainVal: 0.25 }); let df = Math.atan2(dx, dz) - b.yaw; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2; if (d < 8.9 && Math.abs(df) < 1.22) this._hurt(24, b.pos.x, b.pos.z); if (app.camCtrl) app.camCtrl.addShake(0.2, 0.2); }
@@ -14758,10 +15362,12 @@
             if (b.st <= 0) { b.state = 'chase'; b.cd = 0.8; }
             break;
           case 'dead': {
+            if (b.victim) this._finishGrab(b, false);
             b.dead += dt; b.root.rotation.x = -Math.min(1.45, b.dead * 0.9);
             if (b.dead > 4) b.root.position.y = -(b.dead - 4) * 1.2;
             if (b.dead > 7) {
-              if (this.cityRampage) this._respawnCityBoss();
+              if (b.lunar || GameState.invasionChapter === 'celebration') this._celebrateCity(b.lunar);
+              else if (this.cityRampage) this._respawnCityBoss();
               else if (GameState.bossKills >= 3) this._breachCity();
               else { this._spawnBoss(); showToast(`Grakhor bangkit semakin besar! Tahap ${this.boss.level + 1}.`, 'alert'); }
             }
@@ -14785,12 +15391,30 @@
         // pembatas arena + dorong Hero keluar badan boss
         const ex = b.pos.x - this.AX, ez = b.pos.z - this.AZ, er = Math.hypot(ex, ez);
         if (this.cityRampage) {
-          b.pos.x = clamp(b.pos.x, -132, 132);
-          b.pos.z = clamp(b.pos.z, -132, 132);
+          const limit = this.world.worldLimit - 12;
+          b.pos.x = clamp(b.pos.x, -limit, limit);
+          b.pos.z = clamp(b.pos.z, -limit, limit);
         } else if (er > this.R - 8) { b.pos.x = this.AX + ex / er * (this.R - 8); b.pos.z = this.AZ + ez / er * (this.R - 8); }
         dx = hero.pos.x - b.pos.x; dz = hero.pos.z - b.pos.z; const d2 = Math.hypot(dx, dz) || 0.001;
         if (d2 < 3.4 * b.sizeMult && b.state !== 'dead' && !GameState.inVehicle) { hero.pos.x = b.pos.x + dx / d2 * 3.4 * b.sizeMult; hero.pos.z = b.pos.z + dz / d2 * 3.4 * b.sizeMult; }
         b.root.position.set(b.pos.x, b.y, b.pos.z); b.root.rotation.y = b.yaw;
+        if (b.state === 'grab') {
+          const { citizen, start, scale } = b.victim;
+          const f = 1 - b.st / 1.25;
+          b.head.updateWorldMatrix(true, false);
+          const mouth = b.head.localToWorld(new THREE.Vector3(0, 0.52, 1.45));
+          citizen.rig.root.position.lerpVectors(start, mouth, f * f * (3 - 2 * f));
+          citizen.rig.root.rotation.set(-f * 0.7, b.yaw + Math.PI, f * 0.5);
+          citizen.rig.root.scale.copy(scale).multiplyScalar(1 - Math.max(0, (f - 0.68) / 0.32));
+          b.jaw.rotation.x = Math.sin(Math.PI * f) * 0.62;
+          if (b.st <= 0) {
+            this._finishGrab(b, true);
+            b.state = 'recover'; b.st = 0.85;
+          }
+        } else {
+          if (b.victim) this._finishGrab(b, false);
+          b.jaw.rotation.x = 0;
+        }
         // kilatan terkena pukulan
         b.flash = Math.max(0, b.flash - dt);
         const fl = b.flash > 0 ? 0.85 : 0; b.mats.forEach(m => m.emissive.setRGB(fl, fl * 0.1, 0));
@@ -15535,6 +16159,7 @@
         });
 
         this._bindUIEvents();
+        this._bindPause();
         this._syncTouchVisibility();
         this.updateGearBadge();
         this.updateHUD();
@@ -15542,6 +16167,40 @@
         this.lastTime = performance.now();
         this._loop = this._loop.bind(this);
         requestAnimationFrame(this._loop);
+      }
+
+      _bindPause() {
+        const dialog = document.getElementById('pause-screen');
+        const pauseButton = document.getElementById('btn-hud-pause');
+        const toggle = () => {
+          if (dialog.open) { dialog.close(); return; }
+          if (!GameState.started || GameState.paused || this.recovery.active || document.querySelector('dialog[open]')) return;
+          this.manualPause = true;
+          this.input.resetMovement();
+          this.sound.stopVehicleEngine();
+          this.sound.syncRadio(false);
+          document.getElementById('pause-note').textContent = this.multiplayer?.room?.ready
+            ? 'Permainan di perangkat ini dijeda. Pemain lain tetap bermain.'
+            : 'Tekan Esc atau P untuk kembali ke permainan.';
+          dialog.showModal();
+        };
+        pauseButton.addEventListener('click', toggle);
+        document.getElementById('btn-hud-resume').addEventListener('click', toggle);
+        dialog.addEventListener('close', () => {
+          if (dialog.open) return;
+          this.manualPause = false;
+          this.input.resetMovement();
+          this.lastTime = performance.now();
+          if (GameState.inVehicle && !GameState.activeVehicle?.noEngine) this.sound.syncRadio(true);
+        });
+        window.addEventListener('keydown', event => {
+          if (event.repeat || !['Escape', 'KeyP'].includes(event.code) ||
+              event.target?.matches?.('input, textarea, [contenteditable="true"]')) return;
+          if (dialog.open || (GameState.started && !GameState.paused && !document.querySelector('dialog[open]'))) {
+            event.preventDefault();
+            toggle();
+          }
+        });
       }
 
       _initRenderer() {
@@ -15930,7 +16589,7 @@
           }
           return;
         }
-        if (GameState.nearestCitizen) {
+        if (GameState.nearestCitizen && !GameState.nearestCitizen.grakhorCaptured && !(GameState.nearestCitizen.grakhorPanic > 0)) {
           this.citizens.greetCitizen(GameState.nearestCitizen);
           this.hero.triggerEmote();
           return;
@@ -16005,6 +16664,7 @@
         let bestDoorDist = 3.2;
         for (let i = 0; i < this.world.doors.length; i++) {
           const d = this.world.doors[i];
+          if (d.disabled) continue;
           const dist = p.distanceTo(d.worldPos);
           if (dist < bestDoorDist) {
             bestDoorDist = dist;
@@ -16017,7 +16677,7 @@
         let bestServiceDist = 99;
         for (let i = 0; i < this.world.serviceZones.length; i++) {
           const sz = this.world.serviceZones[i];
-          if (sz.enabled === false) continue;
+          if (sz.destroyed || sz.enabled === false) continue;
           const dist = p.distanceTo(sz.pos);
           if (dist <= sz.radius && dist < bestServiceDist) {
             bestServiceDist = dist;
@@ -16124,6 +16784,11 @@
       _simulate(dt) {
         this.world.update(dt, this.sound, this.hero.pos);
         if (!GameState.started) return;
+        if (this.forest.chapterScene) {
+          this.forest.update(dt);
+          if (this.fx) this.fx.update(dt);
+          return;
+        }
 
         this.clock.update(dt);
         this.life.updateRoutines(dt);
@@ -16148,7 +16813,8 @@
       _refreshLocalLights() {
         if (this.lightLimit >= this.localLights.length) return;
         const focus = this.hero.pos;
-        this.localLights.sort((a, b) => a.position.distanceToSquared(focus) - b.position.distanceToSquared(focus));
+        this.localLights.sort((a, b) => Number(!a.parent) - Number(!b.parent) ||
+          a.position.distanceToSquared(focus) - b.position.distanceToSquared(focus));
         this.localLights.forEach((light, i) => { light.visible = i < this.lightLimit; });
       }
 
@@ -16175,6 +16841,10 @@
         const frameTime = Math.max(0, (now - this.lastTime) / 1000);
         this.lastTime = now;
         const dt = Math.min(0.125, frameTime);
+        if (this.manualPause) {
+          this.multiplayer?.update(dt, now);
+          return;
+        }
         if (this.recovery.active) {
           this.recovery.update(dt);
           this.multiplayer?.update(dt, now);
@@ -16201,6 +16871,10 @@
         }
 
         this.multiplayer?.update(dt, now);
+        if (this.forest.chapterScene) {
+          this.renderer.render(this.scene, this.camera);
+          return;
+        }
         const vehicle = GameState.inVehicle && GameState.activeVehicle;
         const focusPos = vehicle ? vehicle.pos : this.hero.pos;
         const focusYaw = vehicle ? vehicle.yaw : this.hero.yaw;
