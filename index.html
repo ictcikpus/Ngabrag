@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="d4c81a9e6f20">
+  <meta name="ngabrag-release" content="e2a58c91f0bb">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -1270,7 +1270,9 @@
         this.radioTimer = null;
         this.radioStep = 0;
         this.soundscape = { mode: '', musicIn: 0, natureIn: 0, windIn: 0 };
+        this.hospitalSound = { beepIn: 0, roomIn: 0 };
         this._lastNpcHurt = -Infinity;
+        this._lastHeroGrunt = -Infinity;
         this._lastDestruction = -Infinity;
         this._bindUnlock();
       }
@@ -1428,11 +1430,11 @@
 
       // No external audio downloads: the score and local wildlife are generated
       // on demand. Short, spaced events avoid piling up WebAudio nodes on phones.
-      updateSoundscape(dt, { hour = 16, danger = false, wanted = 0, hostile = false, forest = false } = {}) {
+      updateSoundscape(dt, { hour = 16, danger = false, wanted = 0, hostile = false, forest = false, hospital = false } = {}) {
         if (!GameState.started || !GameState.audioEnabled) return;
         const h = ((Number(hour) || 0) % 24 + 24) % 24;
-        const mode = danger ? 'danger' : (wanted >= 2 || hostile ? 'chase' :
-          (h >= 19 || h < 5 ? 'night' : (h < 10 ? 'morning' : (h >= 17.5 ? 'evening' : 'day'))));
+        const mode = hospital ? 'hospital' : (danger ? 'danger' : (wanted >= 2 || hostile ? 'chase' :
+          (h >= 19 || h < 5 ? 'night' : (h < 10 ? 'morning' : (h >= 17.5 ? 'evening' : 'day')))));
         const score = this.soundscape;
         if (mode !== score.mode) {
           score.mode = mode;
@@ -1442,6 +1444,10 @@
         score.musicIn -= dt;
         score.natureIn -= dt;
         score.windIn -= dt;
+        if (mode === 'hospital') {
+          this.updateHospitalAmbience(dt);
+          return;
+        }
 
         // Radio in a vehicle remains audible, so environmental music ducks.
         const volume = GameState.inVehicle && GameState.radioIndex !== 3 ? 0.35 : 1;
@@ -1499,6 +1505,48 @@
         }
       }
 
+      // Hospital cues work for both walking through the RS door and recovery
+      // after a knockout. Timed pulses, not loops, keep audio light on Android.
+      playHospitalTransition(stage = 'enter') {
+        if (!this._ready()) return;
+        this.hospitalSound.beepIn = Math.max(this.hospitalSound.beepIn, 0.45);
+        if (stage === 'emergency') {
+          this.playTone(510, 0.32, 'triangle', 0.065, 700);
+          this.playTone(680, 0.31, 'triangle', 0.05, 470, 0.33);
+          this.playNoiseBurst({ duration: 0.56, filterType: 'bandpass',
+            startFreq: 1700, endFreq: 450, Q: 0.55, gainVal: 0.06, attack: 0.06 });
+        } else if (stage === 'discharge') {
+          [660, 784, 988].forEach((freq, index) => this.playTone(
+            freq, 0.25, 'sine', 0.035, freq * 1.008, index * 0.16, 0.12
+          ));
+        } else {
+          // Automatic sliding door: soft air movement and latch.
+          this.playNoiseBurst({ duration: 0.42, filterType: 'bandpass',
+            startFreq: stage === 'exit' ? 550 : 1200,
+            endFreq: stage === 'exit' ? 1200 : 400,
+            Q: 0.7, gainVal: 0.06, attack: 0.1 });
+          this.playTone(stage === 'exit' ? 520 : 680, 0.11, 'sine', 0.035,
+            stage === 'exit' ? 400 : 900, 0.23, 0.08);
+        }
+      }
+
+      updateHospitalAmbience(dt) {
+        if (!GameState.audioEnabled || !GameState.started) return;
+        const ward = this.hospitalSound;
+        ward.beepIn -= dt;
+        ward.roomIn -= dt;
+        if (ward.beepIn <= 0) {
+          this.playTone(840, 0.105, 'sine', 0.034, 830, 0, 0.08);
+          ward.beepIn = 1.05;
+        }
+        if (ward.roomIn <= 0) {
+          this.playNoiseBurst({ duration: 1.25, filterType: 'lowpass',
+            startFreq: 740, endFreq: 260, Q: 0.5, gainVal: 0.012,
+            attack: 0.2 });
+          ward.roomIn = 2.7 + Math.random() * 0.6;
+        }
+      }
+
       playPoliceSiren(distanceGain = 1, pan = 0) {
         const vol = clamp(Number(distanceGain) || 0, 0, 1);
         if (vol <= 0) return;
@@ -1530,12 +1578,8 @@
         const now = performance.now();
         if (now - this._lastNpcHurt < 170) return;
         this._lastNpcHurt = now;
-        const pitch = isFemale ? 250 : 155;
-        this.playVocalFormant({ pitchStart: pitch * (knockedOut ? 1.35 : 1.2),
-          pitchEnd: pitch * (knockedOut ? 0.6 : 0.75), f1: 590, f2: 1210,
-          duration: knockedOut ? 0.38 : 0.22, gainVal: knockedOut ? 0.095 : 0.075 });
-        this.playNoiseBurst({ duration: 0.1, filterType: 'bandpass',
-          startFreq: 1400, endFreq: 440, Q: 0.8, gainVal: 0.032, delay: 0.03 });
+        this.playVowelCry(knockedOut ? 'ah' : (Math.random() > 0.5 ? 'ah' : 'uh'),
+          isFemale, knockedOut ? 1.3 : 1);
       }
 
       playMonsterPain(heavy = false) {
@@ -1884,6 +1928,54 @@
         osc.stop(now + duration);
       }
 
+      // Distinct, audible "AH" and "UH" vocal timbres. A voiced harmonic source
+      // passes through two vowel formants, with a soft exhalation at the attack.
+      playVowelCry(vowel = 'ah', isFemale = false, strength = 1) {
+        if (!this._ready()) return;
+        const c = this.ctx;
+        const now = c.currentTime;
+        const power = clamp(Number(strength) || 1, 0.4, 1.5);
+        const duration = power > 1.1 ? 0.42 : 0.3;
+        const pitch = (isFemale ? 235 : 145) * (0.93 + Math.random() * 0.15);
+        const osc = c.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(pitch * 1.2, now);
+        osc.frequency.exponentialRampToValueAtTime(pitch * 0.76, now + duration);
+
+        const lowpass = c.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        lowpass.frequency.value = isFemale ? 3400 : 2700;
+        const envelope = c.createGain();
+        envelope.gain.setValueAtTime(0.0001, now);
+        envelope.gain.linearRampToValueAtTime(0.2 * power, now + 0.032);
+        envelope.gain.setValueAtTime(0.14 * power, now + duration * 0.48);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(lowpass);
+        // 'Ah': open throat; 'Uh': rounder, darker vowel.
+        const frequencies = vowel === 'uh' ? [480, 980] : [790, 1420];
+        frequencies.forEach((frequency, index) => {
+          const formant = c.createBiquadFilter();
+          formant.type = 'bandpass';
+          formant.frequency.value = frequency * (isFemale ? 1.12 : 1);
+          formant.Q.value = index === 0 ? 2.4 : 3.4;
+          const branch = c.createGain();
+          branch.gain.value = index === 0 ? 1 : 0.73;
+          lowpass.connect(formant);
+          formant.connect(branch);
+          branch.connect(envelope);
+        });
+        const body = c.createGain();
+        body.gain.value = 0.15;
+        lowpass.connect(body);
+        body.connect(envelope);
+        this._route(envelope, (Math.random() - 0.5) * 0.23, 0.07);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+        this.playNoiseBurst({ duration: 0.095, filterType: 'bandpass',
+          startFreq: vowel === 'ah' ? 1800 : 900, endFreq: 460,
+          Q: 0.7, gainVal: 0.038 * power, delay: 0.013 });
+      }
+
       playHeroJump(isDouble = false) {
         this.playVocalFormant({
           pitchStart: isDouble ? 195 : 155,
@@ -1896,21 +1988,7 @@
       }
 
       playHeroAttackVoice(combo = 1) {
-        const pitches = [
-          [165, 130],
-          [185, 140],
-          [210, 145],
-          [235, 150]
-        ];
-        const [p1, p2] = pitches[(combo - 1) % pitches.length];
-        this.playVocalFormant({
-          pitchStart: p1,
-          pitchEnd: p2,
-          f1: 730,
-          f2: 1120,
-          duration: 0.17,
-          gainVal: 0.085
-        });
+        this.playVowelCry(combo % 2 === 0 ? 'ah' : 'uh', false, combo >= 3 ? 0.95 : 0.72);
       }
 
       playHeroGreet() {
@@ -1926,16 +2004,10 @@
 
       playHeroHurt() {
         Haptics.buzz([70, 35, 90]);
-        this.playVocalFormant({
-          pitchStart: 175,
-          pitchEnd: 115,
-          f1: 580,
-          f2: 960,
-          duration: 0.24,
-          gainVal: 0.09
-        });
-        this.playNoiseBurst({ duration: 0.12, filterType: 'bandpass',
-          startFreq: 1200, endFreq: 400, Q: 0.85, gainVal: 0.035, delay: 0.04 });
+        const now = performance.now();
+        if (now - this._lastHeroGrunt < 145) return;
+        this._lastHeroGrunt = now;
+        this.playVowelCry(Math.random() > 0.45 ? 'ah' : 'uh', false, 1.15);
       }
 
       playNpcVoice(mood = 'greet', isFemale = false) {
@@ -3879,6 +3951,9 @@
 
         const insideBuilding = this.world.getBuildingAt(this.pos.x, this.pos.z);
         const isExiting = Boolean(insideBuilding);
+        if (door.buildingTitle === 'RS PANTURA SEHAT') {
+          this.sound.playHospitalTransition(isExiting ? 'exit' : 'enter');
+        }
         const dirSign = isExiting ? 1 : -1;
         const distOffset = isExiting ? 2.8 : 2.9;
 
@@ -15804,6 +15879,7 @@
         this.arrivalTitle = reason === 'ko' ? 'HERO K.O.' : (reason === 'critical' ? 'LUKA BERAT' : 'RUANG PEMULIHAN');
         this.fall = reason === 'ko' && !GameState.inVehicle && !GameState.vehicleTransition;
         GameState.paused = true;
+        sound.playHospitalTransition(reason === 'ko' || reason === 'critical' ? 'emergency' : 'enter');
 
         if (GameState.activeVehicle) {
           GameState.activeVehicle.speed = 0;
@@ -15848,6 +15924,7 @@
 
       _arrive() {
         const { hero, forest, clock, camera, camCtrl } = this.app;
+        this.app.sound.playHospitalTransition('arrive');
         if (this.fromForest && forest.active) forest.leave(true);
         GameState.currentBuilding = this.building;
         GameState.health = this.fromHp;
@@ -15886,6 +15963,7 @@
             this.elapsed = 0;
           }
         } else if (this.phase === 'treatment') {
+          this.app.sound.updateHospitalAmbience(dt);
           const progress = clamp(this.elapsed / HospitalRecovery.TREATMENT_TIME, 0, 1);
           const fade = 1 - clamp(this.elapsed / 0.65, 0, 1);
           this.overlay.style.background = `rgba(3,8,15,${fade})`;
@@ -15895,10 +15973,12 @@
           if (progress >= 1) {
             this.phase = 'release';
             this.elapsed = 0;
+            this.app.sound.playHospitalTransition('discharge');
             this.title.textContent = 'PULIH SEPENUHNYA';
             this.info.textContent = '100% HP · Perban dilepas';
           }
         } else {
+          this.app.sound.updateHospitalAmbience(dt);
           const progress = clamp(this.elapsed / 0.85, 0, 1);
           this.bandages.forEach(mesh => { mesh.scale.setScalar(Math.max(0.02, 1 - progress * 1.8)); });
           const eased = progress * progress * (3 - 2 * progress);
@@ -15915,6 +15995,7 @@
             GameState.hospitalPending = false;
             GameState.paused = false;
             this.phase = '';
+            this.app.sound.playHospitalTransition('exit');
             this.overlay.hidden = true;
             this.app.progress.save();
           }
@@ -17204,7 +17285,8 @@
           Math.hypot(c.pos.x - this.hero.pos.x, c.pos.z - this.hero.pos.z) < 19);
         this.sound.updateSoundscape(dt, {
           hour: GameState.clock, danger, hostile, wanted: this.missions.stars,
-          forest: this.forest.active
+          forest: this.forest.active,
+          hospital: GameState.currentBuilding?.title === 'RS PANTURA SEHAT'
         });
         if (this.forest.chapterScene) {
           this.forest.update(dt);
@@ -17312,7 +17394,8 @@
         const frameTime = Math.max(0, (now - this.lastTime) / 1000);
         this.lastTime = now;
         const dt = Math.min(0.125, frameTime);
-        this.sound.setDucked(!GameState.audioEnabled || this.manualPause || GameState.paused || !GameState.started);
+        this.sound.setDucked(!GameState.audioEnabled || this.manualPause ||
+          (GameState.paused && !this.recovery.active) || !GameState.started);
         if (this.manualPause) {
           this.multiplayer?.update(dt, now);
           return;
