@@ -128,7 +128,43 @@
     #invasion-scene { position: fixed; z-index: 60; inset: auto 0 13%; width: min(90%, 560px); margin: auto; text-align: center; pointer-events: none; padding: 1rem; }
     #invasion-scene strong { letter-spacing: .09em; color: #fde68a; font-size: clamp(1rem, 4vw, 1.5rem); }
     #invasion-scene p { margin: .4rem 0 0; font-size: clamp(.8rem, 2.8vw, 1rem); }
-    #pause-screen::backdrop { background: rgba(2, 6, 23, .7); }
+    #pause-screen {
+      box-sizing: border-box;
+      width: min(92vw, 440px);
+      max-height: 88dvh;
+      max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+      padding: clamp(0.85rem, 3vw, 1.3rem);
+      border: 1px solid #464034;
+      border-radius: 1.25rem;
+      background: #0f1726;
+      box-shadow: 0 18px 65px #000a;
+    }
+    #pause-screen::backdrop { background: rgba(2, 6, 23, .74); }
+    #pause-screen [hidden] { display: none !important; }
+    #pause-screen button, #pause-screen select, #pause-screen input { touch-action: manipulation; }
+    #pause-screen :focus-visible { outline: 2px solid #fde68a; outline-offset: 3px; }
+    #pause-screen button:disabled { opacity: .55; cursor: wait; }
+    .pause-close { width: 44px; height: 44px; flex: 0 0 auto; display: grid; place-items: center; border-radius: .75rem; color: #e2e8f0; background: #263246; }
+    .pause-action { display: block; width: 100%; min-height: 44px; border-radius: .75rem; border: 1px solid #39465c; color: #f1f5f9; background: #1b2639; padding: .65rem .8rem; font-size: .875rem; font-weight: 750; }
+    .pause-action:hover, .pause-close:hover { background: #303e54; }
+    .pause-action.primary { background: #facc52; border-color: #facc52; color: #15171d; }
+    .pause-action.primary:hover { background: #fde68a; }
+    .pause-setting { min-height: 43px; display: flex; align-items: center; justify-content: space-between; gap: .6rem; border-bottom: 1px solid #29364b; padding: .38rem 0; font-size: .875rem; }
+    .pause-setting small { display: block; color: #a9bad1; font-size: .7rem; margin-top: .1rem; }
+    .pause-setting select { width: min(50%, 150px); background: #1b2639; padding: .35rem .45rem; border: 1px solid #3d4d63; border-radius: .5rem; color: #f8fafc; font-size: 1rem; }
+    .pause-setting input { accent-color: #facc52; width: 20px; height: 20px; margin-right: .35rem; }
+    .safe-hud-top #btn-hud-pause { width: 2.1rem !important; height: 2.1rem !important; }
+    html[data-render-quality="hemat"] :is(.glass-panel, .glass-pill, .gamepad-dock, #start-screen) {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    @media (max-height: 430px) and (orientation: landscape) {
+      #pause-screen { width: min(88vw, 450px); }
+      .pause-setting { min-height: 36px; padding: .22rem 0; }
+    }
     .glass-pill:active {
       transform: scale(0.95);
     }
@@ -374,10 +410,59 @@
   <!-- MAIN IN-GAME HUD                                                      -->
   <!-- ===================================================================== -->
   <section id="invasion-scene" class="glass-panel rounded-2xl" role="status" aria-live="polite" hidden><strong></strong><p></p></section>
-  <dialog id="pause-screen" aria-labelledby="pause-title" class="w-[min(90vw,340px)] rounded-2xl border border-amber-300/30 bg-slate-950 p-5 text-slate-100">
-    <h2 id="pause-title" class="text-lg font-black text-amber-100">Permainan Dijeda</h2>
-    <p id="pause-note" class="mt-2 text-sm text-slate-300"></p>
-    <button id="btn-hud-resume" type="button" class="mt-4 w-full rounded-xl bg-amber-300 px-4 py-3 text-sm font-black text-slate-950">Lanjut Bermain</button>
+  <dialog id="pause-screen" aria-labelledby="pause-title" class="text-slate-100">
+    <header class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+      <div>
+        <p class="text-[10px] font-black tracking-[.19em] text-amber-300">NGABRAG</p>
+        <h2 id="pause-title" class="text-xl font-black text-white">Permainan Dijeda</h2>
+      </div>
+      <button id="btn-pause-close" type="button" class="pause-close" aria-label="Tutup menu jeda">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+    </header>
+    <section id="pause-main" class="pt-3">
+      <p id="pause-note" class="mb-3 text-sm text-slate-300"></p>
+      <div class="grid gap-2">
+        <button id="btn-hud-resume" type="button" class="pause-action primary">Lanjut Bermain</button>
+        <button id="btn-pause-settings" type="button" class="pause-action">Pengaturan Game</button>
+        <button id="btn-pause-home" type="button" class="pause-action">Kembali ke Halaman Awal</button>
+      </div>
+    </section>
+    <section id="pause-settings" class="pt-2" hidden>
+      <label class="pause-setting" for="pause-quality">
+        <span><strong>Grafis</strong><small id="pause-quality-live"></small></span>
+        <select id="pause-quality" aria-describedby="pause-quality-live">
+          <option value="auto">Otomatis</option><option value="hemat">Hemat</option>
+          <option value="seimbang">Seimbang</option><option value="tinggi">Tinggi</option>
+        </select>
+      </label>
+      <label class="pause-setting" for="pause-camera">
+        <strong>Kamera</strong>
+        <select id="pause-camera">
+          <option value="0">Standar</option><option value="1">Lebar</option><option value="2">Dekat</option><option value="3">Kokpit</option>
+        </select>
+      </label>
+      <label class="pause-setting" for="pause-touch">
+        <strong>Kontrol layar</strong>
+        <select id="pause-touch">
+          <option value="auto">Otomatis</option><option value="on">Tampilkan</option><option value="off">Sembunyikan</option>
+        </select>
+      </label>
+      <label class="pause-setting" for="pause-audio"><strong>Suara game</strong><input id="pause-audio" type="checkbox"></label>
+      <label class="pause-setting" for="pause-vibration">
+        <span><strong>Getaran</strong><small id="pause-vibration-note" hidden>Perangkat ini tidak mendukung getaran.</small></span>
+        <input id="pause-vibration" type="checkbox" aria-describedby="pause-vibration-note">
+      </label>
+      <button id="btn-pause-settings-back" type="button" class="pause-action mt-3">Kembali ke Menu Jeda</button>
+    </section>
+    <section id="pause-home" class="pt-3" hidden>
+      <p id="pause-home-note" class="mb-3 text-sm text-slate-300"></p>
+      <p id="pause-home-status" class="mb-3 text-sm text-amber-200" role="status" hidden></p>
+      <div class="grid gap-2">
+        <button id="btn-pause-home-confirm" type="button" class="pause-action primary">Simpan dan Kembali</button>
+        <button id="btn-pause-home-cancel" type="button" class="pause-action">Batal</button>
+      </div>
+    </section>
   </dialog>
   <dialog id="mp-dialog" aria-labelledby="mp-title" class="w-[min(92vw,400px)] max-h-[90dvh] overflow-y-auto rounded-2xl border border-cyan-300/30 bg-slate-950 p-4 text-slate-100">
     <div class="mb-4 flex items-center justify-between gap-2">
@@ -1059,11 +1144,17 @@
     const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
       ('ontouchstart' in window && window.innerWidth <= 1180);
 
+    const RENDER_PROFILES = [
+      { id: 'hemat', label: 'Hemat', maxRatio: 0.8, pixelBudget: 680000, lights: 3, shadows: false },
+      { id: 'seimbang', label: 'Seimbang', maxRatio: 1, pixelBudget: 1450000, lights: 5, shadows: false },
+      { id: 'tinggi', label: 'Tinggi', maxRatio: 1.5, pixelBudget: 2850000, lights: 10, shadows: true }
+    ];
+
     const GameState = {
       started: false,
       paused: false,
       heroName: 'Kang Raka',
-      quality: 'medium',
+      qualityPreference: 'auto',
       audioEnabled: true,
       timePresetIndex: 0, // 0: Golden Afternoon, 1: Bright Noon, 2: Night Neon
       clock: 16.5, dark: 0, bossKills: 0, cityDamage: {}, invasionChapter: 'forest', cityVictories: 0, brokenRoads: [],
@@ -1076,6 +1167,7 @@
       cameraFov: 60,
       cameraAutoAlign: true,
       cameraInvertY: false,
+      touchPreference: 'auto',
       touchUIEnabled: Boolean(isMobileDevice),
       inVehicle: false,
       activeVehicle: null,
@@ -13274,6 +13366,9 @@
           G.tuning = d.tuning || {};
           G.streak = d.streak || { n: 0, last: '' };
           if (typeof d.audioEnabled === 'boolean') G.audioEnabled = d.audioEnabled;
+          if (RENDER_PROFILES.some(profile => profile.id === d.qualityPreference)) G.qualityPreference = d.qualityPreference;
+          if (['auto', 'on', 'off'].includes(d.touchPreference)) G.touchPreference = d.touchPreference;
+          if (Number.isInteger(d.cameraMode) && d.cameraMode >= 0 && d.cameraMode <= 3) G.cameraMode = d.cameraMode;
           return true;
         } catch (e) { return false; }
       }
@@ -13309,7 +13404,8 @@
             timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, invasionChapter: G.invasionChapter, cityVictories: G.cityVictories,
             brokenRoads: G.brokenRoads, fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats, ownedItems: [...G.ownedItems], eduSolved: [...G.eduSolved],
             appearance: G.appearance, equipped: G.equipped, jurus: G.jurus, hospitalPending: G.hospitalPending, mgWins: G.mgWins || {}, counters: G.counters, achievements: G.achievements, daily: G.daily, streak: G.streak, tuning: G.tuning || {},
-            audioEnabled: G.audioEnabled, missions: { done: m ? m.done : 0, earned: m ? m.earned : 0 }
+            audioEnabled: G.audioEnabled, qualityPreference: G.qualityPreference, touchPreference: G.touchPreference,
+            cameraMode: G.cameraMode, missions: { done: m ? m.done : 0, earned: m ? m.earned : 0 }
           };
           localStorage.setItem(ProgressSystem.KEY, JSON.stringify(d));
           return true;
@@ -16118,7 +16214,6 @@
         this.recovery = new HospitalRecovery(this);
         this.localLights = [];
         this.scene.traverse(obj => { if (obj.isPointLight) this.localLights.push(obj); });
-        this.lightLimit = isMobileDevice ? 5 : this.localLights.length;
         this._refreshLocalLights();
         this.clock.apply();
         this.hero.life = this.life;
@@ -16170,32 +16265,125 @@
       }
 
       _bindPause() {
-        const dialog = document.getElementById('pause-screen');
-        const pauseButton = document.getElementById('btn-hud-pause');
+        const byId = id => document.getElementById(id);
+        const dialog = byId('pause-screen');
+        const title = byId('pause-title');
+        const resume = byId('btn-hud-resume');
+        const quality = byId('pause-quality');
+        const camera = byId('pause-camera');
+        const touch = byId('pause-touch');
+        const audio = byId('pause-audio');
+        const vibration = byId('pause-vibration');
+        const homeStatus = byId('pause-home-status');
+        const confirmHome = byId('btn-pause-home-confirm');
+        const panels = ['main', 'settings', 'home'];
+        let currentPanel = 'main';
+        let returningHome = false;
+        let allowUnsaved = false;
+
+        const show = (panel, focusId) => {
+          currentPanel = panel;
+          panels.forEach(name => { byId('pause-' + name).hidden = name !== panel; });
+          title.textContent = { main: 'Permainan Dijeda', settings: 'Pengaturan Game', home: 'Kembali ke Halaman Awal?' }[panel];
+          if (panel === 'settings') {
+            quality.value = GameState.qualityPreference;
+            camera.value = String(GameState.cameraMode);
+            touch.value = GameState.touchPreference;
+            audio.checked = GameState.audioEnabled;
+            vibration.checked = Haptics.supported && Haptics.enabled;
+            vibration.disabled = !Haptics.supported;
+            byId('pause-vibration-note').hidden = Haptics.supported;
+            this._updateQualityLabel();
+          }
+          if (focusId) byId(focusId).focus();
+        };
+
+        const back = () => {
+          if (returningHome) return;
+          if (currentPanel === 'main') dialog.close();
+          else show('main', currentPanel === 'settings' ? 'btn-pause-settings' : 'btn-pause-home');
+        };
+
         const toggle = () => {
-          if (dialog.open) { dialog.close(); return; }
+          if (dialog.open) { back(); return; }
           if (!GameState.started || GameState.paused || this.recovery.active || document.querySelector('dialog[open]')) return;
           this.manualPause = true;
           this.input.resetMovement();
           this.sound.stopVehicleEngine();
           this.sound.syncRadio(false);
-          document.getElementById('pause-note').textContent = this.multiplayer?.room?.ready
-            ? 'Permainan di perangkat ini dijeda. Pemain lain tetap bermain.'
-            : 'Tekan Esc atau P untuk kembali ke permainan.';
+          byId('pause-note').textContent = this.multiplayer?.room?.ready
+            ? 'Pemain lain tetap bermain di ruang online.'
+            : 'Lanjutkan permainan atau ubah pengaturan.';
+          show('main');
           dialog.showModal();
+          resume.focus();
         };
-        pauseButton.addEventListener('click', toggle);
-        document.getElementById('btn-hud-resume').addEventListener('click', toggle);
+
+        byId('btn-hud-pause').addEventListener('click', toggle);
+        byId('btn-pause-close').addEventListener('click', back);
+        resume.addEventListener('click', back);
+        byId('btn-pause-settings').addEventListener('click', () => show('settings', 'pause-quality'));
+        byId('btn-pause-settings-back').addEventListener('click', back);
+        byId('btn-pause-home').addEventListener('click', () => {
+          allowUnsaved = false;
+          homeStatus.hidden = true;
+          confirmHome.textContent = 'Simpan dan Kembali';
+          byId('pause-home-note').textContent = this.multiplayer?.room?.ready
+            ? 'Progres disimpan di perangkat ini dan Anda akan keluar dari ruang online.'
+            : 'Progres disimpan sebelum kembali ke layar awal.';
+          show('home', 'btn-pause-home-cancel');
+        });
+        byId('btn-pause-home-cancel').addEventListener('click', back);
+        confirmHome.addEventListener('click', async () => {
+          if (returningHome) return;
+          if (!allowUnsaved && !this.progress.save()) {
+            allowUnsaved = true;
+            homeStatus.textContent = 'Penyimpanan perangkat tidak tersedia. Anda dapat batal atau kembali tanpa menyimpan.';
+            homeStatus.hidden = false;
+            confirmHome.textContent = 'Kembali Tanpa Menyimpan';
+            return;
+          }
+          returningHome = true;
+          dialog.querySelectorAll('button').forEach(button => { button.disabled = true; });
+          if (this.multiplayer?.room) {
+            try { await this.multiplayer.leave('Kembali ke halaman awal.'); } catch {}
+          }
+          const home = new URL(location.href);
+          home.searchParams.delete('room');
+          home.hash = '';
+          history.replaceState(history.state, '', home.href);
+          location.reload();
+        });
+
+        quality.addEventListener('change', () => {
+          GameState.qualityPreference = quality.value;
+          this._resetRenderQuality();
+          this.progress.save();
+        });
+        camera.addEventListener('change', () => {
+          GameState.cameraMode = Number(camera.value);
+          this.updateHUD();
+          this.progress.save();
+        });
+        touch.addEventListener('change', () => {
+          GameState.touchPreference = touch.value;
+          this._syncTouchVisibility();
+          this.progress.save();
+        });
+        audio.addEventListener('change', () => this._setGameAudio(audio.checked));
+        vibration.addEventListener('change', () => this._setVibration(vibration.checked));
+
+        dialog.addEventListener('cancel', event => { event.preventDefault(); back(); });
         dialog.addEventListener('close', () => {
-          if (dialog.open) return;
+          if (dialog.open || returningHome) return;
           this.manualPause = false;
           this.input.resetMovement();
           this.lastTime = performance.now();
           if (GameState.inVehicle && !GameState.activeVehicle?.noEngine) this.sound.syncRadio(true);
         });
         window.addEventListener('keydown', event => {
-          if (event.repeat || !['Escape', 'KeyP'].includes(event.code) ||
-              event.target?.matches?.('input, textarea, [contenteditable="true"]')) return;
+          if (event.repeat || !['Escape', 'KeyP'].includes(event.code)) return;
+          if (event.code === 'KeyP' && event.target?.matches?.('input, textarea, select, [contenteditable="true"]')) return;
           if (dialog.open || (GameState.started && !GameState.paused && !document.querySelector('dialog[open]'))) {
             event.preventDefault();
             toggle();
@@ -16203,24 +16391,41 @@
         });
       }
 
+      _setGameAudio(enabled, save = true) {
+        GameState.audioEnabled = enabled;
+        document.getElementById('hud-audio-icon').innerHTML = GameIcons.svg(enabled ? 'volumeOn' : 'volumeOff', 'w-4 h-4 sm:w-5 sm:h-5');
+        if (!enabled) {
+          this.sound.stopVehicleEngine();
+          this.sound.syncRadio(false);
+        } else if (GameState.inVehicle && !this.manualPause && !GameState.activeVehicle?.noEngine) {
+          this.sound.syncRadio(true);
+        }
+        if (save) this.progress.save();
+      }
+
+      _setVibration(enabled) {
+        const button = document.getElementById('btn-hud-vib');
+        if (Haptics.supported) Haptics.set(enabled);
+        if (button) button.style.opacity = Haptics.supported && Haptics.enabled ? '1' : '0.45';
+      }
+
       _initRenderer() {
         try {
           if (!window.THREE) throw new Error('Three.js gagal dimuat.');
           this.renderer = new THREE.WebGLRenderer({
             canvas: this.canvas,
-            antialias: !isMobileDevice,
+            antialias: !isMobileDevice && GameState.qualityPreference !== 'hemat',
             powerPreference: 'high-performance'
           });
-          this.renderRatio = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1 : 1.5);
-          this.renderer.setPixelRatio(this.renderRatio);
-          this.renderer.setSize(window.innerWidth, window.innerHeight);
-          this.renderer.shadowMap.enabled = !isMobileDevice;
           this.renderer.shadowMap.type = THREE.PCFShadowMap;
+          this._resetRenderQuality();
 
           window.addEventListener('resize', () => {
-            this.camera.aspect = window.innerWidth / window.innerHeight;
-            this.camera.updateProjectionMatrix();
-            this.renderer.setSize(window.innerWidth, window.innerHeight);
+            this.autoFastTime = this.autoSlowTime = this.qualityCooldown = 0;
+            this.autoUpgradeFailed = false;
+            this._resizeRenderer();
+            this._syncTouchVisibility();
+            if (this.camera && (this.manualPause || GameState.paused)) this.renderer.render(this.scene, this.camera);
           });
           return true;
         } catch (err) {
@@ -16317,6 +16522,7 @@
           this.power.update(0);
           this.progress.save();
           document.getElementById('start-screen')?.classList.add('hidden');
+          this.lastTime = performance.now();
           document.getElementById('hud-root')?.classList.remove('hidden');
           this.updateHUD();
           if (GameState.hospitalPending) this.recovery.begin('resume');
@@ -16385,18 +16591,9 @@
         document.getElementById('btn-hud-cam')?.addEventListener('click', () => this.cycleCameraMode());
         document.getElementById('btn-hud-radio')?.addEventListener('click', () => this.cycleRadio());
 
+        this._setGameAudio(GameState.audioEnabled, false);
         document.getElementById('btn-hud-audio')?.addEventListener('click', () => {
-          GameState.audioEnabled = !GameState.audioEnabled;
-          const icon = document.getElementById('hud-audio-icon');
-          if (icon) {
-            icon.innerHTML = GameIcons.svg(GameState.audioEnabled ? 'volumeOn' : 'volumeOff', 'w-4 h-4 sm:w-5 sm:h-5');
-          }
-          if (!GameState.audioEnabled) {
-            this.sound.stopVehicleEngine();
-            this.sound.syncRadio(false);
-          } else if (GameState.inVehicle) {
-            this.sound.syncRadio(true);
-          }
+          this._setGameAudio(!GameState.audioEnabled);
           showToast(GameState.audioEnabled ? 'Suara & Mesin Aktif' : 'Suara Dimatikan', GameState.audioEnabled ? 'volumeOn' : 'volumeOff');
         });
 
@@ -16437,22 +16634,18 @@
           }
         });
 
-        const syncVib = () => {
-          const b = document.getElementById('btn-hud-vib');
-          if (b) b.style.opacity = (Haptics.supported && Haptics.enabled) ? '1' : '0.45';
-        };
-        syncVib();
+        this._setVibration(Haptics.enabled);
         document.getElementById('btn-hud-vib')?.addEventListener('click', () => {
           if (!Haptics.supported) { showToast('HP/browser ini tidak mendukung getar (iPhone Safari tidak bisa)', 'vibrate'); return; }
-          Haptics.set(!Haptics.enabled);
-          syncVib();
+          this._setVibration(!Haptics.enabled);
           if (Haptics.enabled) Haptics.buzz([60, 40, 60]);
           showToast(Haptics.enabled ? 'Getar HP Aktif (tabrakan, pukulan, luka)' : 'Getar HP Dimatikan', 'vibrate');
         });
 
         document.getElementById('btn-hud-touch')?.addEventListener('click', () => {
-          GameState.touchUIEnabled = !GameState.touchUIEnabled;
+          GameState.touchPreference = GameState.touchUIEnabled ? 'off' : 'on';
           this._syncTouchVisibility();
+          this.progress.save();
         });
 
         document.getElementById('context-prompt')?.addEventListener('click', () => {
@@ -16524,6 +16717,9 @@
       }
 
       _syncTouchVisibility() {
+        GameState.touchUIEnabled = GameState.touchPreference === 'auto'
+          ? isMobileDevice || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches)
+          : GameState.touchPreference === 'on';
         const tc = document.getElementById('touch-controls');
         const bCenter = document.getElementById('bottom-center-hud');
         if (tc) tc.classList.toggle('hidden', !GameState.touchUIEnabled);
@@ -16811,28 +17007,77 @@
       }
 
       _refreshLocalLights() {
-        if (this.lightLimit >= this.localLights.length) return;
         const focus = this.hero.pos;
         this.localLights.sort((a, b) => Number(!a.parent) - Number(!b.parent) ||
           a.position.distanceToSquared(focus) - b.position.distanceToSquared(focus));
-        this.localLights.forEach((light, i) => { light.visible = i < this.lightLimit; });
+        this.localLights.forEach((light, i) => { light.visible = Boolean(light.parent) && i < this.lightLimit; });
+      }
+
+      _resetRenderQuality() {
+        const preference = GameState.qualityPreference;
+        const constrained = (navigator.deviceMemory > 0 && navigator.deviceMemory <= 3) ||
+          (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4);
+        const index = RENDER_PROFILES.findIndex(profile => profile.id === preference);
+        const initial = index >= 0 ? index : constrained ? 0 : isMobileDevice ? 1 : 2;
+        this.autoQualityCeiling = constrained || isMobileDevice ? 1 : 2;
+        this.autoSlowTime = this.autoFastTime = this.qualityCooldown = 0;
+        this.autoUpgradeFailed = false;
+        this._applyRenderQuality(initial);
+      }
+
+      _applyRenderQuality(index) {
+        this.qualityIndex = index;
+        const profile = RENDER_PROFILES[index];
+        this.lightLimit = profile.lights;
+        this.renderer.shadowMap.enabled = profile.shadows;
+        document.documentElement.dataset.renderQuality = profile.id;
+        this._resizeRenderer();
+        if (this.localLights) this._refreshLocalLights();
+        this._updateQualityLabel();
+        if (this.manualPause && this.camera) this.renderer.render(this.scene, this.camera);
+      }
+
+      _resizeRenderer() {
+        const width = Math.max(1, window.innerWidth);
+        const height = Math.max(1, window.innerHeight);
+        const profile = RENDER_PROFILES[this.qualityIndex];
+        const dpr = window.devicePixelRatio || 1;
+        const ratio = Math.min(dpr, profile.maxRatio, Math.sqrt(profile.pixelBudget / (width * height)));
+        if (this.camera && this.camera.aspect !== width / height) {
+          this.camera.aspect = width / height;
+          this.camera.updateProjectionMatrix();
+        }
+        if (this.renderRatio !== ratio) {
+          this.renderRatio = ratio;
+          this.renderer.setPixelRatio(ratio);
+        }
+        this.renderer.setSize(width, height, false);
+      }
+
+      _updateQualityLabel() {
+        const label = document.getElementById('pause-quality-live');
+        if (label) label.textContent = 'Aktif: ' + RENDER_PROFILES[this.qualityIndex].label;
       }
 
       _adjustRenderQuality(seconds) {
-        this.slowFrameTime = seconds >= 0.047
-          ? (this.slowFrameTime || 0) + Math.min(seconds, 0.125)
-          : Math.max(0, (this.slowFrameTime || 0) - seconds * 2);
-        if (this.slowFrameTime < 2) return;
-        this.slowFrameTime = 0;
-        const lowerRatio = Math.max(0.7, this.renderRatio * 0.84);
-        if (lowerRatio < this.renderRatio) {
-          this.renderRatio = lowerRatio;
-          this.renderer.setPixelRatio(lowerRatio);
-        } else if (this.renderer.shadowMap.enabled) {
-          this.renderer.shadowMap.enabled = false;
-        } else if (this.lightLimit > 5) {
-          this.lightLimit = 5;
-          this._refreshLocalLights();
+        if (GameState.qualityPreference !== 'auto' || document.hidden || seconds <= 0 || seconds > 0.25) return;
+        this.qualityCooldown = Math.max(0, this.qualityCooldown - seconds);
+        if (seconds > 0.035) {
+          this.autoSlowTime += seconds;
+          this.autoFastTime = 0;
+        } else {
+          this.autoSlowTime = Math.max(0, this.autoSlowTime - seconds * 2);
+          this.autoFastTime = seconds < 0.021 ? this.autoFastTime + seconds : Math.max(0, this.autoFastTime - seconds);
+        }
+        if (this.qualityIndex > 0 && this.autoSlowTime >= 1.6) {
+          if (this.qualityCooldown > 0) this.autoUpgradeFailed = true;
+          this.autoSlowTime = this.autoFastTime = 0;
+          this.qualityCooldown = 0;
+          this._applyRenderQuality(this.qualityIndex - 1);
+        } else if (this.qualityIndex < this.autoQualityCeiling && !this.autoUpgradeFailed && this.autoFastTime >= 7) {
+          this.autoFastTime = 0;
+          this.qualityCooldown = 5;
+          this._applyRenderQuality(this.qualityIndex + 1);
         }
       }
 
