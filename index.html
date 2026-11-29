@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="punch-balance-20261129">
+  <meta name="ngabrag-release" content="natural-rain-20261129">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -1287,6 +1287,10 @@
         this.voiceBuffers = new Map();
         this.voiceLoading = null;
         this._lastVoiceClip = Object.create(null);
+        this.rainBuffer = null;
+        this.rainLoading = null;
+        this.rainNodes = null;
+        this.rainSilentAt = null;
         this._bindUnlock();
       }
 
@@ -1302,7 +1306,10 @@
           if (this.ctx && this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
           }
-          if (this.ctx && GameState.audioEnabled) this._loadVoices();
+          if (this.ctx && GameState.audioEnabled) {
+            this._loadVoices();
+            this._loadRain();
+          }
         };
         window.addEventListener('pointerdown', unlock, { passive: true });
         window.addEventListener('keydown', unlock, { passive: true });
@@ -1332,6 +1339,7 @@
         if (!this.ctx) return false;
         if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
         this._loadVoices();
+        this._loadRain();
         return true;
       }
 
@@ -1351,6 +1359,19 @@
             // The original procedural effect remains a safe fallback.
           }
         })).catch(() => {});
+      }
+
+      _loadRain() {
+        if (this.rainLoading || !this.ctx || typeof fetch !== 'function' ||
+            typeof this.ctx.decodeAudioData !== 'function') return;
+        this.rainLoading = fetch('./assets/ambient/rain-natural.mp3')
+          .then(response => {
+            if (!response.ok) throw new Error('Rain recording unavailable');
+            return response.arrayBuffer();
+          })
+          .then(bytes => this.ctx.decodeAudioData(bytes))
+          .then(buffer => { if (buffer && buffer.duration > 0) this.rainBuffer = buffer; })
+          .catch(() => { /* Fall back to soft continuous noise if offline or unsupported. */ });
       }
 
       _playHumanVoice(kind = 'hurt', isFemale = false, strength = 1) {
@@ -1943,8 +1964,60 @@
         this.playNoiseBurst({ duration: 0.07, startFreq: 1400, endFreq: 500, gainVal: 0.1 });
       }
 
-      playRain(i = 0.6) {
-        this.playNoiseBurst({ duration: 0.4, filterType: 'highpass', startFreq: 3200, endFreq: 5200, Q: 0.6, gainVal: 0.012 + 0.03 * i });
+      _stopRainAmbience() {
+        if (!this.rainNodes) return;
+        const { source, filter, gain } = this.rainNodes;
+        this.rainNodes = null;
+        this.rainSilentAt = null;
+        try { source.stop(); } catch (error) { /* Already stopped. */ }
+        source.disconnect();
+        if (filter) filter.disconnect();
+        gain.disconnect();
+      }
+
+      updateRainAmbience(intensity = 0) {
+        const rain = clamp(Number(intensity) || 0, 0, 1);
+        if (!GameState.audioEnabled) { this._stopRainAmbience(); return; }
+        if (rain < 0.005 && !this.rainNodes) return;
+        if (!this._ready()) return;
+
+        // Replace the temporary continuous-noise bed once the actual field
+        // recording has decoded. No high-pitched bursts or metallic ticks.
+        if (this.rainNodes && this.rainNodes.recorded !== Boolean(this.rainBuffer)) {
+          this._stopRainAmbience();
+        }
+        if (!this.rainNodes && rain >= 0.005) {
+          const source = this.ctx.createBufferSource();
+          const recorded = Boolean(this.rainBuffer);
+          source.buffer = this.rainBuffer || this.noiseBuffer;
+          source.loop = true;
+          const gain = this.ctx.createGain();
+          gain.gain.value = 0;
+          let filter = null;
+          if (!recorded) {
+            // Quiet filtered fallback remains smooth even while the MP3 loads.
+            filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 3900;
+            filter.Q.value = 0.5;
+            source.connect(filter);
+            filter.connect(gain);
+          } else {
+            source.connect(gain);
+          }
+          this._route(gain);
+          source.start();
+          this.rainNodes = { source, gain, filter, recorded };
+        }
+        if (!this.rainNodes) return;
+        const volume = Math.pow(rain, 0.7) * (this.rainNodes.recorded ? 0.62 : 0.045);
+        this.rainNodes.gain.gain.setTargetAtTime(volume, this.ctx.currentTime, 0.32);
+        if (rain >= 0.005) {
+          this.rainSilentAt = null;
+        } else {
+          if (this.rainSilentAt === null) this.rainSilentAt = this.ctx.currentTime;
+          if (this.ctx.currentTime - this.rainSilentAt > 2) this._stopRainAmbience();
+        }
       }
 
       playThunder() {
@@ -13057,7 +13130,6 @@
         this.timer = 70 + Math.random() * 50;
         this.lightning = 0;
         this.nextBolt = 6;
-        this.rainSnd = 0;
         this.fallT = 12;
         this.windPhase = 0;
         this.calmT = 0;
@@ -13176,12 +13248,8 @@
             p[i * 6 + 3] = x - wind * 0.035 * on; p[i * 6 + 4] = y + 0.95 * on; p[i * 6 + 5] = z;
           }
           this.rain.geometry.attributes.position.needsUpdate = true;
-          this.rainSnd -= dt;
-          if (this.rainSnd <= 0 && GameState.audioEnabled) {
-            this.rainSnd = 0.28;
-            app.sound.playRain(rainAmt);
-          }
         }
+        app.sound.updateRainAmbience(rainAmt);
         // ----- petir (badai)
         if (this.lightning > 0) this.lightning = Math.max(0, this.lightning - dt * 4.5);
         if (w > 0.8) {

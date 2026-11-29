@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'punch-balance-20261129';
+const release = 'natural-rain-20261129';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -15,6 +15,7 @@ const files = new Set([
   './manifest.webmanifest',
   './vendor/three-r128.min.js',
   './vendor/tailwind.min.js',
+  './assets/ambient/rain-natural.mp3',
   './assets/voices/male-hurt-1.mp3',
   './assets/voices/male-hurt-2.mp3',
   './assets/voices/male-scream.mp3',
