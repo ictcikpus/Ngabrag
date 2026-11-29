@@ -4,7 +4,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const cacheName = prefix + '5262e480c49c';
+const cacheName = prefix + 'eb991ca4e479';
 const shell = new URL('./index.html', scope).href;
 const multiplayerConfig = new URL('./firebase-config.js', scope).href;
 const files = new Set([
