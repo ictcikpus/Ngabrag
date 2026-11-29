@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="humanvoice-20261129">
+  <meta name="ngabrag-release" content="punch-balance-20261129">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -1366,7 +1366,8 @@
         source.buffer = this.voiceBuffers.get(path);
         source.playbackRate.value = 0.95 + Math.random() * 0.10;
         const gain = this.ctx.createGain();
-        gain.gain.value = clamp((kind === 'scream' ? 0.34 : (isFemale ? 0.48 : 0.38)) * strength, 0.10, 0.58);
+        // The impact must stay in front of the mix; vocals are just accents.
+        gain.gain.value = clamp((kind === 'scream' ? 0.22 : (isFemale ? 0.25 : 0.19)) * strength, 0.06, 0.38);
         source.connect(gain);
         this._route(gain, (Math.random() - 0.5) * 0.28, 0.035);
         source.onended = () => { source.disconnect(); gain.disconnect(); };
@@ -1630,12 +1631,12 @@
 
       playNpcHurt(isFemale = false, knockedOut = false) {
         const now = performance.now();
-        if (now - this._lastNpcHurt < 220) return;
+        if (now - this._lastNpcHurt < 900 || Math.random() > (knockedOut ? 0.60 : 0.28)) return;
         this._lastNpcHurt = now;
-        const scream = knockedOut && Math.random() < 0.38;
-        if (!this._playHumanVoice(scream ? 'scream' : 'hurt', isFemale, knockedOut ? 1.12 : 0.95)) {
+        const scream = knockedOut && Math.random() < 0.32;
+        if (!this._playHumanVoice(scream ? 'scream' : 'hurt', isFemale, knockedOut ? 0.95 : 0.80)) {
           this.playVowelCry(knockedOut ? 'ah' : (Math.random() > 0.5 ? 'ah' : 'uh'),
-            isFemale, knockedOut ? 1.3 : 1);
+            isFemale, knockedOut ? 0.80 : 0.55);
         }
       }
 
@@ -1752,17 +1753,17 @@
       }
 
       playPunchSwing(combo = 1) {
-        // Layered "whoosh": rising air rush then falling tail, pitch varies by punch type
+        // Every attempted punch makes a short air-swing; impacts have their own stronger sound.
         const pan = (Math.random() - 0.5) * 0.4;
         const heavy = combo >= 3;
         this.playNoiseBurst({
-          duration: heavy ? 0.1 : 0.07,
+          duration: heavy ? 0.12 : 0.09,
           filterType: 'bandpass',
           startFreq: 380 + combo * 90,
           endFreq: 1900 + combo * 220,
-          Q: 1.6,
-          gainVal: heavy ? 0.085 : 0.065,
-          attack: 0.03,
+          Q: 1.2,
+          gainVal: heavy ? 0.14 : 0.105,
+          attack: 0.012,
           pan
         });
         this.playNoiseBurst({
@@ -1771,7 +1772,7 @@
           startFreq: 2100,
           endFreq: 420,
           Q: 1.1,
-          gainVal: heavy ? 0.075 : 0.055,
+          gainVal: heavy ? 0.11 : 0.085,
           delay: heavy ? 0.07 : 0.05,
           pan
         });
@@ -1781,7 +1782,7 @@
         Haptics.buzz(crit ? [38, 20, 38] : (heavy ? 32 : 18));
         const g = (crit ? 1.2 : 1) * (0.94 + Math.random() * 0.12);
         // Deep body thump
-        this.playTone(heavy ? 150 : 185, heavy ? 0.26 : 0.17, 'sine', (heavy ? 0.28 : 0.2) * g, heavy ? 38 : 52, 0, 0.18);
+        this.playTone(heavy ? 150 : 185, heavy ? 0.26 : 0.17, 'sine', (heavy ? 0.32 : 0.25) * g, heavy ? 38 : 52, 0, 0.12);
         // Leather glove slap
         this.playNoiseBurst({
           duration: heavy ? 0.12 : 0.08,
@@ -1789,8 +1790,8 @@
           startFreq: heavy ? 3200 : 2500,
           endFreq: 260,
           Q: 0.9,
-          gainVal: (heavy ? 0.2 : 0.15) * g,
-          wet: 0.12
+          gainVal: (heavy ? 0.29 : 0.23) * g,
+          wet: 0.07
         });
         // Sharp crack
         this.playNoiseBurst({
@@ -1799,12 +1800,12 @@
           startFreq: 3400,
           endFreq: 1500,
           Q: 0.7,
-          gainVal: 0.11 * g
+          gainVal: 0.16 * g
         });
         // Short mid-frequency contact gives the impact a more natural body/slap texture.
         this.playNoiseBurst({ duration: 0.055, filterType: 'bandpass',
           startFreq: heavy ? 980 : 1320, endFreq: 350, Q: 0.65,
-          gainVal: 0.075 * g, delay: 0.013, pan: (Math.random() - 0.5) * 0.4 });
+          gainVal: 0.12 * g, delay: 0.013, pan: (Math.random() - 0.5) * 0.4 });
         if (heavy) {
           this.playTone(72, 0.34, 'triangle', 0.2 * g, 28, 0.015, 0.3);
         }
@@ -2056,10 +2057,10 @@
 
       playHeroAttackVoice(combo = 1) {
         const now = performance.now();
-        if (now - this._lastHeroAttackVoice < 190) return;
+        if (now - this._lastHeroAttackVoice < 1400 || Math.random() > (combo >= 3 ? 0.25 : 0.14)) return;
         this._lastHeroAttackVoice = now;
-        if (!this._playHumanVoice('hurt', false, combo >= 3 ? 0.9 : 0.65)) {
-          this.playVowelCry(combo % 2 === 0 ? 'ah' : 'uh', false, combo >= 3 ? 0.95 : 0.72);
+        if (!this._playHumanVoice('hurt', false, combo >= 3 ? 0.70 : 0.50)) {
+          this.playVowelCry(combo % 2 === 0 ? 'ah' : 'uh', false, combo >= 3 ? 0.72 : 0.45);
         }
       }
 
@@ -2077,10 +2078,10 @@
       playHeroHurt() {
         Haptics.buzz([70, 35, 90]);
         const now = performance.now();
-        if (now - this._lastHeroGrunt < 270) return;
+        if (now - this._lastHeroGrunt < 1100 || Math.random() > 0.42) return;
         this._lastHeroGrunt = now;
-        if (!this._playHumanVoice('hurt', false, 1.15)) {
-          this.playVowelCry(Math.random() > 0.45 ? 'ah' : 'uh', false, 1.15);
+        if (!this._playHumanVoice('hurt', false, 0.85)) {
+          this.playVowelCry(Math.random() > 0.45 ? 'ah' : 'uh', false, 0.70);
         }
       }
 
