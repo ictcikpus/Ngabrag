@@ -120,6 +120,27 @@ function decodeStyle(style) {
   return { appearance, equipped };
 }
 
+// Body shape is independent from clothes. The old protocol sent only the outfit,
+// so a muscular (or heavier) hero appeared to have a normal body to other players.
+// Two bytes represent muscle and fat; the final digit preserves the shirt-tear tier.
+function encodeBody(extras) {
+  const muscle = Math.max(0, Math.min(1, Number(extras?.m) || 0));
+  const fat = Math.max(0, Math.min(1, Number(extras?.f) || 0));
+  const tier = Math.max(0, Math.min(3, Math.floor(Number(extras?.tier) || 0)));
+  return hexByte(Math.round(muscle * 255)) + hexByte(Math.round(fat * 255)) + tier;
+}
+
+function decodeBody(body) {
+  if (typeof body !== 'string' || !/^[0-9a-f]{4}[0-3]$/.test(body)) {
+    return { muscle: 0, fat: 0, tier: 0 };
+  }
+  return {
+    muscle: parseInt(body.slice(0, 2), 16) / 255,
+    fat: parseInt(body.slice(2, 4), 16) / 255,
+    tier: Number(body[4])
+  };
+}
+
 function encodePose(rig, idle) {
   let pose = quantize(idle ? 0 : rig.root.rotation.x, 27) + quantize(idle ? 0 : rig.root.rotation.z, 27) +
     quantize((idle ? 0.975 : rig.pelvis.position.y) - 0.975, 72);
@@ -367,6 +388,7 @@ export class NgabragMultiplayer {
       yaw: round(wrapAngle(spawn?.yaw ?? rig.root.rotation.y)),
       area: forest.active ? 'forest' : 'city',
       style: encodeStyle(this.state.appearance, this.state.equipped),
+      body: encodeBody(this.app.extras),
       pose: encodePose(rig, Boolean(spawn))
     };
     const vehicle = !spawn && this.state.inVehicle ? this.state.activeVehicle : null;
@@ -468,6 +490,7 @@ export class NgabragMultiplayer {
   animatePeer(peer, alpha) {
     const { THREE, factory } = this;
     const { data } = peer;
+    let styleChanged = false;
     if (!peer.group) {
       peer.group = new THREE.Group();
       const { appearance, equipped } = decodeStyle(data.style);
@@ -476,10 +499,20 @@ export class NgabragMultiplayer {
       peer.style = data.style;
       peer.group.add(peer.rig.root);
       this.app.scene.add(peer.group);
+      styleChanged = true;
     } else if (peer.style !== data.style) {
       const { appearance, equipped } = decodeStyle(data.style);
       factory.applyAppearance(peer.rig, appearance, equipped);
       peer.style = data.style;
+      styleChanged = true;
+    }
+
+    if (styleChanged || peer.body !== data.body) {
+      const { appearance } = decodeStyle(data.style);
+      this.app.extras.applyPhysique(peer.rig, true, {
+        ...decodeBody(data.body), appearance
+      });
+      peer.body = data.body;
     }
 
     if (peer.name !== data.name) {

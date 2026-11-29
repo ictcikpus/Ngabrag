@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="9a3d16c0d1d1">
+  <meta name="ngabrag-release" content="d4c81a9e6f20">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -423,6 +423,7 @@
       <p id="pause-note" class="mb-3 text-sm text-slate-300"></p>
       <div class="grid gap-2">
         <button id="btn-hud-resume" type="button" class="pause-action primary">Lanjut Bermain</button>
+        <button id="btn-pause-customize" type="button" class="pause-action">Ubah Kostum &amp; Tampilan Hero</button>
         <button id="btn-pause-settings" type="button" class="pause-action">Pengaturan Game</button>
         <button id="btn-pause-home" type="button" class="pause-action">Kembali ke Halaman Awal</button>
       </div>
@@ -1268,6 +1269,9 @@
         this.engineNodes = null;
         this.radioTimer = null;
         this.radioStep = 0;
+        this.soundscape = { mode: '', musicIn: 0, natureIn: 0, windIn: 0 };
+        this._lastNpcHurt = -Infinity;
+        this._lastDestruction = -Infinity;
         this._bindUnlock();
       }
 
@@ -1354,6 +1358,12 @@
         }
       }
 
+      setDucked(ducked) {
+        if (!this.master || this._isDucked === ducked) return;
+        this._isDucked = ducked;
+        this.master.gain.setTargetAtTime(ducked ? 0.0001 : 0.92, this.ctx.currentTime, 0.045);
+      }
+
       _route(node, pan = 0, wet = 0) {
         let out = node;
         if (pan && this.ctx.createStereoPanner) {
@@ -1414,6 +1424,128 @@
         this._route(gain, pan, wet);
         src.start(now, Math.random() * 0.8);
         src.stop(now + duration + 0.02);
+      }
+
+      // No external audio downloads: the score and local wildlife are generated
+      // on demand. Short, spaced events avoid piling up WebAudio nodes on phones.
+      updateSoundscape(dt, { hour = 16, danger = false, wanted = 0, hostile = false, forest = false } = {}) {
+        if (!GameState.started || !GameState.audioEnabled) return;
+        const h = ((Number(hour) || 0) % 24 + 24) % 24;
+        const mode = danger ? 'danger' : (wanted >= 2 || hostile ? 'chase' :
+          (h >= 19 || h < 5 ? 'night' : (h < 10 ? 'morning' : (h >= 17.5 ? 'evening' : 'day'))));
+        const score = this.soundscape;
+        if (mode !== score.mode) {
+          score.mode = mode;
+          score.musicIn = 0;
+          score.natureIn = mode === 'danger' || mode === 'chase' ? 2 : 0.15;
+        }
+        score.musicIn -= dt;
+        score.natureIn -= dt;
+        score.windIn -= dt;
+
+        // Radio in a vehicle remains audible, so environmental music ducks.
+        const volume = GameState.inVehicle && GameState.radioIndex !== 3 ? 0.35 : 1;
+        if (score.musicIn <= 0) {
+          const music = {
+            morning: [196, 246.94, 293.66], day: [174.61, 220, 261.63],
+            evening: [164.81, 196, 246.94], night: [130.81, 164.81, 196],
+            chase: [110, 130.81, 164.81], danger: [65.41, 97.99, 116.54]
+          }[mode];
+          const urgent = mode === 'danger' || mode === 'chase';
+          const length = urgent ? 2.2 : 4.6;
+          // Soft pads use overlapping envelopes with no perpetual oscillators.
+          music.forEach((note, index) => this.playTone(
+            note, length * 0.83, urgent ? 'triangle' : 'sine',
+            (urgent ? 0.022 : 0.012) * volume * (index === 0 ? 1 : 0.65),
+            note * (urgent ? 0.985 : 1.004), index * 0.075, urgent ? 0.06 : 0.22
+          ));
+          if (urgent) {
+            // Cinematic low heartbeat under danger, deliberately below combat FX.
+            this.playTone(72, 0.22, 'sine', 0.083 * volume, 46);
+            this.playTone(76, 0.2, 'sine', 0.055 * volume, 45, 0.41);
+            this.playNoiseBurst({ duration: 0.22, filterType: 'lowpass', startFreq: 380,
+              endFreq: 90, gainVal: 0.045 * volume, delay: 0.8 });
+          }
+          score.musicIn = length * (urgent ? 0.92 : 0.96);
+        }
+
+        if (score.natureIn <= 0 && mode !== 'danger' && mode !== 'chase') {
+          const pan = (Math.random() - 0.5) * 1.4;
+          if (mode === 'night') {
+            // Cricket pulse (5 chirps) with slight variations and stereo position.
+            const pitch = 3250 + Math.random() * 850;
+            for (let i = 0; i < 5; i++) this.playTone(
+              pitch + i * 18, 0.038, 'sine', 0.016 * volume, pitch * 0.95,
+              i * 0.095, 0, pan
+            );
+            score.natureIn = 1.7 + Math.random() * 2.5;
+          } else if (mode === 'morning' || mode === 'evening' || forest) {
+            // Birds: short pitch sweeps, not continuous synthetic whistles.
+            const pitch = 1200 + Math.random() * 700;
+            for (let i = 0; i < 3; i++) this.playTone(
+              pitch + i * 130, 0.11, 'sine', 0.028 * volume,
+              pitch * 1.28 + i * 95, i * 0.17, 0.1, pan
+            );
+            score.natureIn = 3.0 + Math.random() * 3;
+          } else {
+            score.natureIn = 4.5;
+          }
+        }
+        if (score.windIn <= 0 && mode !== 'danger') {
+          this.playNoiseBurst({ duration: 1.4, filterType: 'lowpass',
+            startFreq: forest ? 800 : 520, endFreq: 180, Q: 0.45,
+            gainVal: 0.009 * volume, attack: 0.26, pan: (Math.random() - 0.5) * 0.7 });
+          score.windIn = 3.2 + Math.random() * 1.5;
+        }
+      }
+
+      playPoliceSiren(distanceGain = 1, pan = 0) {
+        const vol = clamp(Number(distanceGain) || 0, 0, 1);
+        if (vol <= 0) return;
+        this.playTone(660, 0.38, 'triangle', 0.105 * vol, 940, 0, 0, pan);
+        this.playTone(940, 0.38, 'triangle', 0.105 * vol, 660, 0.39, 0, pan);
+        this.playTone(1320, 0.36, 'sine', 0.016 * vol, 1880, 0, 0, pan);
+        this.playTone(1880, 0.36, 'sine', 0.016 * vol, 1320, 0.39, 0, pan);
+      }
+
+      playDestruction(large = false, distance = 0) {
+        if (!this._ready()) return;
+        if (this.ctx.currentTime - this._lastDestruction < 0.65) return;
+        const volume = clamp(1 - distance / 110, 0, 1);
+        if (volume < 0.06) return;
+        this._lastDestruction = this.ctx.currentTime;
+        const scale = volume * (large ? 1 : 0.65);
+        this.playNoiseBurst({ duration: large ? 1.6 : 0.9, filterType: 'lowpass',
+          startFreq: 2300, endFreq: 70, Q: 0.55, gainVal: 0.28 * scale,
+          attack: 0.025, wet: 0.2 });
+        this.playTone(72, large ? 1.1 : 0.55, 'sine', 0.22 * scale, 27, 0.03, 0.25);
+        this.playNoiseBurst({ duration: 0.7, filterType: 'bandpass',
+          startFreq: 850, endFreq: 135, Q: 1.4, gainVal: 0.13 * scale,
+          delay: 0.13, wet: 0.16 });
+        if (large) this.playNoiseBurst({ duration: 0.8, filterType: 'highpass',
+          startFreq: 1750, endFreq: 550, Q: 0.9, gainVal: 0.075 * scale, delay: 0.24 });
+      }
+
+      playNpcHurt(isFemale = false, knockedOut = false) {
+        const now = performance.now();
+        if (now - this._lastNpcHurt < 170) return;
+        this._lastNpcHurt = now;
+        const pitch = isFemale ? 250 : 155;
+        this.playVocalFormant({ pitchStart: pitch * (knockedOut ? 1.35 : 1.2),
+          pitchEnd: pitch * (knockedOut ? 0.6 : 0.75), f1: 590, f2: 1210,
+          duration: knockedOut ? 0.38 : 0.22, gainVal: knockedOut ? 0.095 : 0.075 });
+        this.playNoiseBurst({ duration: 0.1, filterType: 'bandpass',
+          startFreq: 1400, endFreq: 440, Q: 0.8, gainVal: 0.032, delay: 0.03 });
+      }
+
+      playMonsterPain(heavy = false) {
+        if (!this._ready()) return;
+        const now = this.ctx.currentTime;
+        if (now < (this._nextMonsterPain || 0)) return;
+        this._nextMonsterPain = now + (heavy ? 0.5 : 0.85);
+        this.playTone(135, heavy ? 0.65 : 0.36, 'sawtooth', heavy ? 0.1 : 0.07, 54, 0, 0.16);
+        this.playNoiseBurst({ duration: heavy ? 0.65 : 0.33, filterType: 'bandpass',
+          startFreq: 530, endFreq: 140, Q: 0.8, gainVal: heavy ? 0.16 : 0.1, wet: 0.18 });
       }
 
       updateVehicleEngine(dt, vehicle) {
@@ -1536,7 +1668,7 @@
 
       playHitImpact(heavy = false, crit = false) {
         Haptics.buzz(crit ? [38, 20, 38] : (heavy ? 32 : 18));
-        const g = crit ? 1.25 : 1;
+        const g = (crit ? 1.2 : 1) * (0.94 + Math.random() * 0.12);
         // Deep body thump
         this.playTone(heavy ? 150 : 185, heavy ? 0.26 : 0.17, 'sine', (heavy ? 0.28 : 0.2) * g, heavy ? 38 : 52, 0, 0.18);
         // Leather glove slap
@@ -1558,6 +1690,10 @@
           Q: 0.7,
           gainVal: 0.11 * g
         });
+        // Short mid-frequency contact gives the impact a more natural body/slap texture.
+        this.playNoiseBurst({ duration: 0.055, filterType: 'bandpass',
+          startFreq: heavy ? 980 : 1320, endFreq: 350, Q: 0.65,
+          gainVal: 0.075 * g, delay: 0.013, pan: (Math.random() - 0.5) * 0.4 });
         if (heavy) {
           this.playTone(72, 0.34, 'triangle', 0.2 * g, 28, 0.015, 0.3);
         }
@@ -1798,6 +1934,8 @@
           duration: 0.24,
           gainVal: 0.09
         });
+        this.playNoiseBurst({ duration: 0.12, filterType: 'bandpass',
+          startFreq: 1200, endFreq: 400, Q: 0.85, gainVal: 0.035, delay: 0.04 });
       }
 
       playNpcVoice(mood = 'greet', isFemale = false) {
@@ -4710,29 +4848,51 @@
           [[outerWest, outerEast, outerWest, outerEast], false, 4, 0.18],
           [[outerWest, outerEast, outerWest, outerEast], true, 4, 0.51],
         ];
-        for (const [bounds, reverse, count, offset] of routes) {
+        for (const [routeIndex, [bounds, reverse, count, offset]] of routes.entries()) {
           const route = makeRoute(bounds, reverse);
           const length = route.getLength();
           for (let i = 0; i < count; i++) {
             const distance = length * (i + offset) / count;
             const p = route.getPoint(distance / length);
             const next = route.getPoint((distance + 1) / length);
+            const police = routeIndex === 0 && i === 0;
             this.addVehicle({
-              name: 'Mobil Lalu Lintas', type: i % 3 === 0 ? 'suv' : 'sedan',
+              name: police ? 'Mobil Polisi Patroli' : 'Mobil Lalu Lintas',
+              type: police ? 'sedan' : (i % 3 === 0 ? 'suv' : 'sedan'),
               x: p.x, z: p.z, yaw: Math.atan2(next.x - p.x, next.z - p.z),
-              color: colors[(i + (reverse ? 2 : 0)) % colors.length],
-              traffic: { route, length, distance, cruise: 8 + i % 3 * 1.3 },
+              color: police ? 0xe2e8f0 : colors[(i + (reverse ? 2 : 0)) % colors.length],
+              police,
+              traffic: { route, length, distance, cruise: police ? 9.5 : 8 + i % 3 * 1.3 },
             });
           }
         }
+      }
+
+      _updatePolicePatrol(v, dt, hero) {
+        if (!v.police) return;
+        const app = window.ngabragApp;
+        const alert = !v.disabled && (app?.missions?.stars >= 2 || app?.forest?.cityRampage);
+        v.sirenCooldown = Math.max(0, (v.sirenCooldown || 0) - dt);
+        if (v.policeLights?.length === 2) {
+          const flash = Math.floor(performance.now() / 220) % 2;
+          v.policeLights[0].emissiveIntensity = alert && flash === 0 ? 3 : 0.08;
+          v.policeLights[1].emissiveIntensity = alert && flash === 1 ? 3 : 0.08;
+        }
+        if (!alert || !hero || v.sirenCooldown > 0 || !GameState.audioEnabled) return;
+        const d = Math.hypot(v.pos.x - hero.pos.x, v.pos.z - hero.pos.z);
+        if (d > 88) return;
+        const volume = clamp(1 - d / 88, 0.06, 1);
+        this.sound.playPoliceSiren(volume, clamp((v.pos.x - hero.pos.x) / 50, -0.85, 0.85));
+        v.sirenCooldown = 0.82;
       }
 
       _driveTraffic(v, dt, hero) {
         const t = v.traffic;
         const hour = GameState.clock ?? 16.5;
         const isDay = hour >= 6 && hour < 18;
-        v.mesh.visible = isDay || v.disabled;
-        if (!isDay || v.disabled) { v.speed = 0; return; }
+        v.mesh.visible = isDay || v.police || v.disabled;
+        this._updatePolicePatrol(v, dt, hero);
+        if ((!isDay && !v.police) || v.disabled) { v.speed = 0; return; }
 
         const fx = Math.sin(v.yaw);
         const fz = Math.cos(v.yaw);
@@ -4789,6 +4949,7 @@
 
         const wheels = [];
         let doorPivot = null;
+        const policeLights = [];
 
         if (isBike) {
           const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 1.75), bodyMat);
@@ -4836,6 +4997,27 @@
           roofCap.position.set(0, 0.36 + bodyH + cabinH * 0.94, -0.15);
           root.add(roofCap);
 
+          if (spec.police) {
+            const lightY = roofCap.position.y + 0.13;
+            [-0.3, 0.3].forEach((x, i) => {
+              const mat = new THREE.MeshStandardMaterial({
+                color: i === 0 ? 0xfca5a5 : 0x93c5fd,
+                emissive: i === 0 ? 0xef4444 : 0x2563eb,
+                emissiveIntensity: 0.08, roughness: 0.24
+              });
+              const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, 0.28), mat);
+              lamp.position.set(x, lightY, -0.15);
+              root.add(lamp);
+              policeLights.push(mat);
+            });
+            const stripeMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.68 });
+            for (const x of [-1, 1]) {
+              const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.17, 1.65), stripeMat);
+              stripe.position.set(x * (bodyW / 2 + 0.015), 0.64, 0);
+              root.add(stripe);
+            }
+          }
+
           // Hinged Left Driver Door
           doorPivot = new THREE.Group();
           doorPivot.position.set(-bodyW * 0.5 - 0.02, 0.36 + bodyH * 0.5, 0.68);
@@ -4872,7 +5054,7 @@
           });
         }
 
-        return { root, wheels, doorPivot, bodyMat };
+        return { root, wheels, doorPivot, bodyMat, policeLights };
       }
 
       // ---------- Sepeda & Kuda (kendaraan tanpa mesin) ----------
@@ -5024,6 +5206,8 @@
           wheels: built.wheels,
           doorPivot: built.doorPivot,
           bodyMat: built.bodyMat,
+          police: Boolean(spec.police),
+          policeLights: built.policeLights || [],
           animate: built.animate || null,
           maxIntegrity: spec.type === 'horse' ? 100 : (spec.type === 'bicycle' ? 80 : (spec.type === 'motorbike' ? 130 : 210)),
           integrity: spec.type === 'horse' ? 100 : (spec.type === 'bicycle' ? 80 : (spec.type === 'motorbike' ? 130 : 210)),
@@ -5094,6 +5278,9 @@
         }
         if (GameState.inVehicle && GameState.activeVehicle === v && app && app.citizens) {
           app.citizens.forceHeroOut(v, attacker, true);
+        }
+        if (app && v.type !== 'horse' && !/Grakhor|Gelombang/i.test(attacker?.name || '')) {
+          app.sound.playDestruction(false, v.pos.distanceTo(app.hero.pos));
         }
         showToast(v.type === 'horse' ? 'Kuda ketakutan dan berhenti! Hero terjatuh.' : `${v.name} tidak bisa digunakan lagi! Hero harus turun.`, 'alert');
       }
@@ -5389,6 +5576,7 @@
           if (this.fx) this.fx.floatText(up, 'TANGKIS!', '#7dd3fc', 0.9);
         } else {
           this.sound.playHitImpact(c.tier === 'preman', false);
+          this.sound.playHeroHurt();
           if (this.fx) this.fx.screenFlash('239,68,68', 0.32, 260);
         }
         d = Math.round(d);
@@ -5415,6 +5603,7 @@
         const damage = destroyed ? (vehicle.type === 'horse' ? 7 : 18) : (isTwoWheel(vehicle.type) ? 12 : 7);
         GameState.health = Math.max(0, GameState.health - damage);
         this.sound.playHitImpact(true, false);
+        this.sound.playHeroHurt();
         if (this.fx) {
           this.fx.screenFlash('239,68,68', 0.38, 260);
           this.fx.floatText(app.hero.pos.clone().add(new THREE.Vector3(0, 2.4, 0)), `-${damage} HP`, '#fb7185', 0.9);
@@ -5630,7 +5819,7 @@
           this.sound.playKnockdown();
           if (this.fx) this.fx.landRing(c.pos, 1.0);
         }
-        this.sound.playNpcVoice('angry', c.female);
+        this.sound.playNpcHurt(c.female, ko);
 
         if (ko) {
           c.hostile = 0;
@@ -7007,10 +7196,14 @@
           showToast('Semua perlengkapan dilepas ke Ransel', 'archive');
         });
 
-        document.getElementById('btn-close-customize')?.addEventListener('click', () => {
+        const finishCustomizer = () => {
           document.getElementById('modal-customize')?.classList.add('hidden');
           GameState.paused = false;
-        });
+          const onClose = this.onCustomizerClosed;
+          this.onCustomizerClosed = null;
+          onClose?.();
+        };
+        document.getElementById('btn-close-customize')?.addEventListener('click', finishCustomizer);
         document.getElementById('btn-save-customize')?.addEventListener('click', () => {
           const nameInp = document.getElementById('custom-hero-name');
           if (nameInp && nameInp.value.trim()) {
@@ -7021,11 +7214,11 @@
           Object.assign(GameState.appearance, this.customAppearance);
           Object.assign(GameState.equipped, this.customEquipment);
           CharacterRigFactory.applyAppearance(this.app.hero.rig);
+          this.app.extras?.applyPhysique(this.app.hero.rig);
           this.app.updateGearBadge();
           this.app.updateHUD();
           this.app.progress?.save();
-          document.getElementById('modal-customize')?.classList.add('hidden');
-          GameState.paused = false;
+          finishCustomizer();
           showToast('Gaya & Kostum Hero diterapkan!', 'check');
         });
       }
@@ -7335,6 +7528,14 @@
       renderPreview() {
         if (!this.prevRenderer || !this.prevRig) return;
         CharacterRigFactory.applyAppearance(this.prevRig, this.customAppearance, this.customEquipment);
+        if (this.app.extras) {
+          this.app.extras.applyPhysique(this.prevRig, true, {
+            muscle: this.app.extras.m,
+            fat: this.app.extras.f,
+            tier: this.app.extras.tier ?? 0,
+            appearance: this.customAppearance
+          });
+        }
         this.prevRig.root.rotation.y = this.prevYaw;
         this.prevRenderer.render(this.prevScene, this.prevCamera);
       }
@@ -13804,14 +14005,15 @@
         return P;
       }
 
-      applyPhysique(rig, force = false) {
+      applyPhysique(rig, force = false, remote = null) {
         const b = rig && rig.body;
         if (!b) return;
         if (!rig._ph) rig._ph = this._buildPh(rig);
         const P = rig._ph;
-        const m = this.m;
-        const f = this.f;
-        const tier = this.tier || 0;
+        const m = remote ? clamp(remote.muscle, 0, 1) : this.m;
+        const f = remote ? clamp(remote.fat, 0, 1) : this.f;
+        const tier = remote ? clamp(remote.tier, 0, 3) : (this.tier || 0);
+        const appearance = remote?.appearance || GameState.appearance;
         const mv = m * (1 - 0.75 * f);
         const sk = rig.materials.skinMat;
         const shirt = rig.materials.shirtMat;
@@ -13845,7 +14047,7 @@
         P.collar.visible = tier >= 2;
         P.collar.scale.set(cx * 0.9, 1, cz);
         P.tier = tier;
-        CharacterRigFactory.applyOutfit(rig, GameState.appearance, tier);
+        CharacterRigFactory.applyOutfit(rig, appearance, tier);
 
         // perut buncit
         const bd = 0.04 + 0.55 * f;
@@ -14988,8 +15190,9 @@
           this.app.vehicles.damageVehicle(vehicle, Math.max(100, vehicle.maxIntegrity * 0.63), { name: 'Gelombang Grakhor' });
         }
         const target = this._nearestCityTarget(b, radius);
+        let collapsed = false;
         if (target) {
-          const collapsed = this.world.damageLandmark(target, b.lunar ? 110 : 57 + b.level * 6, this.app.fx);
+          collapsed = this.world.damageLandmark(target, b.lunar ? 110 : 57 + b.level * 6, this.app.fx);
           if (collapsed) {
             this._igniteRuins(target);
             this._damageRoadNear(target.x, target.z + target.d * 0.5, 22);
@@ -14997,6 +15200,10 @@
           this._spawnCityScar(target.x, target.z + target.d * 0.5);
           this.app.progress.save();
         }
+        const impactX = target?.x ?? b.pos.x;
+        const impactZ = target?.z ?? b.pos.z;
+        this.app.sound.playDestruction(collapsed,
+          Math.hypot(impactX - this.app.hero.pos.x, impactZ - this.app.hero.pos.z));
         this._damageRoadNear(b.pos.x, b.pos.z, b.lunar ? 21 : 10);
         this._spawnCityScar(b.pos.x + Math.sin(b.yaw) * 4, b.pos.z + Math.cos(b.yaw) * 4);
         this._refreshCityRageHud();
@@ -15164,7 +15371,7 @@
         const dir = new THREE.Vector3(hero.pos.x - srcX, 0, hero.pos.z - srcZ); if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1); dir.normalize();
         let d = dmg * (this.boss?.lunar ? 1.52 : 1);
         if (hero.guardTimer > 0) { d *= 0.35; app.sound.playBlock(); if (fx) fx.floatText(up, 'TANGKIS!', '#7dd3fc', 0.9); }
-        else { app.sound.playHitImpact(true, false); if (fx) fx.screenFlash('239,68,68', 0.4, 300); }
+        else { app.sound.playHitImpact(true, false); app.sound.playHeroHurt(); if (fx) fx.screenFlash('239,68,68', 0.4, 300); }
         d = Math.round(d);
         GameState.health = Math.max(0, GameState.health - d);
         if (fx) { fx.impactBurst(hero.pos.clone().setY(hero.pos.y + 1.4), dir, 0.8); fx.floatText(up.clone().setY(up.y - 0.4), '-' + d, '#fb7185', 1.0); }
@@ -15213,6 +15420,7 @@
       damageBoss(n, stagger) {
         const b = this.boss; if (!b || b.state === 'dead' || b.state === 'descend') return;
         b.hp = Math.max(0, b.hp - n); b.flash = 0.12; b.poise += n;
+        this.app.sound.playMonsterPain(stagger || n >= 40);
         if (!b.enraged && b.hp < b.max * 0.5) {
           b.enraged = true; b.eyeM.color.setHex(b.lunar ? 0xf0abfc : 0xffd000); this._roar(1.2);
           showToast(b.lunar ? 'Varkal menguatkan gelombang gravitasinya!' : 'GRAKHOR MENGAMUK! Gerakannya lebih cepat!', 'alert');
@@ -16321,6 +16529,17 @@
         byId('btn-hud-pause').addEventListener('click', toggle);
         byId('btn-pause-close').addEventListener('click', back);
         resume.addEventListener('click', back);
+        byId('btn-pause-customize').addEventListener('click', () => {
+          dialog.close();
+          this.shopCtrl.onCustomizerClosed = () => {
+            if (!GameState.started || document.querySelector('dialog[open]')) return;
+            this.manualPause = true;
+            this.input.resetMovement();
+            show('main', 'btn-pause-customize');
+            dialog.showModal();
+          };
+          this.shopCtrl.openCustomizer();
+        });
         byId('btn-pause-settings').addEventListener('click', () => show('settings', 'pause-quality'));
         byId('btn-pause-settings-back').addEventListener('click', back);
         byId('btn-pause-home').addEventListener('click', () => {
@@ -16392,6 +16611,7 @@
 
       _setGameAudio(enabled, save = true) {
         GameState.audioEnabled = enabled;
+        this.sound.setDucked(!enabled || this.manualPause || GameState.paused);
         document.getElementById('hud-audio-icon').innerHTML = GameIcons.svg(enabled ? 'volumeOn' : 'volumeOff', 'w-4 h-4 sm:w-5 sm:h-5');
         if (!enabled) {
           this.sound.stopVehicleEngine();
@@ -16979,6 +17199,13 @@
       _simulate(dt) {
         this.world.update(dt, this.sound, this.hero.pos);
         if (!GameState.started) return;
+        const danger = this.forest.isBossActive() || this.forest.cityRampage || this.forest.chapterScene?.type === 'descent';
+        const hostile = this.citizens.list.some(c => c.hostile > 0 && !c.atHome &&
+          Math.hypot(c.pos.x - this.hero.pos.x, c.pos.z - this.hero.pos.z) < 19);
+        this.sound.updateSoundscape(dt, {
+          hour: GameState.clock, danger, hostile, wanted: this.missions.stars,
+          forest: this.forest.active
+        });
         if (this.forest.chapterScene) {
           this.forest.update(dt);
           if (this.fx) this.fx.update(dt);
@@ -17085,6 +17312,7 @@
         const frameTime = Math.max(0, (now - this.lastTime) / 1000);
         this.lastTime = now;
         const dt = Math.min(0.125, frameTime);
+        this.sound.setDucked(!GameState.audioEnabled || this.manualPause || GameState.paused || !GameState.started);
         if (this.manualPause) {
           this.multiplayer?.update(dt, now);
           return;
