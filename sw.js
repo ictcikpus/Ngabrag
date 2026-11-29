@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'e2a58c91f0bb';
+const release = 'humanvoice-20261129';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -15,6 +15,14 @@ const files = new Set([
   './manifest.webmanifest',
   './vendor/three-r128.min.js',
   './vendor/tailwind.min.js',
+  './assets/voices/male-hurt-1.mp3',
+  './assets/voices/male-hurt-2.mp3',
+  './assets/voices/male-scream.mp3',
+  './assets/voices/female-hurt-1.mp3',
+  './assets/voices/female-hurt-2.mp3',
+  './assets/voices/female-hurt-3.mp3',
+  './assets/voices/female-hurt-4.mp3',
+  './assets/voices/female-scream.mp3',
   './icons/ngabrag-favicon-64.png',
   './icons/ngabrag-logo-180.png',
   './icons/ngabrag-logo-192.png',
