@@ -38,11 +38,11 @@
   }));
 
   const styles = [
-    { id: 'tinju', name: 'Tinju', icon: '🥊', note: 'Kombinasi pukulan seimbang, cepat dan akurat.', speed: 1, reach: 0, damage: 1, lunge: 1 },
-    { id: 'silat', name: 'Pencak Silat', icon: '🥋', note: 'Gerak lincah dan mengalir, jangkauan sedikit lebih jauh.', speed: 1.1, reach: 0.14, damage: 0.92, lunge: 1.12 },
-    { id: 'karate', name: 'Karate', icon: '👊', note: 'Hantaman kuat, tempo lebih terukur.', speed: 0.91, reach: 0.08, damage: 1.13, lunge: 0.96 },
-    { id: 'taekwondo', name: 'Taekwondo', icon: '🦵', note: 'Tendangan memutar dengan jangkauan terjauh.', speed: 0.97, reach: 0.34, damage: 0.96, lunge: 1.15 },
-    { id: 'muaythai', name: 'Muay Thai', icon: '💥', note: 'Serangan dekat bertenaga, butuh tempo sedikit lebih lama.', speed: 0.95, reach: 0.04, damage: 1.09, lunge: 1.03 }
+    { id: 'tinju', name: 'Tinju', icon: 'fist', note: 'Kombinasi pukulan seimbang, cepat dan akurat.', speed: 1, reach: 0, damage: 1, lunge: 1 },
+    { id: 'silat', name: 'Pencak Silat', icon: 'karate', note: 'Gerak lincah dan mengalir, jangkauan sedikit lebih jauh.', speed: 1.1, reach: 0.14, damage: 0.92, lunge: 1.12 },
+    { id: 'karate', name: 'Karate', icon: 'fist', note: 'Hantaman kuat, tempo lebih terukur.', speed: 0.91, reach: 0.08, damage: 1.13, lunge: 0.96 },
+    { id: 'taekwondo', name: 'Taekwondo', icon: 'foot', note: 'Tendangan memutar dengan jangkauan terjauh.', speed: 0.97, reach: 0.34, damage: 0.96, lunge: 1.15 },
+    { id: 'muaythai', name: 'Muay Thai', icon: 'muscle', note: 'Serangan dekat bertenaga, butuh tempo sedikit lebih lama.', speed: 0.95, reach: 0.04, damage: 1.09, lunge: 1.03 }
   ];
 
   function outfitById(id) { return outfits.find(item => item.id === id) || null; }

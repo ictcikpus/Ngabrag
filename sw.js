@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'bekasi-karawang-sekolah-ui-20261130';
+const release = 'vector-icons-eight-lessons-20261130';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -17,6 +17,7 @@ const essentials = [
   './multiplayer-world.js',
   './multiplayer-occupancy.js',
   './narrative.js',
+  './ui-icons.js',
   './reading.js',
   './reading.css',
   './learning-arena.js',

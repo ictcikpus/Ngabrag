@@ -261,7 +261,7 @@
         const tabs = [
           { id: 'all', label: 'Semua' },
           { id: 'food', label: 'Kuliner & Minuman' },
-          { id: 'outfit', label: '🎨 Skin & Kostum' },
+          { id: 'outfit', label: 'Skin & Kostum' },
           { id: 'gear', label: 'Perlengkapan' },
           { id: 'tool', label: 'Alat & Perkakas' },
           { id: 'vehicle', label: 'Showroom Kendaraan' }
@@ -506,7 +506,7 @@
             }).concat(outfits.map(item => `
               <div class="bg-slate-900/85 border ${GameState.activeOutfit === item.id ? 'border-emerald-400/50' : 'border-white/10'} rounded-2xl p-3 flex items-center justify-between gap-2">
                 <div class="min-w-0">
-                  <div class="text-xs font-black text-white truncate">🎨 ${item.name}</div>
+                  <div class="text-xs font-black text-white truncate">${window.NgabragUIIcons?.svg('palette') || ''} ${item.name}</div>
                   <div class="text-[11px] text-slate-400 truncate">Kostum tersimpan · Bisa dipakai kapan saja</div>
                 </div>
                 <button type="button" data-equip-outfit="${item.id}" class="px-3 py-1.5 rounded-xl font-black text-xs shrink-0 ${GameState.activeOutfit === item.id ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500 text-slate-950'}">
@@ -516,7 +516,7 @@
             `)).concat(tools.map(item => `
               <div class="bg-slate-900/85 border border-white/10 rounded-2xl p-3 flex items-center justify-between gap-2">
                 <div class="min-w-0">
-                  <div class="text-xs font-black text-white truncate">🧰 ${item.name}</div>
+                  <div class="text-xs font-black text-white truncate">${window.NgabragUIIcons?.svg('toolbox') || ''} ${item.name}</div>
                   <div class="text-[11px] text-slate-400">${item.desc}</div>
                 </div>
                 <span class="px-3 py-1.5 text-[11px] font-bold text-emerald-300">Dimiliki</span>
@@ -624,7 +624,7 @@
               currentVal === opt.id
                 ? 'bg-purple-500/25 border-purple-400 text-purple-200'
                 : 'bg-slate-900 border-slate-700 text-slate-300'
-            }">${opt.label}</button>
+            }">${opt.icon ? window.NgabragUIIcons?.svg(opt.icon) || '' : ''} ${opt.label}</button>
           `).join('');
           wrap.querySelectorAll('button').forEach(b => {
             b.addEventListener('click', () => {
@@ -656,7 +656,7 @@
         ], appearance.pants, v => { appearance.pants = v; });
 
         renderChoiceGroup('custom-combat-styles',
-          (window.NgabragHeroCatalog?.styles || []).map(s => ({ id: s.id, label: `${s.icon} ${s.name}` })),
+          (window.NgabragHeroCatalog?.styles || []).map(s => ({ id: s.id, label: s.name, icon: s.icon })),
           this.customCombatStyle, v => { this.customCombatStyle = v; });
 
         const accWrap = document.getElementById('acc-options');
@@ -674,7 +674,7 @@
               equipped[a.key]
                 ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                 : 'bg-slate-900 border-slate-700 text-slate-400'
-            }">${a.label}: ${!GameState.ownedItems.has('gear_' + a.key) ? '🔒 Beli di Toko' : (equipped[a.key] ? 'ON' : 'OFF')}</button>
+            }">${a.label}: ${!GameState.ownedItems.has('gear_' + a.key) ? (window.NgabragUIIcons?.svg('lock') || '') + ' Beli di Toko' : (equipped[a.key] ? 'ON' : 'OFF')}</button>
           `).join('');
           accWrap.querySelectorAll('button').forEach(b => {
             b.addEventListener('click', () => {
@@ -703,7 +703,7 @@
         if (physique) {
           const muscle = clamp((Number(GameState.physique?.muscleXP) || 0) / 48, 0, 1);
           const fat = clamp(GameState.fat || 0, 0, 1);
-          physique.textContent = `💪 Massa otot ${Math.round(muscle * 100)}% · Lemak ${Math.round(fat * 100)}%. Otot berkembang lewat latihan; makanan dan kardio memengaruhi bentuk tubuh. Kostum dan postur terlihat oleh pemain lain.`;
+          physique.textContent = `Massa otot ${Math.round(muscle * 100)}% · Lemak ${Math.round(fat * 100)}%. Otot berkembang lewat latihan; makanan dan kardio memengaruhi bentuk tubuh. Kostum dan postur terlihat oleh pemain lain.`;
         }
 
         this.renderPreview();

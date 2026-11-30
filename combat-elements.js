@@ -3,13 +3,13 @@
 // Lapisan visual elemen modular. Mesin damage, misi, dan animasi dasar tetap di index.html.
 (() => {
   const MODES = Object.freeze([
-    { id: 'listrik', name: 'Listrik', icon: '⚡', color: 0x67e8f9, hex: '#67e8f9', multiplier: 1.75,
+    { id: 'listrik', name: 'Listrik', icon: 'bolt', color: 0x67e8f9, hex: '#67e8f9', multiplier: 1.75,
       note: 'Kilat biru dan pukulan kejut.' },
-    { id: 'api', name: 'Api', icon: '🔥', color: 0xfb923c, hex: '#fb923c', multiplier: 1.65,
+    { id: 'api', name: 'Api', icon: 'flame', color: 0xfb923c, hex: '#fb923c', multiplier: 1.65,
       note: 'Jejak bara dan pukulan membara.' },
-    { id: 'angin', name: 'Angin', icon: '🌪️', color: 0x5eead4, hex: '#5eead4', multiplier: 1.42,
+    { id: 'angin', name: 'Angin', icon: 'wind', color: 0x5eead4, hex: '#5eead4', multiplier: 1.42,
       note: 'Sapuan area yang mengenai beberapa lawan.' },
-    { id: 'pedang', name: 'Pedang', icon: '🗡️', color: 0xc4b5fd, hex: '#c4b5fd', multiplier: 1.58,
+    { id: 'pedang', name: 'Pedang', icon: 'sword', color: 0xc4b5fd, hex: '#c4b5fd', multiplier: 1.58,
       note: 'Pedang cahaya dengan jangkauan lebih panjang.' }
   ]);
 
@@ -81,7 +81,7 @@
       this.app.multiplayer?.recordEffect('cast', mode.id, pos);
       this.app.fx?.trail(pos, mode.color, 0.85);
       this.app.fx?.floatText(pos.clone().add(new this.T.Vector3(0, 0.6, 0)),
-        `${mode.icon} ${mode.name.toUpperCase()}!`, mode.hex, 0.92);
+        `${mode.name.toUpperCase()}!`, mode.hex, 0.92);
       const tone = { listrik: 360, api: 155, angin: 460, pedang: 650 }[mode.id];
       this.app.sound?.playTone(tone, 0.15, mode.id === 'api' ? 'sawtooth' : 'triangle', 0.045, 160);
     }
@@ -90,7 +90,7 @@
       const mode = this.current;
       const pos = this.app.hero.pos.clone().add(new this.T.Vector3(0, 1.3, 0));
       this.app.multiplayer?.recordEffect('surge', mode.id, pos);
-      this.app.fx?.floatText(pos, `${mode.icon} MODE ${mode.name.toUpperCase()}`, mode.hex, 1.18);
+      this.app.fx?.floatText(pos, `MODE ${mode.name.toUpperCase()}`, mode.hex, 1.18);
       this.app.fx?.trail(pos, mode.color, 1.1);
       if (mode.id === 'api') this.app.fx?.dustPuff(pos, 6, 0.9, mode.color);
       if (mode.id === 'angin') this.app.fx?.dustPuff(pos, 8, 1.15, mode.color);

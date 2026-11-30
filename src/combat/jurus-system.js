@@ -125,7 +125,7 @@
               (active ? 'border-amber-300 bg-amber-500/20 text-amber-100' : 'border-slate-700 bg-slate-900 text-slate-300');
             const title = document.createElement('strong');
             title.className = 'block text-xs';
-            title.textContent = `${style.icon} ${style.name}${active ? ' ✓' : ''}`;
+            title.innerHTML = `${window.NgabragUIIcons?.svg(style.icon) || ''} ${style.name}${active ? ' ✓' : ''}`;
             const info = document.createElement('small');
             info.className = 'mt-1 block text-[10px] leading-snug text-slate-400';
             info.textContent = style.note;
@@ -153,7 +153,7 @@
                 'border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-50');
             const title = document.createElement('strong');
             title.className = 'block text-xs';
-            title.textContent = `${mode.icon} ${mode.name}${active ? ' ✓' : ''}`;
+            title.innerHTML = `${window.NgabragUIIcons?.svg(mode.icon) || ''} ${mode.name}${active ? ' ✓' : ''}`;
             const description = document.createElement('small');
             description.className = 'mt-1 block text-[10px] leading-snug text-slate-400';
             description.textContent = mode.note;
@@ -513,8 +513,8 @@
         if (this.flightButton.textContent !== flightLabel) this.flightButton.textContent = flightLabel;
         const labels = [
           this.cooldown > 0 ? `Jurus ${Math.ceil(this.cooldown)} dtk` : 'Jurus [X]',
-          this.surge > 0 ? `${this.elemental?.current.icon || '⚡'} ${Math.ceil(this.surge)} dtk` :
-            (this.surgeCooldown > 0 ? `Mode ${Math.ceil(this.surgeCooldown)} dtk` : `${this.elemental?.current.icon || '⚡'} Mode [V]`),
+          this.surge > 0 ? `${this.elemental?.current.name || 'Listrik'} ${Math.ceil(this.surge)} dtk` :
+            (this.surgeCooldown > 0 ? `Mode ${Math.ceil(this.surgeCooldown)} dtk` : `Mode ${this.elemental?.current.name || 'Listrik'} [V]`),
         ];
         if (this.moveButton.textContent !== labels[0]) this.moveButton.textContent = labels[0];
         if (this.surgeButton.textContent !== labels[1]) this.surgeButton.textContent = labels[1];

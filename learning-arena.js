@@ -6,11 +6,14 @@
   const SCHOOL = { x: -110, z: 108 }; // lahan kosong di antara ruas jalan -150/-70 dan 70/150
   const GATE = { x: -110, z: 91 }; // gerbang sekolah di sisi jalan z=70
   const STAGES = [
-    { title: 'Huruf', icon: '🔤', sample: 'A I U', color: 0x14b8a6, x: -28, z: -7 },
-    { title: 'Suku Kata', icon: '👏', sample: 'BA BI BU', color: 0x3b82f6, x: -15, z: -22 },
-    { title: 'Kata', icon: '📚', sample: 'BOLA', color: 0xf59e0b, x: 0, z: -27 },
-    { title: 'Kalimat', icon: '🗣️', sample: 'INI BOLA', color: 0xa855f7, x: 15, z: -22 },
-    { title: 'Hitung', icon: '🔢', sample: '2 + 3', color: 0xef4444, x: 28, z: -7 }
+    { title: 'Huruf', icon: 'alphabet', sample: 'A I U', color: 0x14b8a6, x: -28, z: -7 },
+    { title: 'Suku Kata', icon: 'syllables', sample: 'BA BI BU', color: 0x3b82f6, x: -15, z: -22 },
+    { title: 'Kata', icon: 'book', sample: 'BOLA', color: 0xf59e0b, x: 0, z: -27 },
+    { title: 'Kalimat', icon: 'sentence', sample: 'INI BOLA', color: 0xa855f7, x: 15, z: -22 },
+    { title: 'Hitung', icon: 'calculator', sample: '2 + 3', color: 0xef4444, x: 28, z: -7 },
+    { title: 'Pahami Cerita', icon: 'sentence', sample: 'BACA & JAWAB', color: 0x0e7490, x: -26, z: 13 },
+    { title: 'Tambah & Kurang', icon: 'calculator', sample: '10 - 3', color: 0xd97706, x: 0, z: 13 },
+    { title: 'Pola Angka', icon: 'calculator', sample: '2 4 6', color: 0x7c3aed, x: 26, z: 13 }
   ];
 
   class NgabragLearningArena {
@@ -192,15 +195,15 @@
       ui.id = 'ng-learning-arena';
       ui.hidden = true;
       ui.innerHTML = `<div class="nla-header">
-        <div class="nla-title">🏫 SEKOLAH NGABRAG <small>Jelajahi kelas, pilih gambar, lalu belajar!</small></div>
-        <button id="nla-exit" type="button" class="nla-parent-exit">🔒 Keluar (tahan)</button>
+        <div class="nla-title">${window.NgabragUIIcons?.svg('school') || ''} SEKOLAH NGABRAG <small>Pilih kelas untuk belajar</small></div>
+        <button id="nla-exit" type="button" class="nla-parent-exit">${window.NgabragUIIcons?.svg('lock') || ''} Keluar (tahan)</button>
       </div>
       <nav id="nla-stations" class="nla-stations" aria-label="Pilih pos belajar"></nav>
       <div id="nla-nearby" class="nla-nearby" hidden>
         <strong id="nla-nearby-name"></strong>
-        <button id="nla-interact" type="button">📚 Mulai Belajar (E)</button>
+        <button id="nla-interact" type="button">${window.NgabragUIIcons?.svg('book') || ''} Mulai Belajar (E)</button>
       </div>
-      <p class="nla-guide">🕹️ Jalan dengan WASD / joystick. Tekan E atau ketuk gambar pos belajar.</p>`;
+      <p class="nla-guide">WASD / joystick untuk berjalan. Tekan E untuk mulai belajar.</p>`;
       document.body.appendChild(ui);
       this.ui = ui;
       const nav = ui.querySelector('#nla-stations');
@@ -210,7 +213,7 @@
         button.className = 'nla-station-button';
         button.setAttribute('aria-label', `Buka pos ${stage.title}`);
         const icon = document.createElement('span');
-        icon.textContent = stage.icon;
+        icon.innerHTML = window.NgabragUIIcons?.svg(stage.icon) || '';
         icon.setAttribute('aria-hidden', 'true');
         const label = document.createElement('small');
         label.textContent = stage.title;
@@ -236,7 +239,7 @@
       cityBtn.id = 'nla-city-gate';
       cityBtn.type = 'button';
       cityBtn.hidden = true;
-      cityBtn.textContent = '🏫 Masuk Sekolah (E)';
+      cityBtn.innerHTML = `${window.NgabragUIIcons?.svg('school') || ''} Masuk Sekolah (E)`;
       cityBtn.addEventListener('click', () => this.enter(false));
       document.body.appendChild(cityBtn);
       this.cityBtn = cityBtn;
@@ -310,8 +313,8 @@
       }
       this.nearest = nearest;
       this.nearby.hidden = nearest < 0;
-      if (nearest >= 0) this.ui.querySelector('#nla-nearby-name').textContent =
-        STAGES[nearest].icon + ' Pos ' + STAGES[nearest].title;
+      if (nearest >= 0) this.ui.querySelector('#nla-nearby-name').innerHTML =
+        (window.NgabragUIIcons?.svg(STAGES[nearest].icon) || '') + ' Pos ' + STAGES[nearest].title;
     }
 
     interact() {

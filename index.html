@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="bekasi-karawang-sekolah-ui-20261130">
+  <meta name="ngabrag-release" content="vector-icons-eight-lessons-20261130">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -15,6 +15,7 @@
   <title>NGABRAG — Bekasi & Karawang Bekasi–Karawang 3D Open World</title>
   <script src="./vendor/tailwind.min.js"></script>
   <script src="./vendor/three-r128.min.js"></script>
+  <script src="./ui-icons.js"></script>
   <script src="./narrative.js"></script>
   <script src="./combat-elements.js"></script>
   <script src="./hero-style-catalog.js"></script>
@@ -364,7 +365,7 @@
     #start-screen.hidden { display: none; }
     #start-screen .start-shell {
       display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      width: min(100%, 970px); max-width: 970px; min-height: min(660px, calc(100dvh - 28px));
+      width: min(100%, 900px); max-width: 900px; min-height: min(580px, calc(100dvh - 28px));
       margin: 0 auto; padding: 0; overflow: hidden; isolation: isolate;
       border: 1px solid rgba(148, 163, 184, .27); border-radius: 26px;
       background: #0a1525;
@@ -477,7 +478,6 @@
   <div id="start-screen" class="fixed inset-0 z-40 bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 backdrop-blur-md">
     <div class="glass-panel start-shell border border-amber-400/25">
       <div class="start-identity">
-        <span class="start-eyebrow">PETUALANGAN JALUR BEKASI–KARAWANG</span>
 <svg id="game-logo" class="game-logo" viewBox="0 0 420 312" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo NGABRAG 3D — Hero tinju Bekasi–Karawang">
   <defs>
     <linearGradient id="lg-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fef08a"/><stop offset=".45" stop-color="#fbbf24"/><stop offset="1" stop-color="#ea580c"/></linearGradient>
@@ -559,11 +559,7 @@
   </g>
 </svg>
       <h1 class="sr-only">NGABRAG 3D</h1>
-      <p class="start-lead">Dunia terbuka, ceritamu sendiri.</p>
-      <p class="start-description">Jelajahi Bekasi hingga Karawang, bantu warga, selesaikan misi, dan ungkap rahasia Hutan Terlarang.</p>
-      <div class="start-chips" aria-label="Fitur permainan">
-        <span>🌆 Kota 3D</span><span>🎒 Kostum Hero</span><span>👥 Multiplayer</span><span>📚 Sekolah</span>
-      </div>
+      <p class="start-lead">JALUR BEKASI–KARAWANG</p>
       <div id="pwa-install-row" class="mb-3 hidden text-center">
         <button id="pwa-install" type="button" class="rounded-full border border-amber-300/40 px-4 py-1.5 text-xs font-bold text-amber-100">Instal aplikasi</button>
         <p id="pwa-status" role="status" class="mt-2 text-xs text-slate-300"></p>
@@ -575,9 +571,7 @@
       </dialog>
       </div>
       <div class="start-main">
-        <p class="start-section-label">MULAI PETUALANGAN</p>
-        <h2 class="start-title">Selamat datang, Hero!</h2>
-        <p class="start-subtitle">Buat karaktermu dan pilih cara bermain. Progres dan perlengkapanmu tetap tersimpan.</p>
+        <h2 class="start-title">Mulai Petualangan</h2>
         <label for="start-hero-name" class="start-label">Nama Hero</label>
         <input id="start-hero-name" type="text" maxlength="18" autocomplete="off" enterkeyhint="go" placeholder="Nama Hero"
           class="rounded-2xl border border-slate-600 bg-slate-950/70 px-4 text-base font-bold text-white focus:outline-none">
@@ -585,20 +579,19 @@
           <span data-icon="play" data-icon-class="w-5 h-5"></span>
           <span>Mulai Bermain</span>
         </button>
-        <div class="start-separator">ATAU PILIH MODE</div>
+        <div class="start-separator">MODE LAIN</div>
         <button id="btn-start-reading" type="button" class="start-action start-secondary">
-          <span aria-hidden="true" class="start-action-icon">📚</span>
-          <span class="start-action-copy"><strong>Sekolah &amp; Arena Edukasi</strong><small>Belajar membaca dan berhitung tanpa bertarung</small></span>
+          <span class="start-action-icon" data-icon="graduation" data-icon-class="w-5 h-5"></span>
+          <span class="start-action-copy"><strong>Arena Edukasi</strong></span>
         </button>
         <button id="btn-start-mp" type="button" class="start-action start-online">
-          <span aria-hidden="true" class="start-action-icon">👥</span>
-          <span class="start-action-copy"><strong>Multiplayer Online</strong><small>Bermain dan bertemu Hero lain</small></span>
+          <span class="start-action-icon" data-icon="users" data-icon-class="w-5 h-5"></span>
+          <span class="start-action-copy"><strong>Multiplayer Online</strong></span>
         </button>
         <button id="btn-start-customize" type="button" class="start-action start-customize">
           <span data-icon="shirt" data-icon-class="w-4 h-4"></span>
           <span>Ganti Kostum &amp; Gaya Bertarung</span>
         </button>
-        <p class="start-footnote">Bisa mengubah pakaian dan gaya saat bermain lewat menu Jeda atau Kostum.</p>
       </div>
     </div>
   </div>
@@ -711,7 +704,7 @@
           <!-- Minimap -->
           <div class="relative rounded-2xl overflow-hidden border-2 border-amber-400/50 shadow-lg bg-slate-950/90 shrink-0">
             <canvas id="minimap-canvas" width="112" height="112" role="img" aria-label="Peta kota: S hijau menandakan sekolah, lingkaran biru menandakan pemain multiplayer" class="w-[78px] h-[78px] sm:w-[98px] sm:h-[98px] block"></canvas>
-            <div id="hud-clock" title="Jam permainan" style="position:absolute;top:2px;left:2px;padding:1px 4px;border-radius:6px;background:rgba(2,6,23,.82);color:#fde68a;font:800 9.5px/1.25 ui-monospace,Menlo,monospace;letter-spacing:.02em;z-index:2">☀ 16:30</div>
+            <div id="hud-clock" title="Jam permainan" style="position:absolute;top:2px;left:2px;padding:1px 4px;border-radius:6px;background:rgba(2,6,23,.82);color:#fde68a;font:800 9.5px/1.25 ui-monospace,Menlo,monospace;letter-spacing:.02em;z-index:2">16:30</div>
             <div id="hud-zone-name" class="absolute bottom-0 inset-x-0 text-center font-extrabold text-amber-300 truncate" style="font-size:6.5px;padding:2px 2px 1px;background:linear-gradient(transparent,rgba(2,6,23,.88));letter-spacing:.02em">BEKASI–KARAWANG</div>
           </div>
 
@@ -1074,16 +1067,16 @@
       </div>
       <button id="guide-latihan" type="button" class="mb-3 w-full rounded-xl border border-cyan-300/30 px-2 py-2 text-left text-xs font-bold text-cyan-100">Latihan Jurus di Samsak</button>
       <div id="jurus-options" class="grid gap-2"></div>
-      <h3 class="mt-4 mb-1 text-xs font-black text-amber-100">🥋 Pilih Gaya Bertarung</h3>
+      <h3 class="mt-4 mb-1 text-xs font-black text-amber-100 flex items-center gap-2"><span data-icon="punch" data-icon-class="w-4 h-4"></span>Pilih Gaya Bertarung</h3>
       <p class="mb-2 text-[11px] text-slate-300">Gratis dan bisa diganti kapan saja. Setiap aliran memengaruhi tempo, jangkauan dan tenaga serangan.</p>
       <div id="jurus-combat-styles" class="grid grid-cols-2 gap-2" role="group" aria-label="Pilih gaya bertarung"></div>
-      <h3 class="mt-4 mb-1 text-xs font-black text-cyan-100">🌈 Pilih Elemen Kekuatan</h3>
+      <h3 class="mt-4 mb-1 text-xs font-black text-cyan-100 flex items-center gap-2"><span data-icon="bolt" data-icon-class="w-4 h-4"></span>Pilih Elemen Kekuatan</h3>
       <p class="mb-2 text-[11px] text-slate-300">Semua elemen terbuka bersamaan dengan Mode Petir. Pilihan tersimpan dan digunakan untuk jurus serta mode khusus.</p>
       <div id="jurus-elements" class="grid grid-cols-2 gap-2" role="group" aria-label="Pilih elemen kekuatan"></div>
       <button id="btn-consume-pil-kuat" type="button" class="hidden mt-3 w-full rounded-xl bg-cyan-200 px-3 py-2.5 text-sm font-black text-slate-950"></button>
       <p id="jurus-petir-info" class="mt-3 text-xs text-cyan-200"></p>
       <p id="jurus-flight-info" class="mt-2 text-xs text-sky-200"></p>
-      <p class="mt-3 rounded-xl border border-cyan-500/25 bg-cyan-900/20 p-2 text-[11px] leading-relaxed text-cyan-100">📱 <strong>Kontrol HP:</strong> Tekan PUKUL empat kali beruntun—pukulan terakhir otomatis menjadi jurus jika siap. Tahan GULING untuk jurus manual, JONGKOK untuk mode elemen, GAYA untuk terbang. PC: F / X / V / Y.</p>
+      <p class="mt-3 rounded-xl border border-cyan-500/25 bg-cyan-900/20 p-2 text-[11px] leading-relaxed text-cyan-100"><strong>Kontrol HP:</strong> Tekan PUKUL empat kali beruntun—pukulan terakhir otomatis menjadi jurus jika siap. Tahan GULING untuk jurus manual, JONGKOK untuk mode elemen, GAYA untuk terbang. PC: F / X / V / Y.</p>
     </div>
   </div>
 
@@ -1289,6 +1282,7 @@
       paths: {
         route: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
         shirt: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
+        users: '<path d="M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 20v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
         play: '<polygon points="6 3 20 12 6 21 6 3"/>',
         heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
         bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
@@ -2519,7 +2513,8 @@
         g.strokeStyle = '#92400e'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 50, 0, 7); g.stroke();
         g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2; g.beginPath(); g.arc(64, 64, 57, 0, 7); g.stroke();
         g.fillStyle = '#78350f'; g.font = '900 46px Inter, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Rp', 64, 70);
-        g.fillStyle = '#fff8dc'; g.font = '900 15px Arial'; g.fillText('★ ★ ★', 64, 32);
+        g.fillStyle = '#fff8dc';
+        for (const sx of [46, 64, 82]) { g.beginPath(); g.arc(sx, 27, 4, 0, Math.PI * 2); g.fill(); }
         const tex = new THREE.CanvasTexture(c);
         const faceMat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xf59e0b, emissiveMap: tex, emissiveIntensity: 0.55, metalness: 0.65, roughness: 0.28 });
         const edgeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.5, metalness: 0.8, roughness: 0.25 });
@@ -6447,9 +6442,9 @@
           title: 'Balap Karung 17-an', icon: 'sprint', H: 320,
           hint: 'Tekan LOMPAT (Spasi) tepat saat penanda ritme ada di zona hijau. Badan akan oleng — imbangi dengan ← / → (atau tombol) agar tidak jatuh!',
           buttons: [
-            { id: 'sk-l', label: '◀ IMBANGI', key: '←', cls: 'bg-slate-700 hover:bg-slate-600 text-white' },
+            { id: 'sk-l', label: 'IMBANGI KIRI', key: '←', cls: 'bg-slate-700 hover:bg-slate-600 text-white' },
             { id: 'sk-j', label: 'LOMPAT!', key: 'Spasi', cls: 'bg-amber-500 hover:bg-amber-400 text-slate-950' },
-            { id: 'sk-r', label: 'IMBANGI ▶', key: '→', cls: 'bg-slate-700 hover:bg-slate-600 text-white' }
+            { id: 'sk-r', label: 'IMBANGI KANAN', key: '→', cls: 'bg-slate-700 hover:bg-slate-600 text-white' }
           ]
         });
         const snd = this.app.sound;
@@ -9579,7 +9574,7 @@
                 A.pluckT = 0.38 + Math.random() * 0.12;
                 A.note = clamp(A.note + Math.floor(Math.random() * 5) - 2, 0, 7);
                 this.sound.playGuitarPluck(A.note);
-                if (Math.random() < 0.18) this.fx.floatText(hero.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 2.2, 0)), '♪', '#fde68a', 0.9);
+                // Musik memberi suasana melalui audio; simbol melayang tidak diperlukan.
               }
               A.tipT -= dt;
               if (A.tipT <= 0) {
@@ -9926,7 +9921,7 @@
         wrap.style.top = '2.2rem';
         wrap.innerHTML = `
           <div id="hud-wanted" class="hidden glass-panel rounded-2xl px-3 py-1 border border-rose-500/60 text-center shadow-lg">
-            <div class="flex items-center justify-center gap-2"><span id="wanted-stars" class="text-base sm:text-lg font-black tracking-wider text-rose-400"></span><span id="wanted-label" class="text-[10px] sm:text-[11px] font-black text-rose-300">DICARI PETUGAS</span></div>
+            <div class="flex items-center justify-center gap-2"><span id="wanted-stars" class="inline-flex items-center gap-0.5 text-rose-400"></span><span id="wanted-label" class="text-[10px] sm:text-[11px] font-black text-rose-300">DICARI PETUGAS</span></div>
             <div class="h-1.5 w-40 rounded-full bg-slate-800 overflow-hidden mt-0.5"><div id="wanted-bar" class="h-full bg-rose-500" style="width:0%"></div></div>
             <div id="wanted-hint" class="text-[9px] sm:text-[10px] text-slate-300 font-bold mt-0.5">Kabur! Tiarap jauh dari mereka atau masuk bangunan.</div>
           </div>
@@ -10371,7 +10366,8 @@
         if (wEl) {
           if (this.stars > 0) {
             wEl.classList.remove('hidden');
-            document.getElementById('wanted-stars').textContent = '★'.repeat(this.stars) + '☆'.repeat(5 - this.stars);
+            document.getElementById('wanted-stars').innerHTML = Array.from({ length: 5 }, (_, i) =>
+              `<span class="${i < this.stars ? 'text-rose-400' : 'text-slate-600'}">${GameIcons.svg('star', 'w-3 h-3')}</span>`).join('');
             document.getElementById('wanted-label').textContent = this.stars >= 4 ? 'KERUSUHAN MAKSIMUM!' : (this.stars >= 2 ? 'DIKEJAR POLISI' : 'DICARI SATPOL PP');
             document.getElementById('wanted-bar').style.width = `${Math.min(100, this.heat / 1.1)}%`;
             const near = this.enforcers.some(e => Math.hypot(e.pos.x - this.app.hero.pos.x, e.pos.z - this.app.hero.pos.z) < 18);
@@ -11322,11 +11318,11 @@
         this._rollDaily();
         const G = GameState;
         const bar = (a, b, col) => `<div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full ${col}" style="width:${Math.min(100, (a / b) * 100)}%"></div></div>`;
-        const daily = G.daily.tasks.map(t => `<div class="rounded-xl bg-slate-900/70 border ${t.claimed ? 'border-emerald-400/40' : 'border-white/10'} p-2.5"><div class="flex justify-between text-[11px] font-bold ${t.claimed ? 'text-emerald-300' : 'text-slate-200'}"><span>${t.claimed ? '✔ ' : ''}${t.text}</span><span>${t.n}/${t.goal}</span></div>${bar(t.n, t.goal, 'bg-amber-400')}</div>`).join('');
+        const daily = G.daily.tasks.map(t => `<div class="rounded-xl bg-slate-900/70 border ${t.claimed ? 'border-emerald-400/40' : 'border-white/10'} p-2.5"><div class="flex justify-between text-[11px] font-bold ${t.claimed ? 'text-emerald-300' : 'text-slate-200'}"><span>${t.claimed ? GameIcons.svg('check', 'w-3 h-3 inline-block align-text-bottom') + ' ' : ''}${t.text}</span><span>${t.n}/${t.goal}</span></div>${bar(t.n, t.goal, 'bg-amber-400')}</div>`).join('');
         const ach = this.defs.map(d => {
           const done = Boolean(G.achievements[d.id]);
           const pr = d.prog ? d.prog() : [0, 1];
-          return `<div class="rounded-xl bg-slate-900/70 border ${done ? 'border-yellow-400/50' : 'border-white/10'} p-2.5 ${done ? '' : 'opacity-80'}"><div class="flex justify-between text-[11px] font-black ${done ? 'text-yellow-300' : 'text-slate-300'}"><span>${done ? '★ ' : '☆ '}${d.name}</span><span class="text-[10px] font-bold">${done ? 'Selesai' : `${pr[0]}/${pr[1]}`}</span></div><div class="text-[10px] text-slate-400">${d.desc}</div>${done ? '' : bar(pr[0], pr[1], 'bg-sky-400')}</div>`;
+          return `<div class="rounded-xl bg-slate-900/70 border ${done ? 'border-yellow-400/50' : 'border-white/10'} p-2.5 ${done ? '' : 'opacity-80'}"><div class="flex justify-between text-[11px] font-black ${done ? 'text-yellow-300' : 'text-slate-300'}"><span>${GameIcons.svg('star', 'w-3 h-3 inline-block align-text-bottom')} ${d.name}</span><span class="text-[10px] font-bold">${done ? 'Selesai' : `${pr[0]}/${pr[1]}`}</span></div><div class="text-[10px] text-slate-400">${d.desc}</div>${done ? '' : bar(pr[0], pr[1], 'bg-sky-400')}</div>`;
         }).join('');
         document.getElementById('pg-body').innerHTML = `
           <div><div class="text-xs font-black text-amber-300 mb-1">Tantangan Harian • Beruntun ${G.streak.n} hari</div><div class="space-y-1.5">${daily}</div><div class="text-[10px] text-slate-400 mt-1">Selesaikan ketiganya untuk bonus besar. Berganti setiap hari.</div></div>
@@ -11574,7 +11570,7 @@
         const m = Math.floor(GameState.clock * 60) % 1440;
         const hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(m % 60).padStart(2, '0');
         const night = GameState.clock < 5.5 || GameState.clock >= 18.5;
-        const t = (night ? '☾ ' : '☀ ') + hh + ':' + mm;
+        const t = hh + ':' + mm;
         if (t !== this._txt) { this._txt = t; el.textContent = t; }
       }
 

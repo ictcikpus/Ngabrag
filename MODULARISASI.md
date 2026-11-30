@@ -1,6 +1,6 @@
 # Panduan Pengembangan Modular NGABRAG
 
-Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan + antrean alat/kendaraan multiplayer + Sekolah Edukasi + antarmuka Bekasi–Karawang — `bekasi-karawang-sekolah-ui-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
+Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan + antrean alat/kendaraan multiplayer + Sekolah Edukasi + antarmuka Bekasi–Karawang + ikon vektor dan 8 pelajaran — `vector-icons-eight-lessons-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
 
 ## Struktur aktif
 
@@ -17,6 +17,7 @@ Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan + antrean alat/kendara
 | `combat-elements.js` | Empat mode elemen dan finisher | `NgabragElementalCombat` |
 | `narrative.js` | Bab cerita, jurnal dan epilog | `NgabragNarrative` |
 | `learning-arena.js` | Gedung sekolah di kota, penanda minimap, dan kampus edukasi yang terpisah dari pertarungan | `NgabragLearningArena` |
+| `ui-icons.js` | Ikon UI dan ilustrasi pelajaran SVG konsisten, tanpa emoji maupun font ikon eksternal | `window.NgabragUIIcons.svg(name)`, `.picture(code)` |
 | `multiplayer.js` | Koneksi Firebase, posisi real-time, pose, nyawa dan pukulan PvP antar-Hero | `NgabragMultiplayer` |
 | `multiplayer-combat.js` | Pemeriksaan jangkauan/direction pukulan PvP, urutan pukulan, prediksi posisi yang dibatasi | `createStrike`, `strikeHitsHero`, `estimatePeerVelocity`, `predictedPeerPosition` |
 | `multiplayer-world.js` | Dunia ruang bersama (jalan, tanah, bangunan, pohon, cuaca), transaksi perubahan, FX elemen | `captureRoomWorld`, `mergeWorldChange`, `applyRoomWorld`, `createRoomEffect`, `playRoomEffect` |
@@ -46,6 +47,15 @@ Penting: `CharacterRigFactory` dibuat lebih awal karena dipakai Store dan NPC. `
 - **Pakaian, rambut, celana, aksesori, warna, dan gaya bela diri** bisa diubah dari tombol **KOSTUM** dalam HUD atau **Jeda → Ubah Kostum**. Tombol **Simpan & Pakai** mempertahankan save dan menyebarkan tampilan melalui `snapshot.style` multiplayer yang sudah ada. Pembelajaran di kampus tetap dijalankan terpisah saat mode solo; belum ada kelas edukasi bersama dalam ruang multiplayer.
 - Halaman pembuka didesain ulang menjadi **dua kolom di layar lebar dan satu kolom scrollable di HP**. ID tombol lama tetap, sehingga handler awal dan instal PWA tetap kompatibel. Semua papan/narasi berlabel Bekasi–Karawang; kunci penyimpanan `ngabrag_save_v1` tetap.
 - Release `bekasi-karawang-sekolah-ui-20261130` harus seragam antara meta HTML dan `sw.js`. Deploy file patch **di atas seluruh isi proyek sebelumnya** (tidak hanya ZIP ini sebagai situs terpisah), termasuk modul `narrative.js`, agar service worker tidak gagal precache akibat 404.
+
+## Rilis ikon vektor dan 8 pelajaran (30 November 2026)
+
+- Seluruh ikon emoji di landing page, menu jurus, toko, HUD, dan Arena Edukasi diganti SVG bergaris yang sama di Android/PC. Huruf, gambar objek, dan penanda hitung di pelajaran memakai ilustrasi vektor lokal `ui-icons.js`; tidak bergantung pada emoji per sistem operasi atau sumber gambar eksternal.
+- Halaman pembuka dibuat lebih ringkas: logo, identitas wilayah, input nama Hero, tombol utama, dua mode, dan kostum. Elemen penjelasan panjang, chip dekoratif, dan ikon emoji dihapus. Struktur ID tombol tetap kompatibel.
+- Arena sekolah sekarang memiliki **8 pos**: Huruf, Suku Kata, Kata, Kalimat, Hitung, Pahami Cerita, Tambah & Kurang, dan Pola Angka. Tiga pos baru menyediakan pertanyaan dan audio berbahasa Indonesia, pilihan jawaban besar untuk touchscreen, progres singkat, serta kalimat tertulis agar tetap bisa belajar tanpa TTS.
+- Mode lanjutan dibuka bertahap berdasarkan sesi belajar terkait: Pahami Cerita setelah latihan Kalimat, Tambah & Kurang setelah Hitung, Pola Angka setelah Tambah & Kurang. Arena 3D sekolah tetap dapat menjajal seluruh pos. Bintang/sesi lama tetap disimpan pada kunci `ngabrag_reading_tk_v1` dan riwayat `levelSessions` diperpanjang tanpa reset.
+- CSS edukasi dirapikan menjadi kartu ringkas, panel instruksi terfokus, indikator progres horizontal, tombol besar ramah sentuh, dan informasi orang tua yang bisa dibuka bila dibutuhkan. Dilarang mengembalikan emoji mentah ke UI.
+- Rilis `vector-icons-eight-lessons-20261130` menggunakan penanda versi yang identik di `index.html` dan `sw.js`, dengan `./ui-icons.js` sebagai asset wajib precache. Saat deploy, **unggah file baru tersebut**, jika tidak update offline akan ditolak dan worker lama tetap aktif.
 
 ## Urutan aman untuk AI lain
 
