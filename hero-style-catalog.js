@@ -5,7 +5,7 @@
   'use strict';
 
   const outfits = [
-    ['pantura_senja', 'Anak Pantura Senja', 240000, 'hair_cap', 'top_hoodie', 'pants_cargo', '#f97316', '#334155', '#f8fafc'],
+    ['pantura_senja', 'Anak Senja Cikarang', 240000, 'hair_cap', 'top_hoodie', 'pants_cargo', '#f97316', '#334155', '#f8fafc'],
     ['biru_laut', 'Penjelajah Laut Biru', 270000, 'hair_short', 'top_jaket', 'pants_jeans', '#0284c7', '#0f172a', '#e2e8f0'],
     ['batik_karang', 'Batik Karawang Emas', 310000, 'hair_short', 'top_batik', 'pants_cargo', '#eab308', '#422006', '#fef3c7'],
     ['hoodie_ninja', 'Hoodie Ninja Malam', 390000, 'hair_spiky', 'top_hoodie', 'pants_training', '#18181b', '#09090b', '#a1a1aa'],
@@ -25,7 +25,7 @@
     ['malam_perak', 'Pendekar Malam Perak', 1050000, 'hair_helmet', 'top_batik', 'pants_cargo', '#d4d4d8', '#27272a', '#e4e4e7'],
     ['batik_royal', 'Batik Royal Ungu', 1200000, 'hair_short', 'top_batik', 'pants_jeans', '#a855f7', '#312e81', '#f5d0fe'],
     ['ksatria_samudra', 'Kesatria Samudra', 1400000, 'hair_helmet', 'top_jaket', 'pants_cargo', '#0ea5e9', '#082f49', '#a5f3fc'],
-    ['legenda_pantura', 'Legenda Pantura', 1800000, 'hair_cap', 'top_batik', 'pants_training', '#fbbf24', '#7f1d1d', '#fef08a'],
+    ['legenda_pantura', 'Legenda Bekasi–Karawang', 1800000, 'hair_cap', 'top_batik', 'pants_training', '#fbbf24', '#7f1d1d', '#fef08a'],
     ['galaksi_ungu', 'Penjelajah Galaksi', 2300000, 'hair_helmet', 'top_hoodie', 'pants_cargo', '#6d28d9', '#0f172a', '#67e8f9']
   ].map(([code, name, price, hair, top, pants, shirtColor, pantsColor, shoesColor]) => ({
     id: 'skin_' + code,

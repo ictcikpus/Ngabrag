@@ -1,6 +1,6 @@
 # Panduan Pengembangan Modular NGABRAG
 
-Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan + antrean alat/kendaraan multiplayer — `multiplayer-shared-vehicles-gym-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
+Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan + antrean alat/kendaraan multiplayer + Sekolah Edukasi + antarmuka Bekasi–Karawang — `bekasi-karawang-sekolah-ui-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
 
 ## Struktur aktif
 
@@ -16,7 +16,7 @@ Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan + antrean alat/kendara
 | `hero-style-catalog.js` | Data paket kostum dan gaya bertarung, transaksi kostum | `NgabragHeroCatalog` |
 | `combat-elements.js` | Empat mode elemen dan finisher | `NgabragElementalCombat` |
 | `narrative.js` | Bab cerita, jurnal dan epilog | `NgabragNarrative` |
-| `learning-arena.js` | Arena pendidikan yang terpisah dari gameplay utama | `NgabragLearningArena` |
+| `learning-arena.js` | Gedung sekolah di kota, penanda minimap, dan kampus edukasi yang terpisah dari pertarungan | `NgabragLearningArena` |
 | `multiplayer.js` | Koneksi Firebase, posisi real-time, pose, nyawa dan pukulan PvP antar-Hero | `NgabragMultiplayer` |
 | `multiplayer-combat.js` | Pemeriksaan jangkauan/direction pukulan PvP, urutan pukulan, prediksi posisi yang dibatasi | `createStrike`, `strikeHitsHero`, `estimatePeerVelocity`, `predictedPeerPosition` |
 | `multiplayer-world.js` | Dunia ruang bersama (jalan, tanah, bangunan, pohon, cuaca), transaksi perubahan, FX elemen | `captureRoomWorld`, `mergeWorldChange`, `applyRoomWorld`, `createRoomEffect`, `playRoomEffect` |
@@ -35,6 +35,17 @@ Penting: `CharacterRigFactory` dibuat lebih awal karena dipakai Store dan NPC. `
 4. Setiap ada file JS baru/perubahan produksi, ubah **dua penanda versi yang sama**: `<meta name="ngabrag-release">` di `index.html` serta `release` di `sw.js`. Pastikan setiap asset baru ditambahkan dalam daftar precache service worker.
 5. Perubahan audio tidak boleh menghapus suara pukulan, suara kesakitan, hujan asli, sirine polisi, dan ambience rumah sakit. Perubahan Store tidak boleh memberi uang ketika warga dipukul.
 6. Jaga pilihan grafis hemat/seimbang/tinggi dan kontrol HP; modul baru tidak boleh selalu membuat efek visual berat di perangkat rendah.
+7. Identitas publik baru adalah **Jalur Bekasi–Karawang**. ID internal kostum lama seperti `pantura_senja` dan `legenda_pantura` **jangan diganti**: itu adalah kunci pembelian dan progres lama, bukan teks yang diperlihatkan ke pemain.
+
+## Rilis Sekolah Edukasi & peta multiplayer (30 November 2026)
+
+- Sekolah Ngabrag ditambahkan di petak kosong kota pada **(-110, 108)**, dengan gerbang aktivitas pada **(-110, 91)**, dekat jalan `z = 70`. Gedung dibuat dari geometri ringan tanpa aset gambar eksternal. Tabrakan pada badan sekolah mencegah Hero menembus bangunan.
+- Gerbang sekolah membawa Hero ke kampus belajar 3D yang kini memiliki sayap kelas dan papan nama sekolah, namun tetap menggunakan **lima pos pembelajaran** dan progres baca/hitung lama. Kampus edukasi terpisah di `(1200,300)` dan logika pembatas dunianya tidak boleh disamakan dengan Hutan Terlarang `(900,900)`.
+- `NgabragLearningArena.drawMinimap` menampilkan lingkaran **S hijau = sekolah**; koordinat yang berada di luar potongan minimap tetap ditandai pada tepinya. Saat berada di arena hutan, penanda sekolah disembunyikan.
+- `NgabragMultiplayer.drawMinimap` menggambar penanda **biru berinisial Hero**, nama singkat sampai tiga pemain, dan tetap menunjukkan lokasi pemain yang jauh pada tepi minimap. Peta hanya memperlihatkan pemain dalam area yang sama. Tidak ada perubahan Firebase Rules maupun payload sinkronisasi.
+- **Pakaian, rambut, celana, aksesori, warna, dan gaya bela diri** bisa diubah dari tombol **KOSTUM** dalam HUD atau **Jeda → Ubah Kostum**. Tombol **Simpan & Pakai** mempertahankan save dan menyebarkan tampilan melalui `snapshot.style` multiplayer yang sudah ada. Pembelajaran di kampus tetap dijalankan terpisah saat mode solo; belum ada kelas edukasi bersama dalam ruang multiplayer.
+- Halaman pembuka didesain ulang menjadi **dua kolom di layar lebar dan satu kolom scrollable di HP**. ID tombol lama tetap, sehingga handler awal dan instal PWA tetap kompatibel. Semua papan/narasi berlabel Bekasi–Karawang; kunci penyimpanan `ngabrag_save_v1` tetap.
+- Release `bekasi-karawang-sekolah-ui-20261130` harus seragam antara meta HTML dan `sw.js`. Deploy file patch **di atas seluruh isi proyek sebelumnya** (tidak hanya ZIP ini sebagai situs terpisah), termasuk modul `narrative.js`, agar service worker tidak gagal precache akibat 404.
 
 ## Urutan aman untuk AI lain
 

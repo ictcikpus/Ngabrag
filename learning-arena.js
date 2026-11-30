@@ -1,9 +1,10 @@
 'use strict';
 
-// Pulau 3D terpisah: tidak menyentuh mesin pertarungan, NPC, maupun multiplayer.
+// Kampus edukasi 3D terpisah: tidak menyentuh mesin pertarungan, NPC, maupun multiplayer.
 (() => {
   const CENTER = { x: 1200, z: 300, r: 55 };
-  const GATE = { x: 3, z: 19 }; // tepi jalan dekat titik mulai hero, bukan di atas bangunan
+  const SCHOOL = { x: -110, z: 108 }; // lahan kosong di antara ruas jalan -150/-70 dan 70/150
+  const GATE = { x: -110, z: 91 }; // gerbang sekolah di sisi jalan z=70
   const STAGES = [
     { title: 'Huruf', icon: '🔤', sample: 'A I U', color: 0x14b8a6, x: -28, z: -7 },
     { title: 'Suku Kata', icon: '👏', sample: 'BA BI BU', color: 0x3b82f6, x: -15, z: -22 },
@@ -57,9 +58,9 @@
       context.textAlign = 'center';
       context.fillStyle = '#ffffff';
       context.font = 'bold 51px sans-serif';
-      context.fillText(text, 224, 118);
+      context.fillText(text, 224, 118, 394);
       context.font = 'bold 34px sans-serif';
-      context.fillText(subtitle, 224, 183);
+      context.fillText(subtitle, 224, 183, 394);
       const texture = new this.T.CanvasTexture(canvas);
       texture.encoding = this.T.sRGBEncoding;
       return new this.T.MeshBasicMaterial({ map: texture, side: this.T.DoubleSide });
@@ -77,7 +78,22 @@
       this._mesh(root, new T.BoxGeometry(12, 0.05, 49), path, 0, 0.04, 2);
       this._mesh(root, new T.CylinderGeometry(14, 14, 0.09, 28), path, 0, 0.055, -11);
 
-      // Pohon, taman, dan pagar poligon rendah memberi konteks 3D tanpa aset berat.
+      // Sayap kelas mengapit lapangan belajar; tanpa atap tengah agar kamera Hero tidak terhalang.
+      const schoolWall = this._mat(0xfef3c7), schoolRoof = this._mat(0x0f766e), windowMat = this._mat(0x67e8f9);
+      for (const side of [-1, 1]) {
+        this._mesh(root, new T.BoxGeometry(5, 6.4, 42), schoolWall, side * 49, 3.2, -10);
+        this._mesh(root, new T.BoxGeometry(7, 0.7, 44), schoolRoof, side * 49, 6.8, -10);
+        for (let j = 0; j < 4; j++) {
+          this._mesh(root, new T.BoxGeometry(0.12, 2.2, 4.4), windowMat,
+            side * 46.42, 3.6, -26 + j * 10);
+        }
+      }
+      this._mesh(root, new T.BoxGeometry(90, 6, 5), schoolWall, 0, 3, -38);
+      this._mesh(root, new T.BoxGeometry(93, 0.8, 7), schoolRoof, 0, 6.4, -38);
+      this._mesh(root, new T.PlaneGeometry(19, 3.4),
+        this._sign('SEKOLAH NGABRAG', 'BACA & HITUNG', '#115e59'), 0, 3.6, -35.42);
+
+      // Pohon dan pagar poligon rendah menjaga arena ringan pada HP.
       const trunk = this._mat(0x8b5e3c), leaves = [this._mat(0x22c55e), this._mat(0x16a34a)];
       for (let i = 0; i < 11; i++) {
         const a = (i + 0.4) * Math.PI * 2 / 11;
@@ -104,7 +120,7 @@
       const arch = this._mesh(root, new T.BoxGeometry(17, 2.5, 0.7),
         this._mat(0x059669), 0, 6.8, 30);
       const title = this._mesh(root, new T.PlaneGeometry(15, 2.8),
-        this._sign('TAMAN BELAJAR', 'PANTURA', '#0f766e'), 0, 6.8, 30.42);
+        this._sign('SEKOLAH NGABRAG', 'ARENA EDUKASI', '#0f766e'), 0, 6.8, 30.42);
       for (const side of [-1, 1]) {
         this._mesh(root, new T.BoxGeometry(1.1, 5.5, 1.1), this._mat(0x059669), side * 7.5, 3.1, 30);
       }
@@ -112,17 +128,63 @@
 
     _buildEntrance() {
       const T = this.T;
+      // Sekolah kota berada di petak kosong, tidak menggantikan bangunan/misi lain.
+      const school = new T.Group();
+      school.position.set(SCHOOL.x, this.world.getGroundHeight(SCHOOL.x, SCHOOL.z), SCHOOL.z);
+      this.scene.add(school);
+      this.citySchool = school;
+      const cream = this._mat(0xfff4d6), teal = this._mat(0x0f766e), glass = this._mat(0x7dd3fc);
+      const yellow = this._mat(0xfbbf24), dark = this._mat(0x134e4a);
+      this._mesh(school, new T.BoxGeometry(39, 0.18, 26), this._mat(0xcbd5e1), 0, 0.05, -0.8);
+      this._mesh(school, new T.BoxGeometry(32, 8, 18), cream, 0, 4, 0);
+      this._mesh(school, new T.BoxGeometry(35, 0.9, 20), teal, 0, 8.35, 0);
+      this._mesh(school, new T.BoxGeometry(8, 5, 0.25), dark, 0, 2.5, -9.12);
+      this._mesh(school, new T.BoxGeometry(4.5, 4.3, 0.3), glass, 0, 2.15, -9.31);
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+          const x = side * (7.1 + i * 3.5);
+          this._mesh(school, new T.BoxGeometry(2.3, 2.4, 0.22), glass, x, 4.8, -9.13);
+          this._mesh(school, new T.BoxGeometry(2.5, 0.17, 0.36), dark, x, 3.55, -9.33);
+        }
+      }
+      this._mesh(school, new T.BoxGeometry(18, 2.5, 0.35),
+        this._sign('SEKOLAH NGABRAG', 'BEKASI–KARAWANG', '#0f766e'), 0, 7.4, -9.55);
+      for (const side of [-1, 1]) {
+        this._mesh(school, new T.BoxGeometry(1.2, 6, 1.2), yellow, side * 17.8, 3.1, -10);
+      }
+      this.world.addBoxCollider?.(SCHOOL.x, SCHOOL.z, 32, 18);
+      this.world.school = { ...GATE, name: 'Sekolah Ngabrag', building: { ...SCHOOL } };
+
       const root = new T.Group();
       root.position.set(GATE.x, this.world.getGroundHeight(GATE.x, GATE.z), GATE.z);
       this.scene.add(root);
+      this._mesh(root, new T.BoxGeometry(4.3, 0.14, 30), this._mat(0xfef9c3), 0, 0.04, -5);
       const emerald = this._mat(0x10b981);
       const base = this._mesh(root, new T.CylinderGeometry(2.8, 3, 0.36, 20), emerald, 0, 0.18, 0);
       base.receiveShadow = false;
       const portal = this._mesh(root, new T.TorusGeometry(2.2, 0.18, 7, 28),
         new T.MeshBasicMaterial({ color: 0x34d399 }), 0, 2.8, 0);
-      portal.rotation.y = Math.PI / 2;
-      this._mesh(root, new T.PlaneGeometry(5.8, 2.2), this._sign('ARENA EDUKASI', 'MASUK E', '#047857'), 0, 5.7, 0);
+      this._mesh(root, new T.PlaneGeometry(7.2, 2.2), this._sign('SEKOLAH', 'BELAJAR [E]', '#047857'), 0, 5.7, -0.3);
       this.cityGate = { root, portal };
+    }
+
+    drawMinimap(canvas, origin) {
+      if (!canvas || !origin || this.active || this.app.forest?.active) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const rawX = canvas.width / 2 + (GATE.x - origin.x) * 0.58;
+      const rawY = canvas.height / 2 + (GATE.z - origin.z) * 0.58;
+      const x = Math.max(10, Math.min(canvas.width - 10, rawX));
+      const y = Math.max(10, Math.min(canvas.height - 10, rawY));
+      ctx.save();
+      ctx.fillStyle = '#047857'; ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('S', x, y);
+      ctx.fillStyle = '#fef08a'; ctx.font = 'bold 8px sans-serif';
+      ctx.fillText('Sekolah', Math.max(19, Math.min(canvas.width - 19, x)),
+        y < 21 ? y + 15 : y - 14);
+      ctx.restore();
     }
 
     _buildUI() {
@@ -130,7 +192,7 @@
       ui.id = 'ng-learning-arena';
       ui.hidden = true;
       ui.innerHTML = `<div class="nla-header">
-        <div class="nla-title">🌈 ARENA EDUKASI ANAK <small>Jelajahi taman, pilih gambar, lalu belajar!</small></div>
+        <div class="nla-title">🏫 SEKOLAH NGABRAG <small>Jelajahi kelas, pilih gambar, lalu belajar!</small></div>
         <button id="nla-exit" type="button" class="nla-parent-exit">🔒 Keluar (tahan)</button>
       </div>
       <nav id="nla-stations" class="nla-stations" aria-label="Pilih pos belajar"></nav>
@@ -174,7 +236,7 @@
       cityBtn.id = 'nla-city-gate';
       cityBtn.type = 'button';
       cityBtn.hidden = true;
-      cityBtn.textContent = '📚 Masuk Arena Edukasi (E)';
+      cityBtn.textContent = '🏫 Masuk Sekolah (E)';
       cityBtn.addEventListener('click', () => this.enter(false));
       document.body.appendChild(cityBtn);
       this.cityBtn = cityBtn;
@@ -222,7 +284,7 @@
       if (contextLabel) { this.oldContextLabel = contextLabel.textContent; contextLabel.textContent = 'BELAJAR'; }
       document.body.classList.add('ngabrag-learning');
       this.ui.hidden = false;
-      this._readSpeech('Selamat datang di Taman Belajar Pantura! Pilih gambar huruf, kata, kalimat, atau angka.');
+      this._readSpeech('Selamat datang di Sekolah Ngabrag Bekasi–Karawang! Pilih gambar huruf, kata, kalimat, atau angka.');
       return true;
     }
 

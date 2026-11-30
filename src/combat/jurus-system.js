@@ -84,7 +84,7 @@
         const state = GameState.jurus;
         const selected = this.selected?.id;
         document.getElementById('jurus-milestones').textContent =
-          `Musala Pantura, utara alun-alun · Ibadah ${Math.min(3, state.ibadah)}/3 · Doa ${Math.min(3, state.doa)}/3`;
+          `Musala Bekasi–Karawang, utara alun-alun · Ibadah ${Math.min(3, state.ibadah)}/3 · Doa ${Math.min(3, state.doa)}/3`;
         document.getElementById('guide-latihan').textContent = state.training >= 3
           ? 'Tandai Samsak · Bonus latihan sudah diraih'
           : `Latihan Jurus di Samsak · ${state.training}/3 · Rp35.000`;
@@ -180,11 +180,11 @@
         const { world, forest, life } = this.app;
         const bag = life.bags[0].base;
         this.guide = {
-          musala: { name: 'Musala Pantura', ...world.prayerSpot, color: 0x6ee7b7,
+          musala: { name: 'Musala Bekasi–Karawang', ...world.prayerSpot, color: 0x6ee7b7,
             hint: 'Dekati area Ibadah atau Doa di teras, lalu tekan E hingga sesi selesai.' },
           hutan: { name: 'Gerbang Hutan', x: forest.EX, z: forest.EZ, color: 0xc4a4ff,
             hint: 'Masuk lewat gerbang ungu dengan berjalan kaki. Kalahkan Grakhor, lalu gunakan Pil Kuat di Menu → Jurus.' },
-          latihan: { name: 'Samsak Pantura', x: bag.x, z: bag.z, color: 0x67e8f9,
+          latihan: { name: 'Samsak Bekasi–Karawang', x: bag.x, z: bag.z, color: 0x67e8f9,
             hint: 'Setelah membuka jurus, hadap samsak dan tekan X. Tiga jurus yang mengenai samsak memberi bonus latihan.' },
         }[id];
         this.modal.classList.add('hidden');
@@ -344,7 +344,7 @@
         if (!this.flightUnlocked) { this.open(); return; }
         const { hero, world, forest } = this.app;
         if (forest.active || world.getBuildingAt(hero.pos.x, hero.pos.z)) {
-          showToast('Terbang Super tersedia di area terbuka Pantura.', 'bolt');
+          showToast('Terbang Super tersedia di area terbuka Bekasi–Karawang.', 'bolt');
           return;
         }
         this.flying = true;

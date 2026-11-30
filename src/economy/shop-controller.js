@@ -21,7 +21,7 @@
           },
           {
             id: 'food_esteh',
-            name: 'Es Teh Manis Jumbo Pantura',
+            name: 'Es Teh Manis Jumbo Bekasi–Karawang',
             category: 'food',
             consumeType: 'drink',
             price: 10000,
@@ -91,7 +91,7 @@
           },
           {
             id: 'tool_joran', name: 'Joran Pancing Fiber', category: 'tool', price: 150000, icon: 'store',
-            desc: 'Wajib untuk mancing di Empang Pantura. Hasil ikan bisa dijual langsung!'
+            desc: 'Wajib untuk mancing di Empang Bekasi–Karawang. Hasil ikan bisa dijual langsung!'
           },
           {
             id: 'tool_dumbbell', name: 'Dumbbell Besi Pribadi', category: 'tool', price: 220000, icon: 'punch',
@@ -111,7 +111,7 @@
           },
           {
             id: 'gear_gloves',
-            name: 'Sarung Tinju Juara Pantura',
+            name: 'Sarung Tinju Juara Bekasi–Karawang',
             category: 'gear',
             equipKey: 'gloves',
             price: 180000,
@@ -129,7 +129,7 @@
           },
           {
             id: 'gear_glasses',
-            name: 'Kacamata Hitam Pantura',
+            name: 'Kacamata Hitam Bekasi–Karawang',
             category: 'gear',
             equipKey: 'glasses',
             price: 95000,
@@ -143,7 +143,7 @@
             equipKey: 'mask',
             price: 65000,
             icon: 'shield',
-            desc: 'Pelindung wajah saat geber motor Pantura.'
+            desc: 'Pelindung wajah saat geber motor Bekasi–Karawang.'
           },
           {
             id: 'gear_blaster',
@@ -156,7 +156,7 @@
           },
           {
             id: 'veh_superbike',
-            name: 'Superbike Pantura 1000RR',
+            name: 'Superbike Bekasi–Karawang 1000RR',
             category: 'vehicle',
             price: 650000,
             icon: 'bike',
@@ -224,6 +224,9 @@
           Object.assign(GameState.appearance, this.customAppearance);
           if (appearanceChanged) GameState.activeOutfit = null; // Racikan sendiri, bukan lagi satu skin paket.
           Object.assign(GameState.equipped, this.customEquipment);
+          if (window.NgabragHeroCatalog?.styles?.some(style => style.id === this.customCombatStyle)) {
+            GameState.combatStyle = this.customCombatStyle;
+          }
           CharacterRigFactory.applyAppearance(this.app.hero.rig);
           this.app.extras?.applyPhysique(this.app.hero.rig);
           this.app.updateGearBadge();
@@ -449,7 +452,7 @@
         if (foodGrid) {
           const foods = this.catalog.filter(c => (c.category === 'food' || c.category === 'medicine') && (GameState.foodInventory[c.id] || 0) > 0);
           if (!foods.length) {
-            foodGrid.innerHTML = `<div class="col-span-full text-xs text-slate-400 bg-slate-900/60 rounded-2xl p-4 border border-white/10">Belum ada bekal atau obat. Beli makanan di Warteg/Indomart atau obat di RS Pantura Sehat.</div>`;
+            foodGrid.innerHTML = `<div class="col-span-full text-xs text-slate-400 bg-slate-900/60 rounded-2xl p-4 border border-white/10">Belum ada bekal atau obat. Beli makanan di Warteg/Indomart atau obat di RS Bekasi Sehat.</div>`;
           } else {
             foodGrid.innerHTML = foods.map(f => `
               <div class="bg-slate-900/85 border border-white/10 rounded-2xl p-3 flex items-center justify-between gap-2">
@@ -483,7 +486,7 @@
           const outfits = this.catalog.filter(c => c.category === 'outfit' && GameState.ownedItems.has(c.id));
           const tools = this.catalog.filter(c => c.category === 'tool' && GameState.ownedItems.has(c.id));
           if (!gears.length && !outfits.length && !tools.length) {
-            gearGrid.innerHTML = `<div class="col-span-full text-xs text-slate-400 bg-slate-900/60 rounded-2xl p-4 border border-white/10">Belum ada perlengkapan tambahan. Kunjungi Toko Pantura!</div>`;
+            gearGrid.innerHTML = `<div class="col-span-full text-xs text-slate-400 bg-slate-900/60 rounded-2xl p-4 border border-white/10">Belum ada perlengkapan tambahan. Kunjungi Toko Bekasi–Karawang!</div>`;
           } else {
             gearGrid.innerHTML = gears.map(g => {
               const active = Boolean(GameState.equipped[g.equipKey]);
@@ -602,6 +605,7 @@
       openCustomizer(heroName = GameState.heroName) {
         this.customAppearance = { ...GameState.appearance };
         this.customEquipment = { ...GameState.equipped };
+        this.customCombatStyle = GameState.combatStyle || 'tinju';
         GameState.paused = true;
         document.getElementById('modal-customize')?.classList.remove('hidden');
         const nameInp = document.getElementById('custom-hero-name');
@@ -633,7 +637,7 @@
         renderChoiceGroup('hair-options', [
           { id: 'hair_short', label: 'Pendek Rapi' },
           { id: 'hair_spiky', label: 'Spiky Gaul' },
-          { id: 'hair_cap', label: 'Topi Pantura' },
+          { id: 'hair_cap', label: 'Topi Bekasi–Karawang' },
           { id: 'hair_helmet', label: 'Helm Fullface' }
         ], appearance.hair, v => { appearance.hair = v; });
 
@@ -646,10 +650,14 @@
 
         renderChoiceGroup('pants-options', [
           { id: 'pants_jeans', label: 'Jeans Slim' },
-          { id: 'pants_cargo', label: 'Cargo Pantura' },
+          { id: 'pants_cargo', label: 'Cargo Bekasi–Karawang' },
           { id: 'pants_shorts', label: 'Celana Pendek' },
           { id: 'pants_training', label: 'Training Sport' }
         ], appearance.pants, v => { appearance.pants = v; });
+
+        renderChoiceGroup('custom-combat-styles',
+          (window.NgabragHeroCatalog?.styles || []).map(s => ({ id: s.id, label: `${s.icon} ${s.name}` })),
+          this.customCombatStyle, v => { this.customCombatStyle = v; });
 
         const accWrap = document.getElementById('acc-options');
         if (accWrap) {
@@ -693,10 +701,9 @@
 
         const physique = document.getElementById('custom-physique-summary');
         if (physique) {
-          const s = GameState.stats;
-          const muscle = clamp(((s.kekuatan || 0) + 0.5 * (s.dayaTahan || 0) + 0.25 * (s.kelincahan || 0)) / 34, 0, 1);
+          const muscle = clamp((Number(GameState.physique?.muscleXP) || 0) / 48, 0, 1);
           const fat = clamp(GameState.fat || 0, 0, 1);
-          physique.textContent = `💪 Massa otot ${Math.round(muscle * 100)}% · Lemak ${Math.round(fat * 100)}%. Latihan gym, lompat tali & tinju membangun otot; makan mengubah bentuk tubuh. Protein membantu latihan. Perubahan terlihat di 3D dan pemain lain.`;
+          physique.textContent = `💪 Massa otot ${Math.round(muscle * 100)}% · Lemak ${Math.round(fat * 100)}%. Otot berkembang lewat latihan; makanan dan kardio memengaruhi bentuk tubuh. Kostum dan postur terlihat oleh pemain lain.`;
         }
 
         this.renderPreview();

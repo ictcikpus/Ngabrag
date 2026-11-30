@@ -5,7 +5,7 @@
   const CHAPTERS = Object.freeze({
     prologue: {
       title: 'Prolog — Suara dari Hutan',
-      detail: 'Di balik jalanan Pantura, tanah bergetar. Hero memasuki Hutan Terlarang untuk mencari sumber ancaman bagi warga.',
+      detail: 'Di balik jalanan Bekasi–Karawang, tanah bergetar. Hero memasuki Hutan Terlarang untuk mencari sumber ancaman bagi warga.',
       lesson: 'Keberanian dimulai dengan memahami masalah, bukan bertindak gegabah.'
     },
     'forest-1': {
@@ -39,7 +39,7 @@
       lesson: 'Kegagalan adalah kesempatan belajar, mengevaluasi langkah, dan memperbaiki cara.'
     },
     'city-3': {
-      title: 'Bab VII — Harapan Pantura',
+      title: 'Bab VII — Harapan Bekasi–Karawang',
       detail: 'Grakhor akhirnya dikalahkan. Warga bersyukur, tetapi cahaya aneh di langit menandakan ancaman terakhir.',
       lesson: 'Rayakan keberhasilan dengan rendah hati dan tetap siap menghadapi tantangan.'
     },
@@ -50,11 +50,11 @@
     },
     final: {
       title: 'Bab IX — Kemenangan yang Sesungguhnya',
-      detail: 'Varkal menjadi abu dan ancaman monster berakhir. Pantura selamat, tetapi bangunan rusak serta warga masih perlu dibantu.',
+      detail: 'Varkal menjadi abu dan ancaman monster berakhir. Bekasi–Karawang selamat, tetapi bangunan rusak serta warga masih perlu dibantu.',
       lesson: 'Pahlawan sejati tidak hanya mengalahkan musuh; ia juga membantu memulihkan kehidupan.'
     },
     'epilogue-repair': {
-      title: 'Epilog I — Pantura Dibangun Kembali',
+      title: 'Epilog I — Bekasi–Karawang Dibangun Kembali',
       detail: 'Warga dan petugas menyelesaikan perbaikan jalan, tanah, dan fasilitas. Kota kembali dapat digunakan.',
       lesson: 'Menjaga fasilitas umum adalah tanggung jawab bersama, bukan hanya tugas petugas.'
     },
@@ -69,17 +69,17 @@
       lesson: 'Belajar, berlatih, dan bermain dengan sportif adalah bagian dari perkembangan diri.'
     },
     'epilogue-end': {
-      title: 'Pantura Baru — Cerita Terus Berjalan',
+      title: 'Bekasi–Karawang Baru — Cerita Terus Berjalan',
       detail: 'Kota pulih, warga terbantu, dan Hero terus berkembang. Misi, sekolah, olahraga, pekerjaan, dan kegiatan harian tetap tersedia. Kisah warga berlanjut setiap lima misi.',
       lesson: 'Keberhasilan bukan akhir perjalanan. Jadilah pribadi yang berguna setiap hari.'
     },
     'daily-neighbors': {
       title: 'Kisah Warga — Tetangga yang Saling Bantu',
-      detail: 'Warga Pantura kembali beraktivitas. Bantuan kecil untuk tetangga ternyata membuat lingkungan lebih aman dan akrab.',
+      detail: 'Warga Bekasi–Karawang kembali beraktivitas. Bantuan kecil untuk tetangga ternyata membuat lingkungan lebih aman dan akrab.',
       lesson: 'Tolong-menolong sebaiknya menjadi kebiasaan, bukan hanya dilakukan ketika terjadi bencana.'
     },
     'daily-learning': {
-      title: 'Kisah Warga — Masa Depan Pantura',
+      title: 'Kisah Warga — Masa Depan Bekasi–Karawang',
       detail: 'Setelah kota kembali tenang, anak-anak dan orang dewasa melanjutkan belajar serta mengembangkan keterampilan.',
       lesson: 'Ilmu dan keterampilan perlu dilatih sepanjang hidup agar kita mampu menghadapi perubahan.'
     },

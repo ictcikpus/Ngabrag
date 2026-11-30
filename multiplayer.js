@@ -1025,15 +1025,40 @@ export class NgabragMultiplayer {
   drawMinimap(canvas, origin) {
     if (!this.room?.ready) return;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return;
     const area = this.app.forest.active ? 'forest' : 'city';
-    ctx.fillStyle = '#22d3ee';
+    const width = canvas.width, height = canvas.height;
+    ctx.save();
+    let shown = 0;
     for (const { data } of this.peers.values()) {
-      if (data.area !== area) continue;
-      const x = canvas.width / 2 + (data.x - origin.x) * 0.58;
-      const y = canvas.height / 2 + (data.z - origin.z) * 0.58;
+      if (data.area !== area || !Number.isFinite(data.x) || !Number.isFinite(data.z)) continue;
+      const rawX = width / 2 + (data.x - origin.x) * 0.58;
+      const rawY = height / 2 + (data.z - origin.z) * 0.58;
+      const offscreen = rawX < 10 || rawX > width - 10 || rawY < 10 || rawY > height - 10;
+      // Tanda di tepi peta tetap mengarah ke pemain meski ia berada di luar jangkauan peta.
+      const x = Math.max(10, Math.min(width - 10, rawX));
+      const y = Math.max(10, Math.min(height - 10, rawY));
+      ctx.fillStyle = offscreen ? '#0891b2' : '#22d3ee';
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(x, y, 3.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(x, y, offscreen ? 6.8 : 7.2, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#042f2e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillText(String(data.name || 'H').slice(0, 1).toUpperCase(), x, y + 0.4);
+      // Nama pendek hanya pada penanda yang benar-benar terlihat agar peta tidak sesak.
+      if (!offscreen && shown < 3) {
+        const label = String(data.name || 'Hero').slice(0, 9);
+        ctx.font = 'bold 8px sans-serif';
+        const labelWidth = ctx.measureText(label).width + 6;
+        const bx = Math.max(1, Math.min(width - labelWidth - 1, x - labelWidth / 2));
+        const by = y < 21 ? y + 10 : y - 17;
+        ctx.fillStyle = 'rgba(2, 18, 35, .9)'; ctx.fillRect(bx, by, labelWidth, 11);
+        ctx.fillStyle = '#e0f2fe'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(label, bx + 3, by + 5.5);
+      }
+      shown++;
     }
+    ctx.restore();
   }
 }

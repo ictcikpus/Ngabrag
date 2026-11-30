@@ -272,10 +272,10 @@
         this.emoteTimer = 1.65;
         this.sound.playHeroGreet();
         const names = [
-          'Lambaian Pantura',
+          'Lambaian Bekasi–Karawang',
           'Salam Hormat Takzim',
           'Selebrasi Juara',
-          'Joget Santai Pantura'
+          'Joget Santai Bekasi–Karawang'
         ];
         showToast(`Gaya: ${names[this.emoteIndex - 1]}`, 'wave');
       }
@@ -379,7 +379,7 @@
 
         const insideBuilding = this.world.getBuildingAt(this.pos.x, this.pos.z);
         const isExiting = Boolean(insideBuilding);
-        if (door.buildingTitle === 'RS PANTURA SEHAT') {
+        if (door.buildingTitle === 'RS BEKASI SEHAT') {
           this.sound.playHospitalTransition(isExiting ? 'exit' : 'enter');
         }
         const dirSign = isExiting ? 1 : -1;
@@ -596,7 +596,7 @@
             GameState.roomTransition = null;
             const bld = this.world.getBuildingAt(this.pos.x, this.pos.z);
             GameState.currentBuilding = bld;
-            showToast(bld ? `Masuk ke ${bld.title}` : 'Keluar ke Jalan Pantura', 'door');
+            showToast(bld ? `Masuk ke ${bld.title}` : 'Keluar ke Jalan Bekasi–Karawang', 'door');
           }
           return;
         }
@@ -989,7 +989,7 @@
         } else if (this.emoteTimer > 0) {
           const t = (1.65 - this.emoteTimer) * 7.5;
           if (this.emoteIndex === 1) {
-            // Lambaian Pantura
+            // Lambaian Bekasi–Karawang
             this.rig.rightShoulderPivot.rotation.set(-2.65, 0, -0.35 + Math.sin(t * 1.4) * 0.35);
             this.rig.rightElbowPivot.rotation.set(-0.35, 0, 0);
             this.rig.leftShoulderPivot.rotation.set(-0.15, 0, 0.15);
@@ -1009,7 +1009,7 @@
             this.rig.leftElbowPivot.rotation.set(-0.4, 0, 0);
             this.rig.rightElbowPivot.rotation.set(-0.4, 0, 0);
           } else {
-            // Joget Santai Pantura
+            // Joget Santai Bekasi–Karawang
             torsoYaw = Math.sin(t) * 0.28;
             this.rig.leftShoulderPivot.rotation.set(-1.1 + Math.sin(t) * 0.45, 0.2, 0.25);
             this.rig.rightShoulderPivot.rotation.set(-1.1 - Math.sin(t) * 0.45, -0.2, -0.25);

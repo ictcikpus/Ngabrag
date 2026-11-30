@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="multiplayer-shared-vehicles-gym-20261130">
+  <meta name="ngabrag-release" content="bekasi-karawang-sekolah-ui-20261130">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="./learning-arena.css">
   <meta name="apple-mobile-web-app-title" content="NGABRAG">
   <script defer src="./pwa.js"></script>
-  <title>NGABRAG — Bekasi & Karawang Pantura 3D Open World</title>
+  <title>NGABRAG — Bekasi & Karawang Bekasi–Karawang 3D Open World</title>
   <script src="./vendor/tailwind.min.js"></script>
   <script src="./vendor/three-r128.min.js"></script>
   <script src="./narrative.js"></script>
@@ -104,8 +104,8 @@
     #hud-gear-pill svg { width: 0.7rem !important; height: 0.7rem !important; }
     body.hud-min #hud-gear-pill { display: none !important; }
     /* ===== HUD v2: menu lipat, tanpa tumpukan ===== */
-    #minimap-canvas { width: 58px !important; height: 58px !important; }
-    @media (min-width: 640px) { #minimap-canvas { width: 76px !important; height: 76px !important; } }
+    #minimap-canvas { width: 78px !important; height: 78px !important; }
+    @media (min-width: 640px) { #minimap-canvas { width: 98px !important; height: 98px !important; } }
     #hud-cam-label { display: none !important; }
     #hud-tr-row { max-width: none !important; flex-wrap: nowrap !important; }
     .hud-pill-row { display: none !important; }
@@ -348,6 +348,114 @@
     @keyframes lgPunch { 0%,55%,100% { transform: translateX(0) scale(1); } 65% { transform: translateX(-4px) scale(.94); } 78% { transform: translateX(7px) scale(1.1); } }
     @keyframes lgIn { from { opacity:0; transform: translateY(18px) scale(.96); } to { opacity:1; transform:none; } }
     @media (prefers-reduced-motion: reduce) { .game-logo *, #start-screen .glass-panel { animation: none !important; } }
+
+    /* Landing screen: scroll starts at the top even when the viewport is short.
+       Two columns on a laptop; compact vertical layout on touchscreen phones. */
+    #start-screen {
+      display: block; height: 100vh; height: 100dvh; overflow-x: hidden;
+      overflow-y: auto; overscroll-behavior: contain;
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      background: radial-gradient(ellipse at 14% 18%, rgba(9, 89, 114, .37), transparent 55%),
+        radial-gradient(ellipse at 87% 86%, rgba(185, 91, 24, .23), transparent 48%),
+        rgba(3, 9, 22, .91);
+      -webkit-overflow-scrolling: touch;
+    }
+    #start-screen.hidden { display: none; }
+    #start-screen .start-shell {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      width: min(100%, 970px); max-width: 970px; min-height: min(660px, calc(100dvh - 28px));
+      margin: 0 auto; padding: 0; overflow: hidden; isolation: isolate;
+      border: 1px solid rgba(148, 163, 184, .27); border-radius: 26px;
+      background: #0a1525;
+      box-shadow: 0 22px 85px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.03) inset;
+    }
+    #start-screen .start-identity {
+      position: relative; display:flex; flex-direction:column; justify-content:center;
+      align-items:center; gap:13px; min-width:0;
+      padding: clamp(22px, 4vw, 40px) clamp(18px, 3vw, 32px);
+      background: radial-gradient(circle at 45% 40%, rgba(251,191,36,.12), transparent 46%),
+        linear-gradient(155deg, #102a3d, #121b30 64%, #1c2735);
+      border-right: 1px solid rgba(148,163,184,.15);
+    }
+    #start-screen .start-eyebrow {
+      align-self: flex-start; display: inline-flex; align-items: center; gap:8px;
+      color: #9ae6f2; font-size: 10px; font-weight: 900;
+      letter-spacing: .19em; text-transform: uppercase;
+    }
+    #start-screen .start-eyebrow::before {content:"";width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 11px #34d399aa;}
+    #start-screen .game-logo { width: min(100%, 350px); max-height: 265px; margin: 0 auto; }
+    #start-screen .start-lead { width:100%; max-width:340px; margin:0; color:#fff7df; font-size:clamp(18px,2.4vw,23px);
+      font-weight:900; line-height:1.23; text-wrap:balance; text-align:center; }
+    #start-screen .start-description { margin:0; max-width:350px; font-size:12px; line-height:1.65;
+      color:#cbd5e1; text-align:center; }
+    #start-screen .start-chips { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
+    #start-screen .start-chips span { padding:5px 10px; border:1px solid rgba(148,163,184,.2);
+      border-radius:99px; color:#cbd5e1; background:rgba(15,23,42,.37); font-size:10px; font-weight:750; }
+    #start-screen #pwa-install-row { margin: 4px 0 0; width:100%; max-width:340px; }
+    #start-screen #pwa-install { min-height:38px; padding:6px 16px; font-size:12px;
+      background:rgba(15,23,42,.58); transition:background .2s,border-color .2s; }
+    #start-screen #pwa-install:hover { background:rgba(251,191,36,.16); border-color:#fbbf24; }
+    #start-screen .start-main { display:flex;flex-direction:column;justify-content:center;min-width:0;
+      padding:clamp(22px,3.5vw,44px) clamp(20px,3.7vw,44px); }
+    #start-screen .start-section-label { font-size:10px; font-weight:900; letter-spacing:.19em;
+      color:#fcd34d; margin:0 0 8px; }
+    #start-screen .start-title { font-size:clamp(24px,3.1vw,34px);font-weight:900;
+      color:#fff;line-height:1.14;letter-spacing:-.035em;margin:0 0 10px; }
+    #start-screen .start-subtitle { color:#aebcd2;line-height:1.55;font-size:12px;margin:0 0 24px; }
+    #start-screen .start-label { display:block;margin:0 0 7px;font-size:12px;font-weight:800;color:#e2e8f0; }
+    #start-screen #start-hero-name { display:block;width:100%;min-height:48px;margin:0 0 16px;
+      padding:12px 15px;border:1px solid #455a76;border-radius:13px;background:#07101d;
+      color:#fff;font-size:16px;font-weight:700;outline:none;transition:border-color .2s,box-shadow .2s; }
+    #start-screen #start-hero-name:focus { border-color:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.15); }
+    #start-screen .start-action { display:flex;align-items:center;justify-content:center;gap:11px;
+      width:100%; min-height:53px; padding:12px 15px; border-radius:13px;
+      font-size:14px;line-height:1.25;font-weight:850;transition:transform .14s,background .18s,border-color .18s; }
+    #start-screen .start-action:active { transform:scale(.99); }
+    #start-screen .start-action:focus-visible,#start-screen #pwa-install:focus-visible {
+      outline:3px solid #67e8f9;outline-offset:3px; }
+    #start-screen .start-primary { color:#14202c;background:linear-gradient(108deg,#facc15,#fb923c);
+      box-shadow:0 9px 21px rgba(249,115,22,.15);border:1px solid rgba(253,230,138,.6); }
+    #start-screen .start-primary:hover { background:linear-gradient(108deg,#fde047,#fdba74); }
+    #start-screen .start-separator { display:flex;align-items:center;gap:11px;
+      margin:17px 0 12px;color:#8095ad;font-size:10px;font-weight:850;letter-spacing:.12em; }
+    #start-screen .start-separator::before,#start-screen .start-separator::after { content:"";height:1px;flex:1;background:rgba(148,163,184,.18); }
+    #start-screen .start-secondary { border:1px solid #256c61;background:rgba(6,95,70,.35);color:#d1fae5;
+      justify-content:flex-start;text-align:left; }
+    #start-screen .start-secondary:hover { background:rgba(6,95,70,.52); }
+    #start-screen .start-online { border:1px solid rgba(34,211,238,.3);background:rgba(8,47,73,.45);
+      color:#cffafe;justify-content:flex-start;text-align:left; }
+    #start-screen .start-online:hover { background:rgba(8,67,94,.65); }
+    #start-screen .start-action-icon { display:grid;place-items:center;flex:none;width:32px;height:32px;
+      border-radius:10px;background:rgba(255,255,255,.09);font-size:19px; }
+    #start-screen .start-action-copy { display:flex;flex-direction:column;gap:2px;min-width:0; }
+    #start-screen .start-action-copy small { font-size:10px;font-weight:500;line-height:1.3;color:inherit;opacity:.75; }
+    #start-screen .start-customize { margin-top:12px;min-height:42px;font-size:12px;color:#f8e1aa;
+      background:transparent;border:1px solid rgba(251,191,36,.23); }
+    #start-screen .start-customize:hover { background:rgba(251,191,36,.1); }
+    #start-screen .start-footnote { font-size:10px;color:#71849e;line-height:1.5;text-align:center;margin:16px 0 0; }
+    @media (max-width: 700px) {
+      #start-screen .start-shell { grid-template-columns: minmax(0,1fr); min-height:0; border-radius:19px; }
+      #start-screen .start-identity { gap:8px;padding:18px 20px 16px;border-right:0;
+        border-bottom:1px solid rgba(148,163,184,.16); }
+      #start-screen .start-eyebrow { align-self:center;font-size:9px; }
+      #start-screen .game-logo { width:min(100%,238px);max-height:170px; }
+      #start-screen .start-lead { font-size:17px; }
+      #start-screen .start-description { font-size:11px; }
+      #start-screen .start-chips { display:none; }
+      #start-screen .start-main { padding:20px; }
+      #start-screen .start-subtitle { margin-bottom:14px; }
+    }
+    @media (min-width: 600px) and (max-height: 540px) and (orientation:landscape) {
+      #start-screen .start-shell { grid-template-columns:minmax(0, .9fr) minmax(0,1.1fr); }
+      #start-screen .start-identity { padding:16px; }
+      #start-screen .game-logo { width:min(100%,205px);max-height:148px; }
+      #start-screen .start-description,#start-screen .start-chips { display:none; }
+      #start-screen .start-main { padding:18px; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      #start-screen .start-action,#start-screen .start-action:active { transform:none;transition:none; }
+    }
   </style>
 </head>
 <body>
@@ -366,9 +474,11 @@
   <!-- ===================================================================== -->
   <!-- START SCREEN OVERLAY                                                  -->
   <!-- ===================================================================== -->
-  <div id="start-screen" class="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-gradient-to-br from-slate-950/90 via-slate-900/80 to-amber-950/80 backdrop-blur-md p-3 sm:p-6">
-    <div class="glass-panel w-full max-w-lg my-auto rounded-3xl p-5 sm:p-8 border border-amber-400/25 relative overflow-hidden">
-<svg id="game-logo" class="game-logo" viewBox="0 0 420 312" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo NGABRAG 3D — Hero tinju Pantura">
+  <div id="start-screen" class="fixed inset-0 z-40 bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 backdrop-blur-md">
+    <div class="glass-panel start-shell border border-amber-400/25">
+      <div class="start-identity">
+        <span class="start-eyebrow">PETUALANGAN JALUR BEKASI–KARAWANG</span>
+<svg id="game-logo" class="game-logo" viewBox="0 0 420 312" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo NGABRAG 3D — Hero tinju Bekasi–Karawang">
   <defs>
     <linearGradient id="lg-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fef08a"/><stop offset=".45" stop-color="#fbbf24"/><stop offset="1" stop-color="#ea580c"/></linearGradient>
     <linearGradient id="lg-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset=".45" stop-color="#c2410c"/><stop offset="1" stop-color="#fb923c"/></linearGradient>
@@ -445,10 +555,15 @@
   </g>
   <g>
     <line x1="52" y1="297" x2="104" y2="297" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/><line x1="316" y1="297" x2="368" y2="297" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
-    <text x="210" y="301" text-anchor="middle" font-family="'Arial Black',Impact,sans-serif" font-size="12" letter-spacing="4" fill="#fde68a">PANTURA OPEN WORLD</text>
+    <text x="210" y="301" text-anchor="middle" font-family="'Arial Black',Impact,sans-serif" font-size="12" letter-spacing="4" fill="#fde68a">BEKASI • KARAWANG</text>
   </g>
 </svg>
       <h1 class="sr-only">NGABRAG 3D</h1>
+      <p class="start-lead">Dunia terbuka, ceritamu sendiri.</p>
+      <p class="start-description">Jelajahi Bekasi hingga Karawang, bantu warga, selesaikan misi, dan ungkap rahasia Hutan Terlarang.</p>
+      <div class="start-chips" aria-label="Fitur permainan">
+        <span>🌆 Kota 3D</span><span>🎒 Kostum Hero</span><span>👥 Multiplayer</span><span>📚 Sekolah</span>
+      </div>
       <div id="pwa-install-row" class="mb-3 hidden text-center">
         <button id="pwa-install" type="button" class="rounded-full border border-amber-300/40 px-4 py-1.5 text-xs font-bold text-amber-100">Instal aplikasi</button>
         <p id="pwa-status" role="status" class="mt-2 text-xs text-slate-300"></p>
@@ -458,27 +573,32 @@
         <p id="pwa-help-text" class="mb-4 text-sm"></p>
         <button id="pwa-help-close" type="button" class="rounded-xl bg-amber-300 px-4 py-2 text-sm font-bold text-slate-950">Tutup</button>
       </dialog>
-      <p class="mb-6 text-center text-base sm:text-lg font-bold text-amber-100">Apa yang terbangun di balik Hutan Terlarang?</p>
-      <div>
-        <label for="start-hero-name" class="mb-1.5 block text-xs font-bold text-slate-200">Nama Hero</label>
+      </div>
+      <div class="start-main">
+        <p class="start-section-label">MULAI PETUALANGAN</p>
+        <h2 class="start-title">Selamat datang, Hero!</h2>
+        <p class="start-subtitle">Buat karaktermu dan pilih cara bermain. Progres dan perlengkapanmu tetap tersimpan.</p>
+        <label for="start-hero-name" class="start-label">Nama Hero</label>
         <input id="start-hero-name" type="text" maxlength="18" autocomplete="off" enterkeyhint="go" placeholder="Nama Hero"
-          class="mb-3 w-full rounded-2xl border border-slate-600 bg-slate-950/70 px-4 py-2.5 text-base font-bold text-white focus:border-amber-300 focus:outline-none">
-        <button id="btn-start-game" type="button" class="w-full rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-sm py-3.5 shadow-lg shadow-amber-500/25 inline-flex items-center justify-center gap-2">
+          class="rounded-2xl border border-slate-600 bg-slate-950/70 px-4 text-base font-bold text-white focus:outline-none">
+        <button id="btn-start-game" type="button" class="start-action start-primary">
           <span data-icon="play" data-icon-class="w-5 h-5"></span>
           <span>Mulai Bermain</span>
         </button>
-        <button id="btn-start-reading" type="button" class="mt-3 w-full min-h-[54px] rounded-2xl border border-teal-200/60 bg-emerald-700 hover:bg-emerald-600 px-4 py-3 text-base font-black text-white shadow-lg shadow-emerald-950/40 inline-flex items-center justify-center gap-3">
-          <span aria-hidden="true" class="text-2xl">📚</span>
-          <span>Masuk Arena Edukasi TK (Baca &amp; Hitung)</span>
+        <div class="start-separator">ATAU PILIH MODE</div>
+        <button id="btn-start-reading" type="button" class="start-action start-secondary">
+          <span aria-hidden="true" class="start-action-icon">📚</span>
+          <span class="start-action-copy"><strong>Sekolah &amp; Arena Edukasi</strong><small>Belajar membaca dan berhitung tanpa bertarung</small></span>
         </button>
-        <p class="mt-1 text-center text-[11px] text-emerald-100">Jelajahi taman belajar 3D • tanpa monster dan pertarungan</p>
-        <button id="btn-start-mp" type="button" class="mt-2 w-full rounded-2xl border border-cyan-400/40 bg-cyan-950/60 px-4 py-2.5 text-sm font-bold text-cyan-100 hover:bg-cyan-900">
-          Multiplayer Online
+        <button id="btn-start-mp" type="button" class="start-action start-online">
+          <span aria-hidden="true" class="start-action-icon">👥</span>
+          <span class="start-action-copy"><strong>Multiplayer Online</strong><small>Bermain dan bertemu Hero lain</small></span>
         </button>
-        <button id="btn-start-customize" type="button" class="mt-2 w-full rounded-2xl px-4 py-2.5 text-sm font-bold text-amber-100 hover:bg-white/10 inline-flex items-center justify-center gap-2">
+        <button id="btn-start-customize" type="button" class="start-action start-customize">
           <span data-icon="shirt" data-icon-class="w-4 h-4"></span>
-          <span>Atur Gaya</span>
+          <span>Ganti Kostum &amp; Gaya Bertarung</span>
         </button>
+        <p class="start-footnote">Bisa mengubah pakaian dan gaya saat bermain lewat menu Jeda atau Kostum.</p>
       </div>
     </div>
   </div>
@@ -590,9 +710,9 @@
         <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <!-- Minimap -->
           <div class="relative rounded-2xl overflow-hidden border-2 border-amber-400/50 shadow-lg bg-slate-950/90 shrink-0">
-            <canvas id="minimap-canvas" width="112" height="112" class="w-[74px] h-[74px] sm:w-[108px] sm:h-[108px] block"></canvas>
+            <canvas id="minimap-canvas" width="112" height="112" role="img" aria-label="Peta kota: S hijau menandakan sekolah, lingkaran biru menandakan pemain multiplayer" class="w-[78px] h-[78px] sm:w-[98px] sm:h-[98px] block"></canvas>
             <div id="hud-clock" title="Jam permainan" style="position:absolute;top:2px;left:2px;padding:1px 4px;border-radius:6px;background:rgba(2,6,23,.82);color:#fde68a;font:800 9.5px/1.25 ui-monospace,Menlo,monospace;letter-spacing:.02em;z-index:2">☀ 16:30</div>
-            <div id="hud-zone-name" class="absolute bottom-0 inset-x-0 text-center font-extrabold text-amber-300 truncate" style="font-size:6.5px;padding:2px 2px 1px;background:linear-gradient(transparent,rgba(2,6,23,.88));letter-spacing:.02em">PANTURA</div>
+            <div id="hud-zone-name" class="absolute bottom-0 inset-x-0 text-center font-extrabold text-amber-300 truncate" style="font-size:6.5px;padding:2px 2px 1px;background:linear-gradient(transparent,rgba(2,6,23,.88));letter-spacing:.02em">BEKASI–KARAWANG</div>
           </div>
 
           <!-- Kartu Hero ringkas: nama, energi, stamina, dompet -->
@@ -708,13 +828,13 @@
       <!-- Vehicle Speedo & Radio -->
       <div id="hud-speedo" class="hidden pointer-events-auto glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5 sm:gap-3 border border-amber-400/35">
         <div>
-          <div id="hud-veh-name" class="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase truncate max-w-[120px] sm:max-w-[160px]">SEDAN PANTURA</div>
+          <div id="hud-veh-name" class="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase truncate max-w-[120px] sm:max-w-[160px]">SEDAN BEKASI–KARAWANG</div>
           <div id="hud-speed-val" class="text-sm sm:text-lg font-black text-amber-400">0 KM/J</div>
           <div id="hud-veh-condition" class="text-[9px] font-bold text-emerald-300">Kondisi 100%</div>
           <div class="mt-1 h-1 rounded-full overflow-hidden bg-slate-800"><div id="hud-veh-condition-bar" class="h-full bg-emerald-400 transition-all duration-150" style="width:100%"></div></div>
         </div>
         <button id="btn-hud-radio" type="button" class="rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-white/15 px-2.5 py-1.5 text-[10px] sm:text-[11px] font-bold text-cyan-300 flex items-center gap-1.5">
-          <span data-icon="radio" data-icon-class="w-3.5 h-3.5"></span><span id="hud-radio-label" class="truncate max-w-[100px] sm:max-w-none">Pantura Pop Hits FM</span>
+          <span data-icon="radio" data-icon-class="w-3.5 h-3.5"></span><span id="hud-radio-label" class="truncate max-w-[100px] sm:max-w-none">Bekasi Pop Hits FM</span>
         </button>
       </div>
     </div>
@@ -829,6 +949,11 @@
           </div>
 
           <div>
+            <div class="text-xs font-bold text-slate-300 mb-1.5">Gaya Bertarung (bisa diganti saat bermain)</div>
+            <div id="custom-combat-styles" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+          </div>
+
+          <div>
             <div class="text-xs font-bold text-slate-300 mb-1.5">Pasang / Lepas Perlengkapan (Tersimpan di Ransel)</div>
             <div id="acc-options" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
           </div>
@@ -932,7 +1057,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 3: TOKO & SHOWROOM PANTURA                                      -->
+  <!-- MODAL 3: TOKO & SHOWROOM BEKASI–KARAWANG                                      -->
   <!-- ===================================================================== -->
   <div id="modal-jurus" aria-labelledby="jurus-title" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-3">
     <div class="glass-panel w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl border border-cyan-400/30 p-4 sm:p-6">
@@ -968,7 +1093,7 @@
         <div class="min-w-0">
           <h2 class="text-base sm:text-xl font-black text-white flex items-center gap-2">
             <span data-icon="store" data-icon-class="w-5 h-5 text-amber-400"></span>
-            <span>TOKO, KULINER & SHOWROOM PANTURA</span>
+            <span>TOKO, KULINER & SHOWROOM BEKASI–KARAWANG</span>
           </h2>
           <p class="text-[11px] sm:text-xs text-slate-300">Beli kostum, skin, alat, makanan & perlengkapan. Kostum dibeli sekali dan bisa dipakai ulang.</p>
         </div>
@@ -1052,7 +1177,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 4: PUSAT EDUKASI & WAWASAN PANTURA                              -->
+  <!-- MODAL 4: PUSAT EDUKASI & WAWASAN BEKASI–KARAWANG                              -->
   <!-- ===================================================================== -->
   <div id="modal-edu" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-2.5 sm:p-6">
     <div class="glass-panel w-full max-w-2xl max-h-[90dvh] rounded-3xl flex flex-col overflow-hidden border border-sky-400/35">
@@ -1060,7 +1185,7 @@
         <div class="min-w-0">
           <h2 class="text-base sm:text-xl font-black text-white flex items-center gap-2">
             <span data-icon="graduation" data-icon-class="w-5 h-5 text-sky-400"></span>
-            <span>PUSAT EDUKASI & KUIS PANTURA</span>
+            <span>PUSAT EDUKASI & KUIS BEKASI–KARAWANG</span>
           </h2>
           <p class="text-[11px] sm:text-xs text-slate-300">Jawab kuis wawasan Bekasi–Karawang & keselamatan berkendara untuk hadiah Rp 150.000!</p>
         </div>
@@ -1074,7 +1199,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 5: FESTIVAL LOMBA & MINI-GAMES PANTURA                          -->
+  <!-- MODAL 5: FESTIVAL LOMBA & MINI-GAMES BEKASI–KARAWANG                          -->
   <!-- ===================================================================== -->
   <div id="modal-minigames" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-2.5 sm:p-6">
     <div class="glass-panel w-full max-w-4xl max-h-[92dvh] rounded-3xl flex flex-col overflow-hidden border border-rose-400/35">
@@ -1082,7 +1207,7 @@
         <div class="min-w-0">
           <h2 class="text-base sm:text-xl font-black text-white flex items-center gap-2">
             <span data-icon="trophy" data-icon-class="w-5 h-5 text-rose-400"></span>
-            <span>FESTIVAL LOMBA & TURNAMEN PANTURA</span>
+            <span>FESTIVAL LOMBA & TURNAMEN BEKASI–KARAWANG</span>
           </h2>
           <p class="text-[11px] sm:text-xs text-slate-300">Menangkan turnamen boxing & perlombaan warga Bekasi–Karawang untuk hadiah Rupiah!</p>
         </div>
@@ -1096,7 +1221,7 @@
         <div id="mg-hub-view" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <button type="button" data-mg="boxing" class="mg-select-card text-left bg-slate-900/80 hover:bg-slate-800/90 border border-rose-400/35 hover:border-amber-400/60 rounded-2xl p-4 transition">
             <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center text-rose-400 mb-2.5" data-icon="punch" data-icon-class="w-5 h-5"></div>
-            <div class="font-black text-sm text-white">Turnamen Boxing Pantura</div>
+            <div class="font-black text-sm text-white">Turnamen Boxing Bekasi–Karawang</div>
             <div class="text-[11px] text-slate-400 mt-0.5">Kalahkan 5 petinju juara dengan gaya bertarung berbeda!</div>
             <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Total Hadiah: Rp 4.850.000</div>
           </button>
@@ -1104,7 +1229,7 @@
           <button type="button" data-mg="motor" class="mg-select-card text-left bg-slate-900/80 hover:bg-slate-800/90 border border-white/10 hover:border-amber-400/50 rounded-2xl p-4 transition">
             <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400 mb-2.5" data-icon="bike" data-icon-class="w-5 h-5"></div>
             <div class="font-black text-sm text-white">Balap Motor 3D</div>
-            <div class="text-[11px] text-slate-400 mt-0.5">Pacu Motor Sport 250RR melintasi checkpoint Pantura.</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Pacu Motor Sport 250RR melintasi checkpoint Bekasi–Karawang.</div>
             <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Hadiah: Rp 1.000.000</div>
           </button>
 
@@ -1117,7 +1242,7 @@
 
           <button type="button" data-mg="sumo" class="mg-select-card text-left bg-slate-900/80 hover:bg-slate-800/90 border border-white/10 hover:border-amber-400/50 rounded-2xl p-4 transition">
             <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400 mb-2.5" data-icon="shield" data-icon-class="w-5 h-5"></div>
-            <div class="font-black text-sm text-white">Arena Sumo Pantura</div>
+            <div class="font-black text-sm text-white">Arena Sumo Bekasi–Karawang</div>
             <div class="text-[11px] text-slate-400 mt-0.5">Dorong lawan keluar dari lingkaran Dohyo.</div>
             <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Hadiah: Rp 500.000</div>
           </button>
@@ -1249,7 +1374,7 @@
     const GameState = window.NgabragCoreState.create(isMobileDevice);
 
     const RADIO_STATIONS = [
-      'Pantura Pop Hits FM',
+      'Bekasi Pop Hits FM',
       'Koplo Cikarang Beat',
       'Karawang Lo-Fi Malam',
       'Radio Off'
@@ -1385,19 +1510,23 @@
         ctx.strokeRect(6, 6, 500, 116);
 
         ctx.fillStyle = fg;
-        ctx.font = '900 32px Inter, sans-serif';
+        let titleSize = 32;
+        ctx.font = `900 ${titleSize}px Inter, sans-serif`;
+        while (ctx.measureText(title).width > 470 && titleSize > 16) {
+          ctx.font = `900 ${--titleSize}px Inter, sans-serif`;
+        }
         ctx.textAlign = 'center';
-        ctx.fillText(title, 256, 58);
+        ctx.fillText(title, 256, 58, 470);
 
         ctx.fillStyle = '#f8fafc';
         ctx.font = '700 20px Inter, sans-serif';
-        ctx.fillText(subtitle, 256, 96);
+        ctx.fillText(subtitle, 256, 96, 470);
         return new THREE.CanvasTexture(c);
       }
     }
 
     // ==========================================================================
-    // 4. PANTURA 3D WORLD BUILDER (BEKASI • CIKARANG • KARAWANG)
+    // 4. BEKASI–KARAWANG 3D WORLD BUILDER (BEKASI • CIKARANG • KARAWANG)
     // ==========================================================================
     class PanturaWorld {
       constructor(scene) {
@@ -1523,9 +1652,10 @@
       resolveCircleCollision(pos, radius = 0.58) {
         let hit = false;
 
-        // World perimeter (atau batas Hutan Terlarang)
+        // World perimeter: sekolah edukasi dan hutan memiliki batas arena terpisah.
         if (pos.x > 500) {
-          const A = this.arena, ax = pos.x - A.x, az = pos.z - A.z, ad = Math.hypot(ax, az), lim = A.r - radius;
+          const A = pos.x > 1100 && this.educationArena ? this.educationArena : this.arena;
+          const ax = pos.x - A.x, az = pos.z - A.z, ad = Math.hypot(ax, az), lim = A.r - radius;
           if (ad > lim) { pos.x = A.x + ax / ad * lim; pos.z = A.z + az / ad * lim; hit = true; }
         } else {
           if (pos.x < -this.worldLimit + radius) { pos.x = -this.worldLimit + radius; hit = true; }
@@ -1771,7 +1901,7 @@
       _buildLandmarks() {
         const landmarks = [
           {
-            title: 'WARTEG BAHARI PANTURA',
+            title: 'WARTEG BAHARI BEKASI',
             subtitle: 'Makan & Minum Segar [E]',
             x: 0, z: -42, w: 18, d: 14, h: 7.5,
             base: '#b45309', win: '#fef08a', accent: '#f59e0b',
@@ -1779,7 +1909,7 @@
             serviceAction: 'food_warteg', serviceLabel: 'Pesan Makan & Minum Warteg [E]'
           },
           {
-            title: 'INDOMART PANTURA 24J',
+            title: 'MINIMARKET CIKARANG 24J',
             subtitle: 'Jajanan & Minuman Dingin [E]',
             x: -36, z: -42, w: 16, d: 14, h: 7.5,
             base: '#1d4ed8', win: '#e0f2fe', accent: '#ef4444',
@@ -1787,7 +1917,7 @@
             serviceAction: 'food_minimarket', serviceLabel: 'Belanja Bekal Indomart [E]'
           },
           {
-            title: 'SHOWROOM & BENGKEL PANTURA',
+            title: 'SHOWROOM & BENGKEL CIKARANG',
             subtitle: 'Motor Sport & Mobil [E]',
             x: 38, z: -42, w: 20, d: 15, h: 8.5,
             base: '#0f172a', win: '#38bdf8', accent: '#f97316',
@@ -1795,7 +1925,7 @@
             serviceAction: 'workshop', serviceLabel: 'Buka Showroom & Bengkel [E]'
           },
           {
-            title: 'RS PANTURA SEHAT',
+            title: 'RS BEKASI SEHAT',
             subtitle: 'Pelayanan Kesehatan & Obat [E]',
             x: 36, z: -105, w: 19, d: 15, h: 8,
             base: '#e2e8f0', win: '#a5f3fc', accent: '#10b981',
@@ -2225,7 +2355,7 @@
         pitch.receiveShadow = true;
         this.scene.add(pitch);
 
-        // Sasana Tinju Pantura Open Arena at (0, 46)
+        // Sasana Tinju Bekasi–Karawang Open Arena at (0, 46)
         const bx = 0;
         const bz = 46;
         const baseDeck = new THREE.Mesh(
@@ -2266,7 +2396,7 @@
           this.scene.add(post);
         });
 
-        const ringSignTex = TextureFactory.createSignTexture('SASANA TINJU PANTURA', 'Turnamen Boxing Juara [E]', '#0f172a', '#f43f5e');
+        const ringSignTex = TextureFactory.createSignTexture('SASANA TINJU CIKARANG', 'Turnamen Boxing Juara [E]', '#0f172a', '#f43f5e');
         const ringSignMat = new THREE.MeshStandardMaterial({
           map: ringSignTex,
           emissive: new THREE.Color(0xf43f5e),
@@ -2291,13 +2421,13 @@
           pos: new THREE.Vector3(bx, 0.22, bz - 7.5),
           radius: 4.5,
           action: 'boxing_arena',
-          label: 'Ikuti Turnamen Boxing Pantura [E]'
+          label: 'Ikuti Turnamen Boxing Bekasi–Karawang [E]'
         });
 
-        this.addDestructibleFacility('SASANA TINJU PANTURA', { x: bx, z: bz, w: 10, d: 12, h: 5.5 },
+        this.addDestructibleFacility('SASANA TINJU CIKARANG', { x: bx, z: bz, w: 10, d: 12, h: 5.5 },
           ringMeshStart, ringCollisionStart, { zone: this.serviceZones[this.serviceZones.length - 1] });
 
-        // Tropical Pantura Trees
+        // Tropical Bekasi–Karawang Trees
         const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
         const leafMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.8 });
         const treeCoords = [
@@ -3131,7 +3261,7 @@
 
       _spawnInitialFleet() {
         const specs = [
-          { name: 'Sedan Pantura GT', type: 'coupe', color: 0xf59e0b, maxSpeed: 24, accel: 16, turnRate: 2.3, x: -6, z: 24, yaw: Math.PI },
+          { name: 'Sedan Bekasi–Karawang GT', type: 'coupe', color: 0xf59e0b, maxSpeed: 24, accel: 16, turnRate: 2.3, x: -6, z: 24, yaw: Math.PI },
           { name: 'Motor Sport 250RR', type: 'motorbike', color: 0xef4444, maxSpeed: 28, accel: 21, turnRate: 2.9, x: 6, z: 24, yaw: Math.PI },
           { name: 'SUV Cikarang Turbo', type: 'suv', color: 0x0ea5e9, maxSpeed: 22, accel: 15, turnRate: 2.1, x: 34, z: -26, yaw: -Math.PI / 2 },
           { name: 'Angkot Bekasi 01', type: 'suv', color: 0x10b981, maxSpeed: 19, accel: 13, turnRate: 2.0, x: -34, z: -26, yaw: Math.PI / 2 },
@@ -3374,7 +3504,7 @@
     }
 
     // ==========================================================================
-    // 8. CITIZEN MANAGER (LIVELY PANTURA RESIDENTS & INTERACTIONS)
+    // 8. CITIZEN MANAGER (LIVELY BEKASI–KARAWANG RESIDENTS & INTERACTIONS)
     // ==========================================================================
     class CitizenManager {
       constructor(scene, world, sound) {
@@ -3740,7 +3870,7 @@
         c.angryTimer = 0;
         this.sound.playNpcVoice('greet', c.female);
         const lines = [
-          `"Halo juga! Hati-hati di jalur Pantura ya!"`,
+          `"Halo juga! Hati-hati di jalur Bekasi–Karawang ya!"`,
           `"Wah mantap gayanya! Mau mampir ke Warteg Bahari?"`,
           `"Selamat siang! Sukses terus di Bekasi–Karawang!"`
         ];
@@ -5002,7 +5132,7 @@
     let ShopAndRanselController;
 
     // ==========================================================================
-    // 13. EDUCATION CENTER & PANTURA QUIZ CONTROLLER
+    // 13. EDUCATION CENTER & BEKASI–KARAWANG QUIZ CONTROLLER
     // ==========================================================================
     class EducationCenterController {
       constructor(app) {
@@ -5016,7 +5146,7 @@
           },
           {
             id: 'q2',
-            q: 'Saat mengendarai sepeda motor di jalur Pantura Bekasi–Karawang, perlengkapan keselamatan wajib yang melindungi kepala adalah...',
+            q: 'Saat mengendarai sepeda motor di jalur Bekasi–Karawang, perlengkapan keselamatan wajib yang melindungi kepala adalah...',
             options: ['Topi Rimba', 'Helm Standar SNI', 'Kacamata Renang', 'Syal Kain'],
             answer: 1
           },
@@ -5028,7 +5158,7 @@
           },
           {
             id: 'q4',
-            q: 'Apa arti rambu lalu lintas berwarna kuning berbentuk belah ketupat di jalan raya Pantura?',
+            q: 'Apa arti rambu lalu lintas berwarna kuning berbentuk belah ketupat di jalan raya Bekasi–Karawang?',
             options: ['Tanda Peringatan Hati-hati', 'Perintah Wajib Berhenti', 'Tempat Parkir Gratis', 'Jalan Tol Bebas Hambatan'],
             answer: 0
           }
@@ -5099,7 +5229,7 @@
     }
 
     // ==========================================================================
-    // 14. MINI-GAMES HUB & TURNAMEN BOXING PANTURA CONTROLLER
+    // 14. MINI-GAMES HUB & TURNAMEN BOXING BEKASI–KARAWANG CONTROLLER
     // ==========================================================================
     // ==========================================================================
     // 13B. MINI GAME ENGINE — adegan canvas realistis (karakter, fisika, timing)
@@ -5237,8 +5367,8 @@
           { name: 'Bang Jampang Bekasi', style: 'Brawler Agresif', hp: 100, power: 10, color: '#ef4444', prize: 350000 },
           { name: 'Kang Dedi Cikarang', style: 'Counter Boxer Cepat', hp: 125, power: 13, color: '#f59e0b', prize: 600000 },
           { name: 'Raja Jab Karawang', style: 'Teknikal Jab & Guard', hp: 150, power: 16, color: '#3b82f6', prize: 900000 },
-          { name: 'Banteng Pantura', style: 'Heavy Slugger', hp: 180, power: 20, color: '#a855f7', prize: 1200000 },
-          { name: 'Juara Nasional Pantura', style: 'Grand Champion', hp: 220, power: 24, color: '#10b981', prize: 1800000 }
+          { name: 'Banteng Bekasi–Karawang', style: 'Heavy Slugger', hp: 180, power: 20, color: '#a855f7', prize: 1200000 },
+          { name: 'Juara Nasional Bekasi–Karawang', style: 'Grand Champion', hp: 220, power: 24, color: '#10b981', prize: 1800000 }
         ];
 
         document.getElementById('btn-close-minigames')?.addEventListener('click', () => this.close());
@@ -5613,7 +5743,7 @@
           ctx.fillStyle = fg; ctx.fill();
           ctx.fillStyle = 'rgba(255,255,255,0.1)';
           ctx.font = '900 30px Inter, sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText('PANTURA', W / 2, 238);
+          ctx.fillText('BEKASI–KARAWANG', W / 2, 238);
           // Ropes (3 levels) + corner posts
           const ropeCols = ['#ef4444', '#f8fafc', '#ef4444'];
           ropeCols.forEach((c, i) => {
@@ -5765,7 +5895,7 @@
               body.innerHTML = `
                 <div class="text-center py-6 space-y-3">
                   <div class="text-xl font-black text-emerald-400">KO! KAMU MENANG BABAK ${stageIdx + 1}!</div>
-                  <p class="text-xs text-slate-300">${opp.name} berhasil ditumbangkan di ring Sasana Pantura!</p>
+                  <p class="text-xs text-slate-300">${opp.name} berhasil ditumbangkan di ring Sasana Bekasi–Karawang!</p>
                   <div class="text-base font-black text-amber-300">Hadiah Diterima: +${formatRupiah(opp.prize)}</div>
                   <button type="button" id="bx-next-round" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-xs">
                     Lanjut Penantang Berikutnya →
@@ -6031,7 +6161,7 @@
       // ======================= BALAP MOTOR (drag race pindah gigi) =======================
       _startMotorRace() {
         const { canvas, ctx, W, H } = this._mgBegin({
-          title: 'Balap Motor Pantura — Drag 600 m', icon: 'bike',
+          title: 'Balap Motor Bekasi–Karawang — Drag 600 m', icon: 'bike',
           hint: 'Tahan GAS (Spasi/↑). Saat jarum RPM masuk zona HIJAU, pindah GIGI (Enter/→). Shift sempurna mengisi NITRO (N/↓). Jangan geber sebelum lampu hijau!',
           buttons: [
             { id: 'mt-gas', label: 'GAS (tahan)', key: 'Spasi', cls: 'bg-emerald-500 hover:bg-emerald-400 text-slate-950' },
@@ -6065,7 +6195,7 @@
         let raceT = 0;
         const R = MG.rnd(31);
         const trees = Array.from({ length: 80 }, (_, i) => ({ x: i * 55 + R() * 40, s: 0.7 + R() * 0.7, k: Math.floor(R() * 3) }));
-        const boards = Array.from({ length: 14 }, (_, i) => ({ x: 90 + i * 240 + R() * 80, txt: ['WARTEG BAHARI', 'SERVIS MOTOR 24 JAM', 'ES KELAPA MUDA', 'PANTURA FM 98.7', 'BENGKEL JOSS', 'SATE TAICHAN'][i % 6], col: ['#dc2626', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#0891b2'][i % 6] }));
+        const boards = Array.from({ length: 14 }, (_, i) => ({ x: 90 + i * 240 + R() * 80, txt: ['WARTEG BAHARI', 'SERVIS MOTOR 24 JAM', 'ES KELAPA MUDA', 'CIKARANG FM 98.7', 'BENGKEL JOSS', 'SATE TAICHAN'][i % 6], col: ['#dc2626', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#0891b2'][i % 6] }));
         const say = (text, col = '#fde047') => { msg = { text, t: 1.2, col }; };
 
         const press = () => { gas = true; };
@@ -6459,7 +6589,7 @@
         const snd = this.app.sound;
         const lvl = this._mgWins('panco');
         const kek = GameStats.level('kekuatan');
-        const oppNames = ['Pak Haji Maman', 'Kang Rudi Kuli', 'Bang Togar', 'Jawara Karawang', 'Raja Panco Pantura'];
+        const oppNames = ['Pak Haji Maman', 'Kang Rudi Kuli', 'Bang Togar', 'Jawara Karawang', 'Raja Panco Bekasi–Karawang'];
         const oppName = oppNames[Math.min(lvl, oppNames.length - 1)];
         const oppPow = 1 + lvl * 0.16;
         let phi = 0; // -1 kalah ... +1 menang
@@ -6518,7 +6648,7 @@
           // warung ruangan
           ctx.fillStyle = '#78350f'; ctx.fillRect(0, 0, W, 170);
           for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? '#713f12' : '#854d0e'; ctx.fillRect(i * 54, 0, 52, 170); }
-          ctx.fillStyle = '#fde68a'; ctx.fillRect(250, 24, 140, 40); ctx.fillStyle = '#7c2d12'; ctx.font = '900 14px Inter'; ctx.textAlign = 'center'; ctx.fillText('WARUNG KOPI PANTURA', 320, 49);
+          ctx.fillStyle = '#fde68a'; ctx.fillRect(250, 24, 140, 40); ctx.fillStyle = '#7c2d12'; ctx.font = '900 14px Inter'; ctx.textAlign = 'center'; ctx.fillText('WARUNG KOPI BEKASI–KARAWANG', 320, 49);
           MG.crowd(ctx, 80, t, W, { n: 16, cheer: surge > 0 ? 5 : 2 });
           // meja
           ctx.fillStyle = '#92400e'; ctx.fillRect(100, 224, 440, 18); ctx.fillStyle = '#b45309'; ctx.fillRect(100, 224, 440, 5);
@@ -6569,10 +6699,10 @@
         });
       }
 
-      // ======================= SUMO PANTURA (tachiai, dorong, tahan, elak) =======================
+      // ======================= SUMO BEKASI–KARAWANG (tachiai, dorong, tahan, elak) =======================
       _startSumo() {
         const { canvas, ctx, W, H } = this._mgBegin({
-          title: 'Arena Sumo Pantura', icon: 'shield', H: 320,
+          title: 'Arena Sumo Bekasi–Karawang', icon: 'shield', H: 320,
           hint: 'Saat aba-aba "HAKKE-YOI!" langsung DORONG. Ketuk DORONG untuk mendesak lawan keluar ring. Lawan menyiapkan tubrukan (badan menunduk) → tekan ELAK tepat waktu, atau TAHAN untuk menahan.',
           buttons: [
             { id: 'sm-push', label: 'DORONG', key: 'Spasi', cls: 'bg-rose-500 hover:bg-rose-400 text-white' },
@@ -6614,7 +6744,7 @@
           phase = 'done';
           this._mgFinish({
             won, key: 'sumo', prize: 500000 + lvl * 100000,
-            title: won ? 'YOKOZUNA PANTURA! Lawan keluar ring!' : 'KAMU TERDORONG KELUAR RING!',
+            title: won ? 'YOKOZUNA BEKASI–KARAWANG! Lawan keluar ring!' : 'KAMU TERDORONG KELUAR RING!',
             lines: [how, won ? 'Elak di saat yang tepat memberi serangan balik besar.' : 'Gunakan ELAK saat lawan menunduk, dan hemat tenaga.'],
             retry: () => this._startSumo()
           });
@@ -6778,7 +6908,7 @@
           const won = score >= GOAL;
           this._mgFinish({
             won, key: 'shooting', prize: 400000 + lvl * 80000,
-            title: won ? 'PENEMBAK JITU PANTURA!' : 'SKOR BELUM CUKUP',
+            title: won ? 'PENEMBAK JITU BEKASI–KARAWANG!' : 'SKOR BELUM CUKUP',
             lines: [`Skor ${score} / target ${GOAL} • Akurasi ${shots ? Math.round(hits / shots * 100) : 0}% • Warga tertembak: ${civ}`],
             retry: () => this._startShootingRange()
           });
@@ -6851,7 +6981,7 @@
               <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden"><div id="race-p-bar" class="h-full bg-amber-400" style="width:0%"></div></div>
             </div>
             <div>
-              <div class="flex justify-between text-xs font-black text-rose-300 mb-1"><span>Pembalap Pantura</span><span id="race-r-pct">0%</span></div>
+              <div class="flex justify-between text-xs font-black text-rose-300 mb-1"><span>Pembalap Bekasi–Karawang</span><span id="race-r-pct">0%</span></div>
               <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden"><div id="race-r-bar" class="h-full bg-rose-500" style="width:0%"></div></div>
             </div>
             <button type="button" id="race-tap-btn" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-sm active:scale-95 transition">
@@ -6991,7 +7121,7 @@
             this.app.updateHUD();
             body.innerHTML = `
               <div class="text-center py-6 space-y-3">
-                <div class="text-lg font-black text-emerald-400">PENEMBAK JITU PANTURA!</div>
+                <div class="text-lg font-black text-emerald-400">PENEMBAK JITU BEKASI–KARAWANG!</div>
                 <div class="text-sm font-black text-amber-300">Hadiah: +Rp 450.000</div>
                 <button type="button" id="sh-retry" class="px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs">Main Lagi</button>
               </div>
@@ -7508,8 +7638,8 @@
         this._box(g, 0.1, 1.0, 16, steel, 12.3, 0.5, 0);
 
         // front sign facing the plaza (-z)
-        this._sign(g, 'GOR OTOT PANTURA', 'Angkat Besi • Lari • Tinju Samsak', '#22d3ee', 12, 1.8, 0, 5.8, -8.2, 0);
-        this._sign(g, 'GOR OTOT PANTURA', 'Tiket Harian Rp 20.000', '#22d3ee', 8, 1.2, 0, 3.4, 8.0, Math.PI);
+        this._sign(g, 'GOR OTOT CIKARANG', 'Angkat Besi • Lari • Tinju Samsak', '#22d3ee', 12, 1.8, 0, 5.8, -8.2, 0);
+        this._sign(g, 'GOR OTOT CIKARANG', 'Tiket Harian Rp 20.000', '#22d3ee', 8, 1.2, 0, 3.4, 8.0, Math.PI);
 
         // --- bench press stations (z axis, head toward -z) ---
         this.benchStations = [];
@@ -7609,7 +7739,7 @@
         this._makeBench(GX - 9.4, GZ + 5.2, Math.PI, 0.22, false);
 
         // posters
-        this._sign(g, 'BANGUN OTOT', 'Bangun Pantura', '#f59e0b', 3.2, 1.2, -9.5, 3.5, 7.9, Math.PI);
+        this._sign(g, 'BANGUN OTOT', 'Bangun Kota', '#f59e0b', 3.2, 1.2, -9.5, 3.5, 7.9, Math.PI);
         this._sign(g, 'SEHAT & KUAT', 'Latihan Tiap Hari', '#ef4444', 3.2, 1.2, 9.5, 3.5, 7.9, Math.PI);
 
         // colliders (rack + back wall + pillars)
@@ -7628,7 +7758,7 @@
         this._zone(GX + 9, GZ + 1.8, 1.6, 'gym_rope', 'Latihan Lompat Tali — Tiket Rp 20.000 [E]');
       }
 
-      // ---------------- FOOD COURT (JAJAN MALAM PANTURA) ----------------
+      // ---------------- FOOD COURT (JAJAN MALAM BEKASI–KARAWANG) ----------------
       _makeStall(o) {
         const g = new THREE.Group();
         g.position.set(o.x, 0.1, o.z);
@@ -7746,7 +7876,7 @@
           { x: 38, z: 27, yaw: 0, type: 'sate', title: 'SATE TAICHAN BANG SOLEH', subtitle: 'Bakar Langsung', accent: '#ef4444', color: 0x7c2d12, awning: 0xea580c, vendor: 'Bang Soleh', menu: ['food_sate_taichan', 'food_sate'], vendorKind: 'cook', fan: true },
           { x: 46, z: 27, yaw: 0, type: 'kelapa', title: 'ES KELAPA MUDA', subtitle: 'Segar Alami', accent: '#84cc16', color: 0x166534, awning: 0x16a34a, vendor: 'Mbak Rini', menu: ['food_kelapa', 'food_esteh'], vendorKind: 'cook' },
           { x: 54, z: 27, yaw: 0, type: 'gorengan', title: 'GORENGAN & MARTABAK', subtitle: 'Hangat Setiap Saat', accent: '#fbbf24', color: 0x92400e, awning: 0xd97706, vendor: 'Bu Imas', menu: ['food_gorengan', 'food_martabak'], vendorKind: 'cook' },
-          { x: 58.5, z: 40, yaw: -Math.PI / 2, type: 'warkop', title: 'WARKOP PANTURA', subtitle: 'Kopi Tubruk • Nongkrong', accent: '#a16207', color: 0x422006, awning: 0x92400e, vendor: 'Mang Jaja', menu: ['food_kopi', 'food_kopi_susu', 'food_gorengan'], vendorKind: 'cook' }
+          { x: 58.5, z: 40, yaw: -Math.PI / 2, type: 'warkop', title: 'WARKOP BEKASI–KARAWANG', subtitle: 'Kopi Tubruk • Nongkrong', accent: '#a16207', color: 0x422006, awning: 0x92400e, vendor: 'Mang Jaja', menu: ['food_kopi', 'food_kopi_susu', 'food_gorengan'], vendorKind: 'cook' }
         ];
         stalls.forEach(s => this._makeStall(s));
 
@@ -7772,7 +7902,7 @@
           this._bulb(g, x, 4.0 - sag, 23.6, 0.075);
         }
         [24, 60].forEach(px => this._cyl(g, 0.09, 0.09, 4.1, this._mat(0x475569, 0.6), px, 2.0, 23.6, 8));
-        this._sign(g, 'JAJAN MALAM PANTURA', 'Warkop Buka sampai Tengah Malam', '#f472b6', 9, 1.5, 42, 5.0, 22.6, Math.PI);
+        this._sign(g, 'JAJAN MALAM BEKASI–KARAWANG', 'Warkop Buka sampai Tengah Malam', '#f472b6', 9, 1.5, 42, 5.0, 22.6, Math.PI);
 
         // parked ojek motorbikes
         [[24.5, 45.5, 0.3], [27, 46.8, 0.5]].forEach(([mx, mz, ry]) => {
@@ -7838,17 +7968,17 @@
         [-6.7, 6.7].forEach(px => [-3.4, 3.4].forEach(pz => this._cyl(g, 0.09, 0.09, 3.4, steel, px, 1.7, pz, 8)));
         const canopy = this._box(g, 14.6, 0.14, 7.8, this._mat(0xdc2626, 0.7), 0, 3.5, 0);
         for (let i = 0; i < 7; i++) this._box(g, 1.0, 0.15, 7.82, this._mat(0xf8fafc, 0.7), -6.5 + i * 2.1, 3.505, 0, false);
-        this._sign(g, 'LAPAK ALAT PANTURA', 'Dumbbell • Joran • Sepatu • Gitar', '#38bdf8', 9, 1.4, 0, 4.4, 3.6, 0);
+        this._sign(g, 'LAPAK ALAT BEKASI–KARAWANG', 'Dumbbell • Joran • Sepatu • Gitar', '#38bdf8', 9, 1.4, 0, 4.4, 3.6, 0);
         for (let i = 0; i < 10; i++) this._bulb(g, -6 + i * 1.33, 3.2, 3.5, 0.06);
         // outside display stand (barbell + dumbbells)
         this._box(g, 1.8, 0.8, 0.5, steel, -5.4, 0.4, 2.4);
         this.world.addBoxCollider(TX, TZ - 1.4, 6.6, 1.1);
         this.world.addBoxCollider(TX, TZ - 3.6, 14, 0.5);
         this._light(TX, 3.0, TZ, 0xfff7ed, 1.0, 0.45, 22);
-        this._zone(TX, TZ + 0.9, 3.4, 'toko_alat', 'Belanja Alat — Lapak Alat Pantura [E]');
+        this._zone(TX, TZ + 0.9, 3.4, 'toko_alat', 'Belanja Alat — Lapak Alat Bekasi–Karawang [E]');
       }
 
-      // ---------------- POND (EMPANG PANTURA) ----------------
+      // ---------------- POND (EMPANG BEKASI–KARAWANG) ----------------
       _buildPond() {
         const PX = -40;
         const PZ = -17;
@@ -7903,7 +8033,7 @@
         [[-1.0, 5.9], [1.0, 5.9], [-1.0, 3.2], [1.0, 3.2], [-1.0, 1.0], [1.0, 1.0]].forEach(([px, pz]) => this._cyl(g, 0.07, 0.07, 0.9, dockMat, px, 0.05, pz, 6));
         // note: dock spans z (local) ≈ +1.0 .. +6.0  → world z -16 .. -11
         this._elev(PX, PZ + 3.6, 1.1, 2.6, 0.32);
-        this._sign(g, 'EMPANG PANTURA', 'Mancing Mania • Butuh Joran', '#34d399', 3.6, 1.0, 3.2, 1.6, 8.6, Math.PI);
+        this._sign(g, 'EMPANG BEKASI–KARAWANG', 'Mancing Mania • Butuh Joran', '#34d399', 3.6, 1.0, 3.2, 1.6, 8.6, Math.PI);
         this._cyl(g, 0.06, 0.06, 1.2, dockMat, 3.2, 0.6, 8.6, 6);
         // pond colliders (leave a gap at the dock, south)
         for (let k = 0; k < 16; k++) {
@@ -7914,7 +8044,7 @@
         }
         // fishing zone at the dock's end
         this.fishSpot = { x: PX, z: PZ + 1.8, yaw: Math.PI };
-        this._zone(PX, PZ + 2.8, 2.4, 'fishing', 'Mancing di Empang Pantura [E]');
+        this._zone(PX, PZ + 2.8, 2.4, 'fishing', 'Mancing di Empang Bekasi–Karawang [E]');
         this._light(PX + 3, 3.6, PZ + 9, 0xfff1c9, 0.7, 0.0, 20);
         // ripples
         for (let i = 0; i < 4; i++) {
@@ -8132,7 +8262,7 @@
           [-3, 3].forEach(px => { const c = this._cyl(g, 0.04, 0.26, 0.7, this._mat(0xf97316, 0.6), px, 0.35, -1.2, 8); });
           const sy = sideYaw[side];
           const [sx, sz] = toW(side, r + 8.5, coast - 3.5);
-          this._sign(this.scene, kind === 'sea' ? 'PANTAI PANTURA' : 'KAWASAN HUTAN LINDUNG', kind === 'sea' ? 'Ujung Jalan • Nikmati Debur Ombak' : 'Ujung Jalan • Putar Balik', kind === 'sea' ? '#38bdf8' : '#4ade80', 6, 1.3, sx, 3.3, sz, sy);
+          this._sign(this.scene, kind === 'sea' ? 'PESISIR MUARA GEMBONG' : 'KAWASAN HUTAN LINDUNG', kind === 'sea' ? 'Ujung Jalan • Nikmati Debur Ombak' : 'Ujung Jalan • Putar Balik', kind === 'sea' ? '#38bdf8' : '#4ade80', 6, 1.3, sx, 3.3, sz, sy);
           this._cyl(this.scene, 0.08, 0.08, 3.4, this._mat(0x475569, 0.6), sx, 1.7, sz, 6);
         });
       }
@@ -8446,11 +8576,11 @@
         for (const offset of [-2.12, 2.12]) {
           this._box(this.scene, 1.18, 1.18, 0.12, this._mat(0xb5e9ce), x + offset, 2.08, z + 3.12, false);
         }
-        this._sign(this.scene, 'MUSALA PANTURA', 'Ibadah & Doa', '#a7f3d0', 5.0, 0.85, x, 3.12, z + 3.35, 0);
+        this._sign(this.scene, 'MUSALA BEKASI–KARAWANG', 'Ibadah & Doa', '#a7f3d0', 5.0, 0.85, x, 3.12, z + 3.35, 0);
         this.world.addBoxCollider(x, z, 8.8, 6.2);
         [[-1.6, 'ibadah', 0x235a50], [1.6, 'doa', 0x344e70]].forEach(([offset, kind, color]) => {
           this._box(this.scene, 1.30, 0.035, 1.64, this._mat(color), x + offset, 0.12, z + 4.5, false);
-          const label = kind === 'ibadah' ? 'Ibadah di Musala Pantura [E]' : 'Berdoa di Musala Pantura [E]';
+          const label = kind === 'ibadah' ? 'Ibadah di Musala Bekasi–Karawang [E]' : 'Berdoa di Musala Bekasi–Karawang [E]';
           this._zone(x + offset, z + 4.5, 1.5, 'musala', label, { kind });
         });
         this.world.prayerSpot = { x, z };
@@ -8465,7 +8595,7 @@
         });
         const signX = 13.5, signZ = 21.05;
         const groundY = this.world.getGroundHeight(signX, signZ);
-        this._sign(this.scene, 'AWAS BOLA LIAR', 'Lapangan Alun-Alun Pantura', '#facc15', 3.6, 1.0,
+        this._sign(this.scene, 'AWAS BOLA LIAR', 'Lapangan Alun-Alun Bekasi–Karawang', '#facc15', 3.6, 1.0,
           signX, groundY + 1.35, signZ, Math.PI);
         const postMat = this._mat(0x475569, 0.75);
         for (const offset of [-1.25, 1.25]) {
@@ -9237,7 +9367,7 @@
 
       startFish() {
         if (!GameState.ownedItems.has('tool_joran')) {
-          showToast('Kamu butuh Joran Pancing! Beli di Lapak Alat Pantura.', 'store');
+          showToast('Kamu butuh Joran Pancing! Beli di Lapak Alat Bekasi–Karawang.', 'store');
           this.sound.playReelClick();
           return;
         }
@@ -9314,7 +9444,7 @@
             if (GameState.ownedItems.has('tool_gitar')) {
               A.playing = !A.playing;
               showToast(A.playing ? 'Mulai main gitar — penonton bisa kasih saweran!' : 'Gitar disimpan.', 'trophy');
-            } else showToast('Beli Gitar di Lapak Alat Pantura untuk ngamen!', 'store');
+            } else showToast('Beli Gitar di Lapak Alat Bekasi–Karawang untuk ngamen!', 'store');
             break;
         }
       }
@@ -9638,7 +9768,7 @@
           }
           case 'toko_alat':
             this.currentStall = { vendorActor: this.tokoOwner };
-            this.say(this.tokoOwner, 'Selamat datang di Lapak Alat Pantura!', 2.6);
+            this.say(this.tokoOwner, 'Selamat datang di Lapak Alat Bekasi–Karawang!', 2.6);
             this.app.shopCtrl.openShop('tool', ['tool_joran', 'tool_dumbbell', 'tool_sepatu', 'tool_tali', 'tool_gitar', 'food_protein']);
             return true;
           case 'gym_bench': this.startGym('bench', z); return true;
@@ -9826,7 +9956,7 @@
         modal.innerHTML = `
           <div class="glass-panel rounded-3xl border border-amber-400/30 w-full max-w-lg max-h-[88vh] overflow-y-auto p-4 space-y-3">
             <div class="flex items-center justify-between gap-2">
-              <div><div class="text-base sm:text-lg font-black text-amber-300">Papan Misi Pantura</div><div id="ms-stats" class="text-[10px] text-slate-400 font-bold"></div></div>
+              <div><div class="text-base sm:text-lg font-black text-amber-300">Papan Misi Bekasi–Karawang</div><div id="ms-stats" class="text-[10px] text-slate-400 font-bold"></div></div>
               <button id="btn-close-missions" type="button" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">✕</button>
             </div>
             <div id="ms-list" class="space-y-2"></div>
@@ -9859,9 +9989,9 @@
       _spots() {
         const w = this.app.world;
         const arr = (w.buildings || []).filter(b => b.title).map(b => ({ name: b.title, x: b.x, z: b.z + (b.d || 8) * 0.5 + 3.2 }));
-        arr.push({ name: 'Alun-Alun Pantura', x: 0, z: 14 }, { name: 'Sasana Tinju', x: 0, z: 53 });
+        arr.push({ name: 'Alun-Alun Bekasi–Karawang', x: 0, z: 14 }, { name: 'Sasana Tinju', x: 0, z: 53 });
         arr.push({ name: 'Pasar Timur', x: 183, z: -20 }, { name: 'Kampung Barat', x: -175, z: 39 },
-          { name: 'Kebun Selatan', x: 34, z: 183 }, { name: 'Warkop Pantura', x: 54, z: 40 });
+          { name: 'Kebun Selatan', x: 34, z: 183 }, { name: 'Warkop Bekasi–Karawang', x: 54, z: 40 });
         return arr.filter(spot => !w.isCircleBlocked(spot.x, spot.z, 0.65));
       }
 
@@ -9879,7 +10009,7 @@
         offers.push({ type: 'copet', title: 'Kembalikan Dompet Warga', desc: 'Ada copet membawa dompet warga. Hentikan dan kembalikan dompetnya (50 detik). Hadiah berupa pengalaman, bukan uang.', time: 50, reward: 0, xp: ['kelincahan', 2] });
         const strong = this.app.citizens.list.filter(c => c.tier && !c.atHome && !c.grakhorCaptured && !c.nightAnchor && ['jagoan', 'preman'].includes(c.tier));
         if (strong.length) { const t = pick(strong); offers.push({ type: 'bounty', title: 'Lindungi Kampung', desc: `Warga resah dengan ${t.name} (${CitizenManager.TIERS[t.tier].label}). Hentikan ancamannya. Hadiah pengalaman, bukan uang.`, target: t, reward: 0, xp: ['kekuatan', 2] }); }
-        const games = [['motor', 'Balap Motor'], ['sack', 'Balap Karung'], ['panco', 'Adu Panco'], ['sumo', 'Sumo Pantura'], ['shooting', 'Lomba Tembak']];
+        const games = [['motor', 'Balap Motor'], ['sack', 'Balap Karung'], ['panco', 'Adu Panco'], ['sumo', 'Sumo Bekasi–Karawang'], ['shooting', 'Lomba Tembak']];
         const g = pick(games);
         offers.push({ type: 'lomba', title: 'Juara Lomba Kampung', desc: `Menangkan ${g[1]} di menu LOMBA.`, key: g[0], gname: g[1], reward: 100000, xp: ['dayaTahan', 1] });
         this.offers = offers.slice(0, 4);
@@ -10255,7 +10385,7 @@
         mEl.classList.remove('hidden');
         document.getElementById('ms-title').textContent = `MISI: ${m.title}`;
         let obj = '';
-        if (m.event === 'motorMogok') obj = m.stage === 0 ? 'Ambil perkakas di Lapak Alat Pantura' : 'Perbaiki motor Bayu [E]';
+        if (m.event === 'motorMogok') obj = m.stage === 0 ? 'Ambil perkakas di Lapak Alat Bekasi–Karawang' : 'Perbaiki motor Bayu [E]';
         else if (m.type === 'paket') obj = m.stage === 0 ? `Ambil paket di ${m.a.name}` : `Antar ke ${m.b.name}`;
         else if (m.type === 'copet') obj = 'Hentikan Si Copet dan kembalikan dompet!';
         else if (m.type === 'bounty') obj = `Hentikan ancaman ${m.target.name}`;
@@ -10842,8 +10972,8 @@
       makeOffer() {
         return {
           type: 'paket', event: 'motorMogok', title: 'Bantu Motor Mogok',
-          desc: 'Ambil kotak perkakas di Lapak Alat Pantura, lalu kembali untuk membantu Bayu.',
-          a: { name: 'Lapak Alat Pantura', x: this.shop.pos.x, z: this.shop.pos.z },
+          desc: 'Ambil kotak perkakas di Lapak Alat Bekasi–Karawang, lalu kembali untuk membantu Bayu.',
+          a: { name: 'Lapak Alat Bekasi–Karawang', x: this.shop.pos.x, z: this.shop.pos.z },
           b: { name: 'Motor Bayu', x: this.repairSpot.x, z: this.repairSpot.z },
           time: 100, reward: 70000, xp: ['dayaTahan', 1],
         };
@@ -10854,7 +10984,7 @@
         const m = missions.active;
         if (!m) { if (this.available) missions.openBoard('motorMogok'); return; }
         if (m.event !== 'motorMogok') { showToast('Selesaikan misi aktif untuk membantu Bayu.', 'flag'); return; }
-        if (m.stage === 0) { showToast('Ambil kotak perkakas di Lapak Alat Pantura.', 'flag'); return; }
+        if (m.stage === 0) { showToast('Ambil kotak perkakas di Lapak Alat Bekasi–Karawang.', 'flag'); return; }
         if (hero.pos.distanceTo(this.repairSpot) <= this.repairZone.radius
             && Math.abs(hero.pos.y - this.app.world.getGroundHeight(hero.pos.x, hero.pos.z)) < 1.1) {
           life._begin({ type: 'repair_motor', spot: this.repairSpot });
@@ -11076,7 +11206,7 @@
           { id: 'mg5', name: 'Atlet Kampung', desc: 'Menangkan 5 lomba mini game', ok: () => mg() >= 5, prog: () => [mg(), 5] },
           { id: 'fish10', name: 'Raja Pancing', desc: 'Tangkap 10 ikan', ok: () => G.fishCaught >= 10, prog: () => [G.fishCaught, 10] },
           { id: 'str5', name: 'Otot Baja', desc: 'Kekuatan mencapai Level 5', ok: () => GameStats.level('kekuatan') >= 5, prog: () => [GameStats.level('kekuatan'), 5] },
-          { id: 'rich', name: 'Juragan Pantura', desc: 'Miliki uang Rp 5.000.000', ok: () => G.cash >= 5000000, prog: () => [Math.min(G.cash, 5000000), 5000000] },
+          { id: 'rich', name: 'Juragan Bekasi–Karawang', desc: 'Miliki uang Rp 5.000.000', ok: () => G.cash >= 5000000, prog: () => [Math.min(G.cash, 5000000), 5000000] },
           { id: 'edu5', name: 'Si Cerdas', desc: 'Selesaikan 5 soal edukasi', ok: () => G.eduSolved.size >= 5, prog: () => [G.eduSolved.size, 5] },
           { id: 'shop8', name: 'Kolektor', desc: 'Miliki 8 item', ok: () => G.ownedItems.size >= 8, prog: () => [G.ownedItems.size, 8] },
           { id: 'prone', name: 'Prajurit Merayap', desc: 'Merayap (tiarap) total 30 detik', ok: () => (C().prone_s || 0) >= 30, prog: () => [Math.floor(C().prone_s || 0), 30] },
@@ -11226,7 +11356,7 @@
     // 12E. BENGKEL TUNING: UPGRADE MESIN, GIGI, BAN, NITRO, CAT & LAMPU NEON
     // ==========================================================================
     class GarageSystem {
-      static get PAINTS() { return [['Merah Api', 0xef4444], ['Oranye Pantura', 0xf97316], ['Kuning Taksi', 0xfacc15], ['Hijau Sawah', 0x22c55e], ['Biru Laut', 0x0ea5e9], ['Ungu Neon', 0xa855f7], ['Pink Karawang', 0xec4899], ['Hitam Doff', 0x1f2937], ['Putih Mutiara', 0xf1f5f9]]; }
+      static get PAINTS() { return [['Merah Api', 0xef4444], ['Oranye Bekasi–Karawang', 0xf97316], ['Kuning Taksi', 0xfacc15], ['Hijau Sawah', 0x22c55e], ['Biru Laut', 0x0ea5e9], ['Ungu Neon', 0xa855f7], ['Pink Karawang', 0xec4899], ['Hitam Doff', 0x1f2937], ['Putih Mutiara', 0xf1f5f9]]; }
       static get PARTS() {
         return [
           { k: 'eng', name: 'Mesin', desc: '+6% kecepatan maksimum / level', base: 120000 },
@@ -11275,7 +11405,7 @@
         modal.className = 'hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-2.5 sm:p-6';
         modal.innerHTML = `
           <div class="glass-panel rounded-3xl border border-orange-400/30 w-full max-w-lg max-h-[90vh] overflow-y-auto p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2"><div><div class="text-base sm:text-lg font-black text-orange-300">Bengkel Tuning Pantura</div><div id="gg-cash" class="text-[11px] font-bold text-emerald-300"></div></div><button id="btn-close-garage" type="button" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">✕</button></div>
+            <div class="flex items-center justify-between gap-2"><div><div class="text-base sm:text-lg font-black text-orange-300">Bengkel Tuning Bekasi–Karawang</div><div id="gg-cash" class="text-[11px] font-bold text-emerald-300"></div></div><button id="btn-close-garage" type="button" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">✕</button></div>
             <div id="gg-body" class="space-y-3"></div>
             <button id="btn-gg-shop" type="button" class="w-full rounded-xl bg-sky-500/20 border border-sky-400/40 py-2 text-xs font-bold text-sky-300">Beli Kendaraan Baru (Showroom)</button>
           </div>`;
@@ -11551,7 +11681,7 @@
       }
 
       _callDefenders(b) {
-        const names = ['Pak Wawan', 'Bu Rini', 'Relawan Pantura', 'Petugas Raka', 'Petugas Dedi'];
+        const names = ['Pak Wawan', 'Bu Rini', 'Relawan Bekasi–Karawang', 'Petugas Raka', 'Petugas Dedi'];
         for (let i = 0; i < names.length; i++) {
           const angle = i * Math.PI * 2 / names.length;
           const x = b.pos.x + Math.sin(angle) * 13, z = b.pos.z + Math.cos(angle) * 13;
@@ -11676,7 +11806,7 @@
           this.scene.add(rig.root);
           this.chapterScene.crowd.push(rig);
         }
-        this._showChapter('PAHLAWAN PANTURA', final
+        this._showChapter('PAHLAWAN BEKASI–KARAWANG', final
           ? `${GameState.heroName} mengalahkan Varkal. Warga menyambut Hero di Alun-Alun.`
           : `Grakhor hancur. Warga menyambut ${GameState.heroName} di Alun-Alun.`);
         this.app.sound.playMissionComplete();
@@ -11908,7 +12038,7 @@
         this._spawnBoss();
         app.story?.record('prologue');
         app.clock.apply();
-        showToast('HUTAN TERLARANG — kamu keluar dari Pantura. Kalahkan Raksasa Hutan atau lari ke gerbang hijau!', 'alert');
+        showToast('HUTAN TERLARANG — kamu keluar dari Bekasi–Karawang. Kalahkan Raksasa Hutan atau lari ke gerbang hijau!', 'alert');
         Haptics.buzz([60, 40, 90]);
       }
 
@@ -11921,7 +12051,7 @@
         if (app.camCtrl) { app.camCtrl.yaw = Math.PI / 2; app.camCtrl.currentLookAt.set(hero.pos.x, 1.5, hero.pos.z); }
         if (app.fx) app.fx.screenFlash('10,5,25', 0.9, 800);
         app.clock.apply();
-        if (!ko) showToast('Kembali ke Pantura...', 'route');
+        if (!ko) showToast('Kembali ke Bekasi–Karawang...', 'route');
       }
 
       isBossActive() { return (this.active || this.cityRampage) && this.boss && this.boss.state !== 'dead'; }
@@ -12389,7 +12519,7 @@
         if (app.fx) app.fx.screenFlash('239,68,68', 0.8, 1000);
         this._roar(1.8);
         this.app.progress.save();
-        showToast('GRAKHOR MENEMBUS GERBANG! Monster raksasa kini menyerang kota Pantura!', 'alert');
+        showToast('GRAKHOR MENEMBUS GERBANG! Monster raksasa kini menyerang kota Bekasi–Karawang!', 'alert');
       }
 
       _respawnCityBoss() {
@@ -12585,7 +12715,7 @@
           pose: { shL: 0, shR: 0, elL: -0.25, elR: -0.25, tx: 0, ty: 0, hx: 0, crouch: 0 }
         };
         this.hudEl.style.display = 'block'; this.hudFill.style.width = '100%'; this.hudName.textContent = lunar ? 'VARKAL — RAKSASA BULAN'
-          : this.cityRampage ? 'GRAKHOR — PENGHANCUR PANTURA' : 'RAKSASA HUTAN — GRAKHOR';
+          : this.cityRampage ? 'GRAKHOR — PENGHANCUR BEKASI–KARAWANG' : 'RAKSASA HUTAN — GRAKHOR';
         this.hudRage.textContent = `TAHAP ${level + 1} • KEMARAHAN ${Math.min(100, 15 + level * 20)}% • UKURAN ${Math.round(sizeMult * 100)}%`;
         this.hudFill.style.background = lunar ? 'linear-gradient(90deg,#5b21b6,#67e8f9)' : 'linear-gradient(90deg,#b91c1c,#f97316)';
         this._roar(1);
@@ -13007,7 +13137,7 @@
         this.app = app;
         this.phase = '';
         this.elapsed = 0;
-        this.building = app.world.buildings.find(b => b.title === 'RS PANTURA SEHAT');
+        this.building = app.world.buildings.find(b => b.title === 'RS BEKASI SEHAT');
         const b = this.building;
         this.bed = new THREE.Vector3(b.x + 5.7, b.floorY + 0.64, b.z - 1.2);
         this.standing = new THREE.Vector3(this.bed.x - 1.65, b.floorY, this.bed.z - 0.85);
@@ -13033,7 +13163,7 @@
         }
         box(1.82, 0.60, 0.10, 0x28727e, x, y - 0.05, z - 2.12);
         box(0.72, 0.65, 0.65, 0xa6c9c9, x + 1.48, y - 0.31, z - 1.58);
-        life._sign(scene, 'RUANG PEMULIHAN', 'RS PANTURA SEHAT', '#a7f3d0', 3.7, 0.8, x - 0.3, y + 1.75, z - 3.2, 0);
+        life._sign(scene, 'RUANG PEMULIHAN', 'RS BEKASI SEHAT', '#a7f3d0', 3.7, 0.8, x - 0.3, y + 1.75, z - 3.2, 0);
         life._light(x - 1, y + 2.7, z - 0.8, 0xcdfff6, 1.5, 0.8, 13);
         this.app.world.addBoxCollider(x, z - 0.68, 1.8, 2.95);
         this.app.world.addBoxCollider(x + 1.48, z - 1.58, 0.72, 0.65);
@@ -13109,9 +13239,9 @@
           missions.onHeroKO();
           const cost = Math.min(GameState.cash, reason === 'ko' ? 50000 : 25000);
           GameState.cash -= cost;
-          this.initialInfo = `Dibawa ke RS Pantura Sehat · biaya ${formatRupiah(cost)}`;
+          this.initialInfo = `Dibawa ke RS Bekasi Sehat · biaya ${formatRupiah(cost)}`;
           if (reason === 'ko') sound.playKnockdown();
-        } else this.initialInfo = 'Perawatan di RS Pantura Sehat';
+        } else this.initialInfo = 'Perawatan di RS Bekasi Sehat';
 
         this.fromForest = forest.active;
         GameState.hospitalPending = true;
@@ -13141,7 +13271,7 @@
         hero.rig.root.rotation.set(-Math.PI / 2, 0, 0, 'YXZ');
         LifePoses.apply(hero.rig, {});
         this.bandages.forEach(mesh => { mesh.visible = true; mesh.scale.setScalar(1); });
-        this.title.textContent = 'DIRAWAT DI RS PANTURA SEHAT';
+        this.title.textContent = 'DIRAWAT DI RS BEKASI SEHAT';
         this.fill.parentElement.hidden = false;
         const { x, y, z } = this.bed;
         this.wardLook = new THREE.Vector3(x, y + 0.22, z - 0.74);
@@ -13981,17 +14111,17 @@
         if (GameState.currentBuilding) return GameState.currentBuilding.title.toUpperCase();
         const district = this.world.districts.find(d => Math.abs(x - d.x) <= d.w / 2 && Math.abs(z - d.z) <= d.d / 2);
         if (district) return district.name.toUpperCase();
-        if (x > 22 && x < 52 && z > -120 && z < -90) return 'RS PANTURA SEHAT';
-        if (x > 18 && x < 56 && z > 90 && z < 128) return 'KOLAM RENANG TIRTA PANTURA';
-        if (x > -54 && x < -16 && z > 90 && z < 128) return 'KANDANG KUDA PANTURA';
+        if (x > 22 && x < 52 && z > -120 && z < -90) return 'RS BEKASI SEHAT';
+        if (x > 18 && x < 56 && z > 90 && z < 128) return 'KOLAM RENANG TIRTA BEKASI–KARAWANG';
+        if (x > -54 && x < -16 && z > 90 && z < 128) return 'KANDANG KUDA BEKASI–KARAWANG';
         if (x > 6 && x < 24 && z > 76 && z < 88) return 'SEWA SEPEDA';
         if (x < -35 && z < -35) return 'SUMMARECON BEKASI';
-        if (x >= -35 && x <= 35 && z < -35) return 'WARTEG BAHARI PANTURA';
+        if (x >= -35 && x <= 35 && z < -35) return 'WARTEG BAHARI BEKASI';
         if (x > 35 && z < -35) return 'INDUSTRI JABABEKA CIKARANG';
         if (x < -35 && z > 35) return 'RESINDA PARK KARAWANG';
         if (x > 35 && z > 35) return 'TOL KARAWANG BARAT';
-        if (z > 35) return 'SASANA TINJU PANTURA';
-        return 'KORIDOR UTAMA PANTURA';
+        if (z > 35) return 'SASANA TINJU CIKARANG';
+        return 'JALUR BEKASI–KARAWANG';
       }
 
       updateHUD() {
@@ -14085,7 +14215,7 @@
         this.sound.updateSoundscape(dt, {
           hour: GameState.clock, danger, hostile, wanted: this.missions.stars,
           forest: this.forest.active,
-          hospital: GameState.currentBuilding?.title === 'RS PANTURA SEHAT'
+          hospital: GameState.currentBuilding?.title === 'RS BEKASI SEHAT'
         });
         if (this.forest.chapterScene) {
           this.forest.update(dt);
@@ -14248,6 +14378,7 @@
               this.power.updateGuide();
               this.updateHUD();
               this.minimap.render(focusPos, focusYaw, this.world, this.vehicles, this.citizens);
+              this.learningArena?.drawMinimap(this.minimap.canvas, focusPos);
               this.missions.drawMinimap(this.minimap.canvas, focusPos);
               this.power.drawGuide(this.minimap.canvas, focusPos);
               this.multiplayer?.drawMinimap(this.minimap.canvas, focusPos);

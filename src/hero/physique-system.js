@@ -333,17 +333,17 @@
         this._box(hut, 1.6, 2.4, 0.1, this._mat(0x1e3a8a, 0.6), -3, 1.2, -1.74);
         this._box(hut, 1.6, 2.4, 0.1, this._mat(0x9d174d, 0.6), 1, 1.2, -1.74);
         this.world.addBoxCollider(CX + 2, z1 + 8.6, 12, 3.4);
-        if (life && life._sign) life._sign(g, 'KOLAM RENANG', 'Tirta Pantura • Berenang tiap hari', '#38bdf8', 7.4, 1.5, CX + 2, 5.0, z1 + 6.9, Math.PI);
+        if (life && life._sign) life._sign(g, 'KOLAM RENANG', 'Tirta Bekasi–Karawang • Berenang tiap hari', '#38bdf8', 7.4, 1.5, CX + 2, 5.0, z1 + 6.9, Math.PI);
 
         // gerbang masuk dari jalan
         [CX - 5, CX + 5].forEach(px => this._cyl(g, 0.22, 0.22, 3.2, this._mat(0xf8fafc, 0.6), px, 1.6, z0 - 7.4));
-        if (life && life._sign) life._sign(g, 'KOLAM RENANG', 'Tirta Pantura', '#22d3ee', 10, 1.2, CX, 3.7, z0 - 7.4, 0);
+        if (life && life._sign) life._sign(g, 'KOLAM RENANG', 'Tirta Bekasi–Karawang', '#22d3ee', 10, 1.2, CX, 3.7, z0 - 7.4, 0);
 
         // lampu bawah air
         if (life && life._light) life._light(CX, 1.4, CZ, 0x22d3ee, 1.8, 0.1, 24);
 
         // zona interaksi
-        if (life) life._zone(this.pool.exitX + 0.3, CZ, 2.0, 'pool_swim', 'Berenang di Kolam Tirta Pantura [E]');
+        if (life) life._zone(this.pool.exitX + 0.3, CZ, 2.0, 'pool_swim', 'Berenang di Kolam Tirta Bekasi–Karawang [E]');
 
         // perenang & penjaga (hiasan hidup)
         const mkSwimmer = (shirt, skin, lane, spd, ph) => {
@@ -539,7 +539,7 @@
         this._box(barn, 5, 3, 0.2, this._mat(0x451a03, 0.9), 0, 1.5, -3.05);
         this._box(barn, 5.4, 0.25, 0.3, this._mat(0xf8fafc, 0.9), 0, 3.1, -3.1);
         this.world.addBoxCollider(CX, CZ + 12, 16, 6);
-        if (life && life._sign) life._sign(g, 'KANDANG KUDA', 'Naik kuda keliling Pantura', '#f59e0b', 8, 1.4, CX, 5.8, CZ + 8.8, 0);
+        if (life && life._sign) life._sign(g, 'KANDANG KUDA', 'Naik kuda keliling Bekasi–Karawang', '#f59e0b', 8, 1.4, CX, 5.8, CZ + 8.8, 0);
         // jerami & palung air
         for (let i = 0; i < 4; i++) {
           const hb = this._box(g, 1.2, 0.8, 0.8, this._mat(0xd4a24c, 1), CX - 12 + i * 1.3, 0.4, CZ + 4.2 - (i % 2) * 0.4);
@@ -580,9 +580,9 @@
         this.world.addBoxCollider(CX + 3.2, CZ - 1.3, 0.3, 0.3);
         this.world.addBoxCollider(CX - 3.2, CZ + 1.3, 0.3, 0.3);
         this.world.addBoxCollider(CX + 3.2, CZ + 1.3, 0.3, 0.3);
-        if (life && life._sign) life._sign(g, 'SEWA SEPEDA', 'Gratis • keliling Pantura', '#4ade80', 5.2, 0.9, CX, 3.7, CZ - 1.4, 0);
+        if (life && life._sign) life._sign(g, 'SEWA SEPEDA', 'Gratis • keliling Bekasi–Karawang', '#4ade80', 5.2, 0.9, CX, 3.7, CZ - 1.4, 0);
         const cols = [0xef4444, 0x2563eb, 0xfacc15, 0x16a34a];
-        cols.forEach((c, i) => this.app.vehicles.addVehicle({ name: `Sepeda Pantura ${i + 1}`, type: 'bicycle', color: c, maxSpeed: 9, accel: 6.5, turnRate: 2.7, x: CX - 2.7 + i * 1.8, z: CZ, yaw: Math.PI / 2 }));
+        cols.forEach((c, i) => this.app.vehicles.addVehicle({ name: `Sepeda Bekasi–Karawang ${i + 1}`, type: 'bicycle', color: c, maxSpeed: 9, accel: 6.5, turnRate: 2.7, x: CX - 2.7 + i * 1.8, z: CZ, yaw: Math.PI / 2 }));
       }
 
       // ======================== LOOP ========================
