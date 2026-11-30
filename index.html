@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="natural-rain-20261129">
+  <meta name="ngabrag-release" content="monster-rebuild-20261130">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -1157,7 +1157,7 @@
       qualityPreference: 'auto',
       audioEnabled: true,
       timePresetIndex: 0, // 0: Golden Afternoon, 1: Bright Noon, 2: Night Neon
-      clock: 16.5, dark: 0, bossKills: 0, cityDamage: {}, invasionChapter: 'forest', cityVictories: 0, brokenRoads: [],
+      clock: 16.5, dark: 0, bossKills: 0, cityDamage: {}, invasionChapter: 'forest', cityVictories: 0, brokenRoads: [], groundScars: [],
       hospitalPending: false,
       jurus: { training: 0, ibadah: 0, doa: 0, pills: 0, forest: false, selected: null, playedDays: 0, lastPlayDay: null, flightEarned: false },
       cameraMode: 0,      // 0: Standard, 1: Wide, 2: Close, 3: First-Person/Hood
@@ -2418,15 +2418,59 @@
         voidMesh.rotation.x = -Math.PI / 2;
         crater.add(voidMesh);
         const asphalt = new THREE.MeshStandardMaterial({ color: 0x3f4249, roughness: 1 });
-        for (let i = 0; i < 10; i++) {
+        const scorched = new THREE.MeshBasicMaterial({ color: 0x251e1b, side: THREE.DoubleSide });
+        const rim = new THREE.Mesh(new THREE.RingGeometry(5.4, 7.2, 16), scorched);
+        rim.rotation.x = -Math.PI / 2;
+        rim.position.y = 0.018;
+        crater.add(rim);
+        const slabCount = isMobileDevice || GameState.qualityPreference === 'hemat' ? 6 : 10;
+        for (let i = 0; i < slabCount; i++) {
           const slab = new THREE.Mesh(new THREE.BoxGeometry(1.7 + (i % 3) * 0.5, 0.32, 1.45), asphalt);
           slab.position.set((i % 2 ? 1 : -1) * (3.55 + (i % 3) * 0.4), 0.16 + (i % 3) * 0.12, i * 1.36 - 6.15);
           slab.rotation.set(0.15 + i % 3 * 0.16, (i % 4) * 0.17, i % 2 ? -0.42 : 0.33);
           crater.add(slab);
         }
+        // Low-poly shattered asphalt makes the sinkhole visibly three-dimensional.
+        const fragmentCount = isMobileDevice || GameState.qualityPreference === 'hemat' ? 8 : 16;
+        const fragments = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.72), asphalt, fragmentCount);
+        const transform = new THREE.Object3D();
+        for (let i = 0; i < fragmentCount; i++) {
+          const angle = i * Math.PI * 2 / fragmentCount;
+          const dist = 4.8 + (i % 3) * 0.68;
+          transform.position.set(Math.cos(angle) * dist, 0.22 + (i % 4) * 0.11, Math.sin(angle) * dist);
+          transform.rotation.set(i * 0.4, angle, i * 0.21);
+          transform.scale.setScalar(0.6 + (i % 4) * 0.18);
+          transform.updateMatrix();
+          fragments.setMatrixAt(i, transform.matrix);
+        }
+        fragments.instanceMatrix.needsUpdate = true;
+        crater.add(fragments);
         this.scene.add(crater);
-        this.addBoxCollider(x, z, axis === 'x' ? 7.9 : 13.4, axis === 'x' ? 13.4 : 7.9);
-        this.brokenRoads.push({ x, z, axis });
+        const collider = this.addBoxCollider(x, z, axis === 'x' ? 7.9 : 13.4, axis === 'x' ? 13.4 : 7.9);
+        this.brokenRoads.push({ x, z, axis, group: crater, collider });
+        return true;
+      }
+
+      repairRoad(mark) {
+        const index = this.brokenRoads.indexOf(mark);
+        if (index < 0) return false;
+        if (mark.group) {
+          const geometry = new Set(), material = new Set();
+          mark.group.traverse(part => {
+            if (part.isMesh) {
+              geometry.add(part.geometry);
+              (Array.isArray(part.material) ? part.material : [part.material]).forEach(mat => material.add(mat));
+            }
+          });
+          this.scene.remove(mark.group);
+          geometry.forEach(item => item.dispose());
+          material.forEach(item => item.dispose());
+        }
+        const colliderIndex = this.colliders.indexOf(mark.collider);
+        if (colliderIndex >= 0) this.colliders.splice(colliderIndex, 1);
+        this.brokenRoads.splice(index, 1);
+        GameState.brokenRoads = GameState.brokenRoads.filter(seg =>
+          !Array.isArray(seg) || seg[0] !== mark.x || seg[1] !== mark.z || seg[2] !== mark.axis);
         return true;
       }
 
@@ -2868,6 +2912,7 @@
           if (GameState.nearestDoor === target.door) GameState.nearestDoor = null;
         }
         if (target.zone) {
+          target.zone.enabledBeforeCollapse = target.zone.enabled;
           target.zone.destroyed = true;
           target.zone.enabled = false;
           if (GameState.nearestServiceZone === target.zone) GameState.nearestServiceZone = null;
@@ -2886,6 +2931,38 @@
           target.rubble.push(block);
         }
         if (instant) this._setCollapsePose(target, 1);
+      }
+
+      repairLandmark(target) {
+        if (!target || (!target.collapsed && !(target.damage > 0))) return false;
+        if (target.collapsed) {
+          this._setCollapsePose(target, 0);
+          target.collapsed = false;
+          target.collapseTime = 0;
+          if (target.sign) target.sign.visible = true;
+          for (const wall of target.walls || [target.collider]) {
+            if (wall && !this.colliders.includes(wall)) this.colliders.push(wall);
+          }
+          if (target.building) target.building.collapsed = false;
+          if (target.door) { target.door.disabled = false; target.door.pivot.visible = true; }
+          if (target.zone) {
+            target.zone.destroyed = false;
+            target.zone.enabled = target.zone.enabledBeforeCollapse !== false;
+          }
+          for (const light of target.lights || []) this.scene.add(light);
+          const geometry = new Set(), material = new Set();
+          for (const block of target.rubble || []) {
+            this.scene.remove(block);
+            geometry.add(block.geometry);
+            material.add(block.material);
+          }
+          geometry.forEach(item => item.dispose());
+          material.forEach(item => item.dispose());
+          target.rubble.length = 0;
+        }
+        target.damage = 0;
+        if (GameState.cityDamage) delete GameState.cityDamage[target.id];
+        return true;
       }
 
       damageLandmark(target, amount, fx = null) {
@@ -13757,6 +13834,15 @@
           if (['forest', 'city', 'celebration', 'moon', 'defended'].includes(d.invasionChapter)) G.invasionChapter = d.invasionChapter;
           G.cityVictories = Math.floor(clamp(Number(d.cityVictories) || 0, 0, 3));
           if (Array.isArray(d.brokenRoads)) G.brokenRoads = d.brokenRoads.slice(0, 9);
+          if (Array.isArray(d.groundScars)) {
+            G.groundScars = [];
+            for (const point of d.groundScars.slice(0, 12)) {
+              if (!Array.isArray(point) || point.length !== 2 ||
+                  !point.every(value => Number.isFinite(value) && Math.abs(value) <= 210) ||
+                  G.groundScars.some(saved => Math.hypot(saved[0] - point[0], saved[1] - point[1]) < 7)) continue;
+              G.groundScars.push([point[0], point[1]]);
+            }
+          }
           G.hospitalPending = d.hospitalPending === true;
           if (d.jurus && typeof d.jurus === 'object') {
             G.jurus.training = Number.isInteger(d.jurus.training) ? clamp(d.jurus.training, 0, 3) : 0;
@@ -13820,7 +13906,7 @@
           const d = {
             v: 1, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
             timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, invasionChapter: G.invasionChapter, cityVictories: G.cityVictories,
-            brokenRoads: G.brokenRoads, fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats, ownedItems: [...G.ownedItems], eduSolved: [...G.eduSolved],
+            brokenRoads: G.brokenRoads, groundScars: G.groundScars, fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats, ownedItems: [...G.ownedItems], eduSolved: [...G.eduSolved],
             appearance: G.appearance, equipped: G.equipped, jurus: G.jurus, hospitalPending: G.hospitalPending, mgWins: G.mgWins || {}, counters: G.counters, achievements: G.achievements, daily: G.daily, streak: G.streak, tuning: G.tuning || {},
             audioEnabled: G.audioEnabled, qualityPreference: G.qualityPreference, touchPreference: G.touchPreference,
             cameraMode: G.cameraMode, missions: { done: m ? m.done : 0, earned: m ? m.earned : 0 }
@@ -14831,6 +14917,8 @@
         this.boss = null; this.rings = []; this.portals = []; this.fireflies = null;
         this.cityRampage = false; this.cityRageTimer = 6; this.swallowed = 0;
         this.arenaPillars = []; this.arenaDamage = 0; this.roadScars = [];
+        this.earthMinions = []; this.minionTimer = 7; this.monsterFragments = [];
+        this.repairCrew = null; this.repairFinished = false;
         this.ruinFires = []; this.fireFrame = 0; this.fireTransform = new THREE.Object3D();
         this.defenders = [];
         this.chapterRestored = false;
@@ -14840,6 +14928,9 @@
         this.M = M;
         this._buildEntrance();
         this._buildArena();
+        for (const point of (GameState.groundScars || []).slice(0, 12)) {
+          this._spawnCityScar(point[0], point[1], true);
+        }
         if (GameState.bossKills > 0) this._damageArena(Math.min(10, GameState.bossKills * 2), true);
         this._buildHud();
       }
@@ -14851,7 +14942,7 @@
         else if (GameState.invasionChapter === 'city') {
           this.cityRampage = true;
           this._respawnCityBoss();
-        }
+        } else if (GameState.invasionChapter === 'defended') this._startCityRepair();
       }
 
       _igniteRuins(target) {
@@ -15255,6 +15346,7 @@
         // bersihkan kejaran
         const m = app.missions; if (m) { m.heat = 0; m.stars = 0; m.enforcers.slice().forEach(e => m._remove(e)); m.enforcers = []; }
         app.citizens.list.forEach(c => { c.hostile = 0; c.atk = null; });
+        this.minionTimer = 6;
         this._spawnBoss();
         app.clock.apply();
         showToast('HUTAN TERLARANG — kamu keluar dari Pantura. Kalahkan Raksasa Hutan atau lari ke gerbang hijau!', 'alert');
@@ -15277,11 +15369,14 @@
 
       // ---------------- boss ----------------
       _clearBoss() {
+        this._clearEarthMinions();
         const b = this.boss; if (!b) return;
         if (b.victim) this._finishGrab(b, false);
         for (const c of this.defenders) c.cityDefender = false;
         this.defenders.length = 0;
-        this.scene.remove(b.root); b.tele.forEach(t => this.scene.remove(t)); this.rings.forEach(r => this.scene.remove(r.mesh)); this.rings = [];
+        this._disposeGroup(b.root);
+        b.tele.forEach(t => this._disposeGroup(t));
+        this.rings.forEach(r => this._disposeGroup(r.mesh)); this.rings = [];
         this.boss = null; this.hudEl.style.display = 'none';
       }
 
@@ -15308,28 +15403,395 @@
         }
       }
 
-      _spawnCityScar(x, z) {
+      _disposeGroup(group) {
+        if (!group) return;
+        const geos = new Set(), mats = new Set();
+        group.traverse(part => {
+          if (!part.isMesh) return;
+          geos.add(part.geometry);
+          (Array.isArray(part.material) ? part.material : [part.material]).forEach(mat => mats.add(mat));
+        });
+        this.scene.remove(group);
+        geos.forEach(geometry => geometry.dispose());
+        mats.forEach(material => material.dispose());
+      }
+
+      _removeCityScar(mark) {
+        const index = this.roadScars.indexOf(mark);
+        if (index < 0) return;
+        this.roadScars.splice(index, 1);
+        this._disposeGroup(mark);
+        GameState.groundScars = (GameState.groundScars || []).filter(point =>
+          Math.hypot(point[0] - mark.position.x, point[1] - mark.position.z) > 0.8);
+      }
+
+      _spawnCityScar(x, z, restored = false) {
+        const limit = this.app.world.worldLimit - 10;
+        x = clamp(x, -limit, limit); z = clamp(z, -limit, limit);
+        if (this.roadScars.some(mark => Math.hypot(mark.position.x - x, mark.position.z - z) < 7)) return;
+        const rand = mulberry32(((Math.round(x * 131) * 73856093) ^
+          (Math.round(z * 137) * 19349663)) >>> 0);
         const mark = new THREE.Group();
-        const dark = new THREE.MeshBasicMaterial({ color: 0x1c1917, depthWrite: false });
-        const embers = new THREE.MeshBasicMaterial({ color: 0xfb923c });
-        for (let i = 0; i < 3; i++) {
-          const length = 5 + Math.random() * 6;
-          const line = new THREE.Mesh(new THREE.BoxGeometry(length, 0.03, 0.25), i === 0 ? embers : dark);
-          line.position.set((Math.random() - 0.5) * 3, 0.12 + i * 0.001, (Math.random() - 0.5) * 3);
-          line.rotation.y = Math.random() * Math.PI;
+        const radius = 3.7 + rand() * 1.3;
+        const center = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.72, 18),
+          new THREE.MeshBasicMaterial({ color: 0x18151a, depthWrite: false }));
+        center.rotation.x = -Math.PI / 2; center.position.y = 0.052;
+        mark.add(center);
+        const rim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.7, radius, 18),
+          this.M(0x42342c, { side: THREE.DoubleSide, flatShading: true }));
+        rim.rotation.x = -Math.PI / 2; rim.position.y = 0.065;
+        mark.add(rim);
+        const low = isMobileDevice || this.app.qualityIndex === 0 || GameState.qualityPreference === 'hemat';
+        const cracks = low ? 5 : 8;
+        const fracture = new THREE.MeshBasicMaterial({ color: 0x231915, depthWrite: false });
+        const glow = new THREE.MeshBasicMaterial({ color: 0xe55c22, transparent: true, opacity: 0.4, depthWrite: false });
+        for (let i = 0; i < cracks; i++) {
+          const a = i * Math.PI * 2 / cracks + rand() * 0.3;
+          const line = new THREE.Mesh(new THREE.BoxGeometry(radius * (0.65 + rand() * 0.45), 0.025, i % 3 === 0 ? 0.25 : 0.16),
+            i % 4 === 0 ? glow : fracture);
+          line.position.set(Math.cos(a) * radius * 0.55, 0.08, Math.sin(a) * radius * 0.55);
+          line.rotation.y = -a;
           mark.add(line);
         }
-        const limit = this.app.world.worldLimit - 10;
-        mark.position.set(clamp(x, -limit, limit), 0, clamp(z, -limit, limit));
+        const pieces = low ? 8 : 16;
+        const rockGeo = new THREE.TetrahedronGeometry(0.8);
+        const rocks = new THREE.InstancedMesh(rockGeo, this.M(0x63534b, { flatShading: true }), pieces);
+        const transform = new THREE.Object3D();
+        for (let i = 0; i < pieces; i++) {
+          const a = i * Math.PI * 2 / pieces;
+          const dist = radius * (0.78 + rand() * 0.4);
+          transform.position.set(Math.cos(a) * dist, 0.18 + rand() * 0.18, Math.sin(a) * dist);
+          transform.rotation.set(rand(), a, rand());
+          transform.scale.setScalar(0.4 + rand() * 0.75);
+          transform.updateMatrix();
+          rocks.setMatrixAt(i, transform.matrix);
+        }
+        rocks.instanceMatrix.needsUpdate = true;
+        mark.add(rocks);
+        mark.position.set(x, this.world.getGroundHeight(x, z) + 0.015, z);
         this.scene.add(mark);
         this.roadScars.push(mark);
-        if (this.roadScars.length > 24) {
-          const old = this.roadScars.shift();
-          this.scene.remove(old);
-          const materials = new Set();
-          old.children.forEach(mesh => { mesh.geometry.dispose(); materials.add(mesh.material); });
-          materials.forEach(mat => mat.dispose());
+        if (!restored) (GameState.groundScars ||= []).push([x, z]);
+        while (this.roadScars.length > 12) this._removeCityScar(this.roadScars[0]);
+      }
+
+      _monsterDeathEffect(style, position, scale = 1) {
+        const fx = this.app.fx;
+        const center = new THREE.Vector3(position.x, position.y + 1.2 * scale, position.z);
+        const low = isMobileDevice || this.app.qualityIndex === 0 || GameState.qualityPreference === 'hemat';
+        const count = low ? 9 : 19;
+        const color = style === 'ash' ? 0x77717c : style === 'explode' ? 0xfb923c : 0x8b7964;
+        if (fx) {
+          fx.dustPuff(center, low ? 4 : 8, scale * 1.8, color);
+          if (style !== 'ash') fx.impactBurst(center, new THREE.Vector3(0, 1, 0), scale * 1.5);
+          for (let i = 0; i < count; i++) {
+            const a = Math.PI * 2 * i / count;
+            const v = new THREE.Vector3(Math.cos(a) * (1 + Math.random() * 3),
+              1.5 + Math.random() * 3, Math.sin(a) * (1 + Math.random() * 3));
+            fx._spawn('smoke', center, { color, life: style === 'ash' ? 2.4 : 1.3,
+              s0: 0.5 * scale, s1: (style === 'ash' ? 2.7 : 1.4) * scale,
+              opacity: 0.55, vel: v, drag: 1.8 });
+          }
+          if (style === 'explode') fx.screenFlash('251,146,60', 0.35, 360);
         }
+        if (style !== 'ash') {
+          const group = new THREE.Group();
+          const geo = new THREE.TetrahedronGeometry(0.36 * scale);
+          const material = this.M(style === 'explode' ? 0x9a542d : 0x777269, { flatShading: true });
+          const pieces = [];
+          for (let i = 0; i < count; i++) {
+            const angle = i * Math.PI * 2 / count;
+            const mesh = new THREE.Mesh(geo, material);
+            mesh.position.copy(center);
+            mesh.rotation.set(i * 0.4, angle, i * 0.7);
+            group.add(mesh);
+            pieces.push({ mesh,
+              velocity: new THREE.Vector3(Math.cos(angle) * (3 + Math.random() * 6),
+                4 + Math.random() * 6, Math.sin(angle) * (3 + Math.random() * 6)),
+              rotation: 2 + Math.random() * 5 });
+          }
+          this.scene.add(group);
+          this.monsterFragments.push({ group, pieces, t: 0, life: 1.8 });
+          while (this.monsterFragments.length > 4) this._disposeGroup(this.monsterFragments.shift().group);
+        }
+        this.app.sound.playDestruction(style === 'explode', Math.hypot(
+          center.x - this.app.hero.pos.x, center.z - this.app.hero.pos.z));
+      }
+
+      _updateMonsterFragments(dt) {
+        for (let i = this.monsterFragments.length - 1; i >= 0; i--) {
+          const effect = this.monsterFragments[i];
+          effect.t += dt;
+          for (const part of effect.pieces) {
+            part.mesh.position.addScaledVector(part.velocity, dt);
+            part.velocity.y -= 12 * dt;
+            part.mesh.rotation.x += dt * part.rotation;
+            part.mesh.rotation.z += dt * part.rotation * 0.7;
+            part.mesh.scale.setScalar(Math.max(0.001, 1 - effect.t / effect.life));
+          }
+          if (effect.t >= effect.life) {
+            this._disposeGroup(effect.group);
+            this.monsterFragments.splice(i, 1);
+          }
+        }
+      }
+
+      _spawnEarthMinion() {
+        const hero = this.app.hero;
+        if (!hero || GameState.currentBuilding || hero.pos.y > 5 || this.earthMinions.length >=
+            (isMobileDevice || this.app.qualityIndex === 0 || GameState.qualityPreference === 'hemat' ? 2 : 3)) return false;
+        const forest = this.active && !this.cityRampage;
+        let x, z, valid = false;
+        for (let attempt = 0; attempt < 10; attempt++) {
+          const angle = Math.random() * Math.PI * 2, dist = 10 + Math.random() * 9;
+          x = hero.pos.x + Math.cos(angle) * dist;
+          z = hero.pos.z + Math.sin(angle) * dist;
+          if (forest ? Math.hypot(x - this.AX, z - this.AZ) > this.R - 8 :
+              Math.max(Math.abs(x), Math.abs(z)) > this.world.worldLimit - 12) continue;
+          if (this.world.isCircleBlocked(x, z, 1.5) || this.world.getBuildingAt(x, z) ||
+              this.earthMinions.some(m => Math.hypot(m.pos.x - x, m.pos.z - z) < 9)) continue;
+          valid = true;
+          break;
+        }
+        if (!valid) return false;
+        const kind = Math.random() < 0.5 ? 'golem' : 'burrower';
+        const rock = this.M(kind === 'golem' ? 0x675b4a : 0x70452e, { flatShading: true });
+        const dark = this.M(0x302b28, { flatShading: true });
+        const eye = new THREE.MeshBasicMaterial({ color: kind === 'golem' ? 0xf97316 : 0x6ee7b7 });
+        const root = new THREE.Group();
+        const body = new THREE.Group(); root.add(body);
+        const add = (geometry, material, px, py, pz, sx = 1, sy = 1, sz = 1) => {
+          const part = new THREE.Mesh(geometry, material);
+          part.position.set(px, py, pz); part.scale.set(sx, sy, sz);
+          part.castShadow = !isMobileDevice && this.app.qualityIndex > 0; body.add(part);
+          return part;
+        };
+        if (kind === 'golem') {
+          add(new THREE.DodecahedronGeometry(1.18, 0), rock, 0, 2.3, 0, 1.3, 1.35, 0.92);
+          add(new THREE.DodecahedronGeometry(0.7, 0), dark, 0, 4.1, 0.12);
+          for (const side of [-1, 1]) {
+            add(new THREE.DodecahedronGeometry(0.65, 0), rock, side * 1.7, 2.2, 0.1, 0.88, 1.4, 0.8);
+            add(new THREE.BoxGeometry(0.75, 1.5, 0.85), dark, side * 0.72, 0.8, 0);
+            add(new THREE.BoxGeometry(0.32, 0.22, 0.17), eye, side * 0.31, 4.24, 0.65);
+          }
+        } else {
+          add(new THREE.CylinderGeometry(0.88, 1.45, 3.5, 7), rock, 0, 2.0, 0);
+          add(new THREE.IcosahedronGeometry(1.1, 0), dark, 0, 3.8, 0.65, 1.0, 0.8, 1.15);
+          for (let i = 0; i < 6; i++) {
+            const angle = i / 6 * Math.PI * 2;
+            add(new THREE.ConeGeometry(0.33, 1.6, 5), rock,
+              Math.sin(angle) * 1.05, 1.65, Math.cos(angle) * 1.05, 1, 1, 1).rotation.z = angle * 0.4;
+          }
+          for (const side of [-1, 1]) {
+            add(new THREE.BoxGeometry(0.26, 0.24, 0.15), eye, side * 0.43, 3.96, 1.50);
+          }
+        }
+        const ground = this.world.getGroundHeight(x, z);
+        root.position.set(x, ground - 4.5, z);
+        this.scene.add(root);
+        const minion = { kind, root, body, pos: new THREE.Vector3(x, ground, z),
+          hp: kind === 'golem' ? 110 : 75, emerge: 0, attackCd: 1.6,
+          age: 0, speed: kind === 'golem' ? 2.1 : 3.1 };
+        this.earthMinions.push(minion);
+        if (this.cityRampage) this._spawnCityScar(x, z);
+        this._ring(x, z, 7, 10, 0, 0, kind === 'golem' ? 0xf97316 : 0x65a30d);
+        if (this.app.fx) this.app.fx.dustPuff(new THREE.Vector3(x, ground + 0.3, z),
+          isMobileDevice || this.app.qualityIndex === 0 ? 3 : 7, 2.5, 0x8b7355);
+        this.app.sound.playDestruction(false, Math.hypot(x - hero.pos.x, z - hero.pos.z));
+        if (!this.earthHinted) {
+          this.earthHinted = true;
+          showToast('TANAH BERGETAR! Golem Batu dan Penggali Tanah keluar dari bawah bumi!', 'alert');
+        }
+        return true;
+      }
+
+      _clearEarthMinions() {
+        for (const minion of this.earthMinions) this._disposeGroup(minion.root);
+        this.earthMinions.length = 0;
+      }
+
+      _hitEarthMinion(hero, forward, range, damage, ranged = false) {
+        let target = null, nearest = Infinity;
+        for (const minion of this.earthMinions) {
+          if (minion.emerge < 0.65) continue;
+          const dx = minion.pos.x - hero.pos.x, dz = minion.pos.z - hero.pos.z;
+          const distance = Math.hypot(dx, dz);
+          if (distance > range + 1.2 || distance >= nearest) continue;
+          if ((dx * forward.x + dz * forward.z) / (distance || 1) < (ranged ? 0.9 : 0.25)) continue;
+          nearest = distance; target = minion;
+        }
+        if (!target) return false;
+        target.hp -= damage;
+        hero.sound.playHitImpact(damage >= 30);
+        if (hero.fx) {
+          const hit = target.pos.clone(); hit.y += 2.4;
+          hero.fx.impactBurst(hit, forward, 0.9);
+          hero.fx.floatText(hit.clone().setY(hit.y + 0.5), '-' + damage, '#fcd34d', 0.8);
+        }
+        if (target.hp <= 0) {
+          this._monsterDeathEffect(target.kind === 'golem' ? 'shatter' : 'explode', target.pos, 1.1);
+          this.earthMinions.splice(this.earthMinions.indexOf(target), 1);
+          this._disposeGroup(target.root);
+        } else {
+          target.body.rotation.z = (Math.random() - 0.5) * 0.28;
+          this.app.sound.playMonsterPain(false);
+        }
+        return true;
+      }
+
+      _updateEarthMinions(dt) {
+        const b = this.boss, fighting = (this.active || this.cityRampage) && b && b.state !== 'dead';
+        if (fighting && !this.chapterScene) {
+          this.minionTimer -= dt;
+          if (this.minionTimer <= 0) {
+            this.minionTimer = 15 + Math.random() * 9;
+            if (b.state === 'chase') this._spawnEarthMinion();
+          }
+        }
+        const hero = this.app.hero;
+        for (const minion of this.earthMinions) {
+          minion.age += dt;
+          minion.attackCd -= dt;
+          if (minion.emerge < 1) {
+            minion.emerge = Math.min(1, minion.emerge + dt * 0.76);
+            minion.root.position.y = minion.pos.y - 4.5 * (1 - minion.emerge);
+            minion.body.rotation.z = Math.sin(minion.age * 13) * 0.12;
+            continue;
+          }
+          minion.body.rotation.z *= Math.max(0, 1 - dt * 8);
+          const dx = hero.pos.x - minion.pos.x, dz = hero.pos.z - minion.pos.z;
+          const dist = Math.hypot(dx, dz) || 0.001;
+          minion.root.rotation.y = Math.atan2(dx, dz);
+          if (dist > 2.4 && dist < 65) {
+            const nx = minion.pos.x + dx / dist * dt * minion.speed;
+            const nz = minion.pos.z + dz / dist * dt * minion.speed;
+            if (!this.world.isCircleBlocked(nx, nz, 1.2) && !this.world.getBuildingAt(nx, nz)) {
+              minion.pos.x = nx; minion.pos.z = nz;
+            }
+          }
+          minion.pos.y = this.world.getGroundHeight(minion.pos.x, minion.pos.z);
+          minion.root.position.copy(minion.pos);
+          minion.body.position.y = Math.sin(minion.age * 7) * 0.10;
+          if (dist < 2.9 && minion.attackCd <= 0 && hero.pos.y < 4 && !GameState.inVehicle) {
+            minion.attackCd = minion.kind === 'golem' ? 2.3 : 1.6;
+            this._hurt(minion.kind === 'golem' ? 13 : 8, minion.pos.x, minion.pos.z);
+          }
+        }
+      }
+
+      _extinguishRuins() {
+        for (const fire of this.ruinFires) {
+          const geos = new Set(), mats = new Set();
+          for (const part of [fire.outer, fire.inner, fire.smoke]) {
+            this.scene.remove(part);
+            geos.add(part.geometry);
+            mats.add(part.material);
+          }
+          geos.forEach(geo => geo.dispose());
+          mats.forEach(mat => mat.dispose());
+        }
+        this.ruinFires.length = 0;
+      }
+
+      _nextRepairJob() {
+        const jobs = [];
+        for (const mark of this.world.brokenRoads) {
+          jobs.push({ kind: 'road', target: mark, x: mark.x, z: mark.z, duration: 5.0 });
+        }
+        for (const target of this.world.destructionTargets) {
+          if (target.collapsed || target.damage > 0) {
+            jobs.push({ kind: 'landmark', target, x: target.x, z: target.z,
+              duration: target.collapsed ? 8 : 4.5 });
+          }
+        }
+        for (const mark of this.roadScars) {
+          jobs.push({ kind: 'scar', target: mark, x: mark.position.x, z: mark.position.z, duration: 2.5 });
+        }
+        if (!jobs.length) return null;
+        const hero = this.app.hero.pos;
+        jobs.sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) -
+          Math.hypot(b.x - hero.x, b.z - hero.z));
+        return jobs[0];
+      }
+
+      _startCityRepair() {
+        if (GameState.invasionChapter !== 'defended' || this.repairCrew || this.repairFinished) return;
+        this._extinguishRuins();
+        if (!this._nextRepairJob()) { this.repairFinished = true; return; }
+        const workers = [];
+        for (let i = 0; i < 2; i++) {
+          const rig = CharacterRigFactory.createRig({ hair: 'hair_cap', top: 'top_kaos',
+            pants: 'pants_jeans', shirtColor: i ? '#f59e0b' : '#fde047',
+            pantsColor: '#334155', shoesColor: '#111827', skinColor: '#bf8a64' });
+          rig.root.scale.setScalar(0.94);
+          this.scene.add(rig.root);
+          workers.push(rig);
+        }
+        const cones = new THREE.Group();
+        const coneMat = this.M(0xf97316);
+        for (const side of [-1, 1]) {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.88, 6), coneMat);
+          cone.position.set(side * 2.8, 0.44, 2.7);
+          cones.add(cone);
+        }
+        this.scene.add(cones);
+        this.repairCrew = { workers, cones, job: null, elapsed: 0, soundIn: 0, count: 0 };
+        showToast('MONSTER KALAH! Warga dan petugas mulai memperbaiki jalan serta bangunan yang rusak.', 'shield');
+      }
+
+      _updateCityRepair(dt) {
+        const crew = this.repairCrew;
+        if (!crew) return;
+        if (!crew.job) {
+          crew.job = this._nextRepairJob();
+          crew.elapsed = 0;
+          if (!crew.job) {
+            for (const rig of crew.workers) this._disposeGroup(rig.root);
+            this._disposeGroup(crew.cones);
+            this.repairCrew = null;
+            this.repairFinished = true;
+            this.app.progress?.save();
+            showToast('KERJA BAKTI SELESAI! Jalan, tanah, dan fasilitas kota pulih kembali.', 'trophy');
+            return;
+          }
+          if (crew.job.kind === 'landmark' && crew.job.target.collapsed) crew.job.target.collapseTime = 1;
+        }
+        const job = crew.job;
+        crew.elapsed += dt;
+        const progress = clamp(crew.elapsed / job.duration, 0, 1);
+        const front = job.kind === 'landmark' ? job.target.d * 0.5 + 2.3 : 2.5;
+        const hero = this.app.hero.pos;
+        const visible = !this.chapterScene && Math.hypot(hero.x - job.x, hero.z - job.z) < 120;
+        for (let i = 0; i < crew.workers.length; i++) {
+          const rig = crew.workers[i], x = job.x + (i ? 2.1 : -2.1), z = job.z + front;
+          rig.root.visible = visible;
+          if (!visible) continue;
+          rig.root.position.set(x, this.world.getGroundHeight(x, z), z);
+          rig.root.rotation.y = Math.PI;
+          const tap = Math.sin(this.t * 9 + i * 1.1);
+          LifePoses.apply(rig, { ls: [-1.7 + tap * 0.45, 0, -0.22],
+            rs: [-1.9 - tap * 0.45, 0, 0.22], le: -0.8, re: -0.9, tx: 0.22 });
+        }
+        crew.cones.visible = visible;
+        crew.cones.position.set(job.x, this.world.getGroundHeight(job.x, job.z), job.z + front);
+        if (job.kind === 'landmark' && job.target.collapsed) {
+          this.world._setCollapsePose(job.target, 1 - progress);
+        } else if (job.kind === 'scar' || job.kind === 'road') {
+          const mesh = job.kind === 'scar' ? job.target : job.target.group;
+          if (mesh) mesh.scale.setScalar(Math.max(0.02, 1 - progress * 0.98));
+        }
+        crew.soundIn -= dt;
+        if (visible && crew.soundIn <= 0 && this.app.fx) {
+          crew.soundIn = 1.1;
+          this.app.fx.dustPuff(new THREE.Vector3(job.x, 0.8, job.z), 2, 0.5, 0x94a3b8);
+        }
+        if (progress < 1) return;
+        if (job.kind === 'road') this.world.repairRoad(job.target);
+        else if (job.kind === 'landmark') this.world.repairLandmark(job.target);
+        else this._removeCityScar(job.target);
+        crew.count++;
+        crew.job = null;
+        this.app.progress?.save();
       }
 
       _breachCity() {
@@ -15339,6 +15801,7 @@
         GameState.invasionChapter = 'city';
         this.cityRampage = true;
         this.cityRageTimer = 3;
+        this.minionTimer = 5;
         this.cool = 5;
         GameState.currentBuilding = null;
         hero.pos.set(this.EX + 14, this.world.getGroundHeight(this.EX + 14, this.EZ - 8), this.EZ - 8);
@@ -15580,7 +16043,7 @@
         this.scene.add(m); this.boss.tele.push(m); return m;
       }
 
-      _clearTele() { const b = this.boss; b.tele.forEach(t => this.scene.remove(t)); b.tele = []; }
+      _clearTele() { const b = this.boss; if (!b) return; b.tele.forEach(t => this._disposeGroup(t)); b.tele = []; }
 
       _hurt(dmg, srcX, srcZ) {
         const app = this.app, hero = app.hero, fx = app.fx;
@@ -15603,6 +16066,10 @@
 
       // ----- serangan Hero ke boss -----
       bossMelee(hero, fwd, reach, combo, move = null) {
+        const minionDamage = Math.round((GameState.equipped.gloves ? 28 : 18) *
+          GameStats.dmgMult() * (move?.damage || [0, 1, 1.2, 1.45, 1.8][combo]) *
+          (hero.power?.damageFactor || 1));
+        if (this._hitEarthMinion(hero, fwd, reach, minionDamage)) return true;
         const b = this.boss; if ((!this.active && !this.cityRampage) || !b || b.state === 'dead') return false;
         const dx = b.pos.x - hero.pos.x, dz = b.pos.z - hero.pos.z, d = Math.hypot(dx, dz);
         if (d - 3.2 * b.sizeMult > reach + 0.5) return false;
@@ -15626,6 +16093,7 @@
       }
 
       bossShot(hero, fwd) {
+        if (this._hitEarthMinion(hero, fwd, 34, Math.round(32 * GameStats.dmgMult()), true)) return true;
         const b = this.boss; if ((!this.active && !this.cityRampage) || !b || b.state === 'dead') return false;
         const dx = b.pos.x - hero.pos.x, dz = b.pos.z - hero.pos.z, d = Math.hypot(dx, dz);
         if (d > 34 + b.sizeMult * 2 || (dx * fwd.x + dz * fwd.z) / (d || 1) < 0.9) return false;
@@ -15653,7 +16121,10 @@
       _die() {
         const b = this.boss, app = this.app;
         b.state = 'dead'; b.dead = 0; this._clearTele();
-        this.rings.forEach(r => this.scene.remove(r.mesh)); this.rings = [];
+        b.deathStyle = b.lunar ? 'ash' : b.level % 2 ? 'shatter' : 'explode';
+        this._monsterDeathEffect(b.deathStyle, b.pos, b.lunar ? 3 : 1.8);
+        this._clearEarthMinions();
+        this.rings.forEach(r => this._disposeGroup(r.mesh)); this.rings = [];
         const first = (GameState.bossKills || 0) === 0;
         if (!b.lunar) {
           GameState.bossKills = (GameState.bossKills || 0) + 1;
@@ -15661,7 +16132,10 @@
             GameState.cityVictories = Math.min(3, GameState.cityVictories + 1);
             if (GameState.cityVictories === 3) GameState.invasionChapter = 'celebration';
           }
-        } else GameState.invasionChapter = 'defended';
+        } else {
+          GameState.invasionChapter = 'defended';
+          this._startCityRepair();
+        }
         const reward = b.lunar ? 1250000 : GameState.invasionChapter === 'celebration' ? 750000 : first ? 500000 : 150000;
         const foundPill = !GameState.jurus.forest && GameState.jurus.pills === 0;
         if (foundPill) GameState.jurus.pills++;
@@ -15746,6 +16220,9 @@
         this.t += dt; this.cool = Math.max(0, this.cool - dt);
         const app = this.app, hero = app.hero;
         if (!this.chapterRestored) this._restoreChapter();
+        this._updateMonsterFragments(dt);
+        this._updateEarthMinions(dt);
+        this._updateCityRepair(dt);
         this._updateRuinFires(dt);
         if (this.chapterScene) { this._updateChapterScene(dt); return; }
         // animasi gerbang
@@ -15780,7 +16257,7 @@
           if (r.delay > 0) { r.delay -= dt; continue; }
           r.mesh.visible = true; r.r += r.speed * dt; r.mesh.scale.setScalar(Math.max(0.01, r.r)); r.mesh.material.opacity = 0.8 * (1 - r.r / r.max);
           if (r.dmg > 0 && !r.hit && Math.abs(Math.hypot(hero.pos.x - r.x, hero.pos.z - r.z) - r.r) < 1.3 && hero.pos.y < 0.9) { r.hit = true; this._hurt(r.dmg, r.x, r.z); }
-          if (r.r >= r.max) { this.scene.remove(r.mesh); this.rings.splice(i, 1); }
+          if (r.r >= r.max) { this._disposeGroup(r.mesh); this.rings.splice(i, 1); }
         }
       }
 
@@ -15885,8 +16362,15 @@
             break;
           case 'dead': {
             if (b.victim) this._finishGrab(b, false);
-            b.dead += dt; b.root.rotation.x = -Math.min(1.45, b.dead * 0.9);
-            if (b.dead > 4) b.root.position.y = -(b.dead - 4) * 1.2;
+            b.dead += dt;
+            if (b.deathStyle === 'ash') {
+              b.root.rotation.y += dt * 1.2;
+              b.root.scale.setScalar(b.targetScale * Math.max(0.005, 1 - b.dead / 6));
+              b.root.position.y = -(b.dead * 0.3);
+            } else {
+              b.root.rotation.x = -Math.min(1.45, b.dead * 0.9);
+              if (b.dead > 4) b.root.position.y = -(b.dead - 4) * 1.2;
+            }
             if (b.dead > 7) {
               if (b.lunar || GameState.invasionChapter === 'celebration') this._celebrateCity(b.lunar);
               else if (this.cityRampage) this._respawnCityBoss();
