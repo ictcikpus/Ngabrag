@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'learning-arena-20261130';
+const release = 'hero-store-economy-20261130';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -16,6 +16,8 @@ const files = new Set([
   './reading.css',
   './learning-arena.js',
   './learning-arena.css',
+  './combat-elements.js',
+  './hero-style-catalog.js',
   './firebase-config.js',
   './manifest.webmanifest',
   './vendor/three-r128.min.js',

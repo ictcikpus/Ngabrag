@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="learning-arena-20261130">
+  <meta name="ngabrag-release" content="hero-store-economy-20261130">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -16,6 +16,8 @@
   <script src="./vendor/tailwind.min.js"></script>
   <script src="./vendor/three-r128.min.js"></script>
   <script src="./narrative.js"></script>
+  <script src="./combat-elements.js"></script>
+  <script src="./hero-style-catalog.js"></script>
   <script src="./learning-arena.js"></script>
   <script defer src="./reading.js"></script>
   <style>
@@ -253,6 +255,46 @@
       background: linear-gradient(145deg, rgba(16, 185, 129, 0.42), rgba(5, 150, 105, 0.32));
       border-color: rgba(52, 211, 153, 0.85);
       box-shadow: 0 0 16px rgba(16, 185, 129, 0.35);
+    }
+    /* Kontrol jurus lanjutan tetap berada di dock kanan, bukan di depan hero. */
+    .dock-btn .dock-hold-hint {
+      position: absolute; top: 3px; left: 4px; max-width: 48px;
+      font-size: 7px; line-height: 1.1; font-weight: 900; color: #67e8f9;
+      letter-spacing: 0.02em; pointer-events: none;
+    }
+    .dock-btn .dock-hold-hint[hidden] { display: none !important; }
+    #slot-bot1-combo { position: absolute; top: 3px; left: 4px; font-size: 7px;
+      font-weight: 900; color: #fde68a; letter-spacing: .01em; pointer-events: none; }
+    #slot-bot1-combo[hidden] { display: none !important; }
+    .dock-btn.is-long-pressed { border-color: #67e8f9 !important; background: rgba(8, 145, 178, .42) !important; }
+    #hud-jurus-actions { max-width: min(250px, 70vw); }
+    #hud-jurus-actions > button { font-size: 10px !important; padding: 5px 8px !important; white-space: nowrap; }
+    #toast-banner {
+      top: clamp(138px, 29vh, 205px) !important; left: auto !important;
+      right: max(10px, env(safe-area-inset-right)) !important; transform: none !important;
+      width: auto; max-width: min(255px, 31vw) !important;
+      border-radius: 13px !important; padding: 7px 10px !important;
+      font-size: 11px !important; line-height: 1.35; font-weight: 750 !important;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, .26) !important;
+      backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
+      pointer-events: none;
+    }
+    #toast-text { white-space: normal !important; overflow-wrap: anywhere; display: -webkit-box;
+      -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+    #bottom-center-hud { left: 0 !important; width: 100% !important; max-width: 100vw !important; transform: none !important; }
+    #context-prompt, #hud-power-guide {
+      position: fixed; left: auto !important; right: max(10px, env(safe-area-inset-right));
+      bottom: clamp(165px, 31vh, 244px); max-width: min(240px, 32vw);
+      transform: none !important; box-shadow: 0 4px 14px #0005;
+    }
+    #context-prompt-text { line-height: 1.3; }
+    @media (max-width: 600px) and (orientation: portrait) {
+      #toast-banner { top: 116px !important; right: 8px !important; max-width: min(188px, 52vw) !important; font-size: 10px !important; }
+      #context-prompt, #hud-power-guide { max-width: min(200px, 56vw); bottom: 165px; }
+    }
+    @media (max-height: 450px) and (orientation: landscape) {
+      #toast-banner { top: 157px !important; max-width: min(210px, 27vw) !important; }
+      #context-prompt, #hud-power-guide { bottom: 145px; }
     }
     .key-badge {
       position: absolute;
@@ -560,7 +602,7 @@
             </div>
             <div class="flex items-center gap-1" style="margin-top:2px" title="Dompet">
               <span data-icon="wallet" data-icon-class="w-2.5 h-2.5 text-emerald-400"></span>
-              <span id="hud-cash" class="font-black text-emerald-400 truncate" style="font-size:9.5px;line-height:1.1">Rp 1.250.000</span>
+              <span id="hud-cash" class="font-black text-emerald-400 truncate" style="font-size:9.5px;line-height:1.1">Rp 300.000</span>
             </div>
           </div>
           <button id="btn-hud-menu" type="button" title="Menu: Toko, Ransel, Misi, Statistik" class="glass-pill shrink-0 flex items-center justify-center text-amber-300" style="width:1.9rem;height:1.9rem;border-radius:.65rem">
@@ -632,10 +674,16 @@
           <span class="shrink-0 text-emerald-400" data-icon="backpack" data-icon-class="w-3.5 h-3.5"></span>
           <span id="hud-gear-text" class="truncate">Tangan Kosong</span>
         </button>
+        <!-- Tombol desktop: tetap terlihat di sisi kanan, tersembunyi bila dock sentuh aktif. -->
+        <div id="hud-jurus-actions" class="hidden pointer-events-auto flex flex-wrap justify-end items-center gap-1.5">
+          <button id="btn-use-jurus" type="button" class="glass-pill rounded-xl px-2 py-1 text-xs font-bold text-cyan-100" title="Gunakan jurus [X]">Jurus [X]</button>
+          <button id="btn-use-petir" type="button" class="hidden glass-pill rounded-xl px-2 py-1 text-xs font-bold text-cyan-200" title="Aktifkan Mode Petir [V]">Petir [V]</button>
+          <button id="btn-fly-jurus" type="button" class="hidden glass-pill rounded-xl px-2 py-1 text-xs font-bold text-sky-100" title="Terbang atau mendarat [Y]">Terbang [Y]</button>
+        </div>
       </div>
     </div>
 
-    <!-- Center Toast Banner -->
+    <!-- Notifikasi ringkas di sisi layar, tidak menutupi hero. -->
     <div id="toast-banner" class="hidden fixed top-28 sm:top-24 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-full px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-sm font-extrabold text-amber-300 border border-amber-400/40 max-w-[92vw] shadow-xl flex items-center gap-2">
       <span id="toast-icon" class="shrink-0 text-amber-400"></span>
       <span id="toast-text" class="truncate"></span>
@@ -650,12 +698,6 @@
       </button>
 
       <button id="hud-power-guide" type="button" hidden class="pointer-events-auto glass-pill rounded-xl border border-cyan-400/40 px-3 py-1.5 text-xs font-bold text-cyan-100" aria-label="Hentikan petunjuk arah"></button>
-      <div id="hud-jurus-actions" class="hidden pointer-events-auto flex items-center gap-1.5">
-        <button id="btn-use-jurus" type="button" class="glass-pill rounded-xl px-3 py-2 text-xs font-bold text-cyan-100" title="Gunakan jurus [X]">Jurus [X]</button>
-        <button id="btn-use-petir" type="button" class="hidden glass-pill rounded-xl px-3 py-2 text-xs font-bold text-cyan-200" title="Aktifkan Mode Petir [V]">Petir [V]</button>
-        <button id="btn-fly-jurus" type="button" class="hidden glass-pill rounded-xl px-3 py-2 text-xs font-bold text-sky-100" title="Terbang atau mendarat [Y]">Terbang [Y]</button>
-      </div>
-
       <!-- Vehicle Speedo & Radio -->
       <div id="hud-speedo" class="hidden pointer-events-auto glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5 sm:gap-3 border border-amber-400/35">
         <div>
@@ -685,18 +727,21 @@
       <!-- Right Unified 2x3 Gamepad Dock -->
       <div class="gamepad-dock pointer-events-auto flex flex-col gap-1.5 sm:gap-2 shrink-0">
         <div class="flex items-center gap-1.5 sm:gap-2">
-          <button id="touch-btn-slot-top1" type="button" class="dock-btn">
+          <button id="touch-btn-slot-top1" type="button" class="dock-btn" title="Ketuk: Guling | Tahan: Jurus" aria-label="Guling; tahan untuk Jurus jika sudah terbuka">
             <span id="slot-top1-key" class="key-badge">Q</span>
+            <span id="slot-top1-hold" class="dock-hold-hint" hidden>TAHAN X</span>
             <span id="slot-top1-icon" class="leading-none text-amber-300" data-icon="roll" data-icon-class="w-5 h-5"></span>
             <span id="slot-top1-label" class="text-[8px] sm:text-[9px] font-extrabold tracking-wide">GULING</span>
           </button>
-          <button id="touch-btn-slot-top2" type="button" class="dock-btn">
+          <button id="touch-btn-slot-top2" type="button" class="dock-btn" title="Ketuk: Jongkok | Tahan: Petir" aria-label="Jongkok; tahan untuk Petir jika sudah terbuka">
             <span id="slot-top2-key" class="key-badge">Z</span>
+            <span id="slot-top2-hold" class="dock-hold-hint" hidden>TAHAN V</span>
             <span id="slot-top2-icon" class="leading-none text-sky-300" data-icon="crouch" data-icon-class="w-5 h-5"></span>
             <span id="slot-top2-label" class="text-[8px] sm:text-[9px] font-extrabold tracking-wide">JONGKOK</span>
           </button>
-          <button id="touch-btn-slot-top3" type="button" class="dock-btn">
+          <button id="touch-btn-slot-top3" type="button" class="dock-btn" title="Ketuk: Interaksi | Tahan: Terbang" aria-label="Interaksi; tahan untuk Terbang jika sudah terbuka">
             <span id="slot-top3-key" class="key-badge">E</span>
+            <span id="slot-top3-hold" class="dock-hold-hint" hidden>TAHAN Y</span>
             <span id="slot-top3-icon" class="leading-none text-emerald-300" data-icon="wave" data-icon-class="w-5 h-5"></span>
             <span id="slot-top3-label" class="text-[8px] sm:text-[9px] font-extrabold tracking-wide">GAYA</span>
           </button>
@@ -704,6 +749,7 @@
         <div class="flex items-center gap-1.5 sm:gap-2">
           <button id="touch-btn-slot-bot1" type="button" class="dock-btn btn-primary-action">
             <span id="slot-bot1-key" class="key-badge">F</span>
+            <span id="slot-bot1-combo" hidden>0/3</span>
             <span id="slot-bot1-icon" class="leading-none text-amber-300" data-icon="punch" data-icon-class="w-5 h-5"></span>
             <span id="slot-bot1-label" class="text-[8px] sm:text-[9px] font-extrabold tracking-wide">PUKUL</span>
           </button>
@@ -750,6 +796,7 @@
             <button id="btn-prev-side" type="button" class="flex-1 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">Samping</button>
             <button id="btn-prev-back" type="button" class="flex-1 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">Belakang</button>
           </div>
+          <div id="custom-physique-summary" class="w-full mt-3 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-100" aria-live="polite"></div>
         </div>
 
         <!-- Right: Customization Controls -->
@@ -895,9 +942,16 @@
       </div>
       <button id="guide-latihan" type="button" class="mb-3 w-full rounded-xl border border-cyan-300/30 px-2 py-2 text-left text-xs font-bold text-cyan-100">Latihan Jurus di Samsak</button>
       <div id="jurus-options" class="grid gap-2"></div>
+      <h3 class="mt-4 mb-1 text-xs font-black text-amber-100">🥋 Pilih Gaya Bertarung</h3>
+      <p class="mb-2 text-[11px] text-slate-300">Gratis dan bisa diganti kapan saja. Setiap aliran memengaruhi tempo, jangkauan dan tenaga serangan.</p>
+      <div id="jurus-combat-styles" class="grid grid-cols-2 gap-2" role="group" aria-label="Pilih gaya bertarung"></div>
+      <h3 class="mt-4 mb-1 text-xs font-black text-cyan-100">🌈 Pilih Elemen Kekuatan</h3>
+      <p class="mb-2 text-[11px] text-slate-300">Semua elemen terbuka bersamaan dengan Mode Petir. Pilihan tersimpan dan digunakan untuk jurus serta mode khusus.</p>
+      <div id="jurus-elements" class="grid grid-cols-2 gap-2" role="group" aria-label="Pilih elemen kekuatan"></div>
       <button id="btn-consume-pil-kuat" type="button" class="hidden mt-3 w-full rounded-xl bg-cyan-200 px-3 py-2.5 text-sm font-black text-slate-950"></button>
       <p id="jurus-petir-info" class="mt-3 text-xs text-cyan-200"></p>
       <p id="jurus-flight-info" class="mt-2 text-xs text-sky-200"></p>
+      <p class="mt-3 rounded-xl border border-cyan-500/25 bg-cyan-900/20 p-2 text-[11px] leading-relaxed text-cyan-100">📱 <strong>Kontrol HP:</strong> Tekan PUKUL empat kali beruntun—pukulan terakhir otomatis menjadi jurus jika siap. Tahan GULING untuk jurus manual, JONGKOK untuk mode elemen, GAYA untuk terbang. PC: F / X / V / Y.</p>
     </div>
   </div>
 
@@ -909,7 +963,7 @@
             <span data-icon="store" data-icon-class="w-5 h-5 text-amber-400"></span>
             <span>TOKO, KULINER & SHOWROOM PANTURA</span>
           </h2>
-          <p class="text-[11px] sm:text-xs text-slate-300">Beli makanan & minuman langsung santap atau simpan bekal & perlengkapan di Ransel!</p>
+          <p class="text-[11px] sm:text-xs text-slate-300">Beli kostum, skin, alat, makanan & perlengkapan. Kostum dibeli sekali dan bisa dipakai ulang.</p>
         </div>
         <div class="flex items-center gap-2">
           <button id="btn-shop-open-ransel" type="button" class="rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-black text-emerald-300 inline-flex items-center gap-1.5">
@@ -918,7 +972,7 @@
           </button>
           <div class="rounded-xl bg-slate-900 border border-amber-400/40 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-sm font-black text-amber-300 inline-flex items-center gap-1.5">
             <span data-icon="wallet" data-icon-class="w-4 h-4 text-emerald-400"></span>
-            <span id="shop-cash-display">Rp 1.250.000</span>
+            <span id="shop-cash-display">Rp 300.000</span>
           </div>
           <button id="btn-close-shop" type="button" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold flex items-center justify-center">
             <span data-icon="close" data-icon-class="w-4 h-4"></span>
@@ -1195,7 +1249,7 @@
       clock: 16.5, dark: 0, bossKills: 0, cityDamage: {}, invasionChapter: 'forest', cityVictories: 0, brokenRoads: [], groundScars: [],
       storyLog: [], epilogue: { missions: 0, games: 0, repaired: false },
       hospitalPending: false,
-      jurus: { training: 0, ibadah: 0, doa: 0, pills: 0, forest: false, selected: null, playedDays: 0, lastPlayDay: null, flightEarned: false },
+      jurus: { training: 0, ibadah: 0, doa: 0, pills: 0, forest: false, selected: null, element: 'listrik', playedDays: 0, lastPlayDay: null, flightEarned: false },
       cameraMode: 0,      // 0: Standard, 1: Wide, 2: Close, 3: First-Person/Hood
       cameraSensitivity: 1.0,
       cameraDistanceMult: 1.0,
@@ -1216,7 +1270,9 @@
       nearestCitizen: null,
       health: 100,
       nitro: 100,
-      cash: 1250000,
+      cash: 300000, // Modal pemain baru; saldo pemain lama dipulihkan dari save.
+      activeOutfit: null,
+      combatStyle: 'tinju',
       radioIndex: 0,
       ownedItems: new Set(['top_kaos']),
       foodInventory: {
@@ -1264,7 +1320,13 @@
     }
 
     let toastTimeout = null;
+    let lastToastText = '';
+    let lastToastTime = 0;
     function showToast(msg, iconName = 'bolt') {
+      const now = performance.now();
+      if (msg === lastToastText && now - lastToastTime < 1500) return;
+      lastToastText = msg;
+      lastToastTime = now;
       const banner = document.getElementById('toast-banner');
       const iconEl = document.getElementById('toast-icon');
       const textEl = document.getElementById('toast-text');
@@ -1275,7 +1337,7 @@
       clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => {
         banner.classList.add('hidden');
-      }, 2800);
+      }, iconName === 'alert' ? 3100 : 2100);
     }
 
     // ==========================================================================
@@ -3416,7 +3478,7 @@
             halo,
             pos: new THREE.Vector3(x, gy + 0.8, z),
             baseY: gy + 1.15,
-            amount: 75000,
+            amount: 6000,
             respawnTimer: 0
           });
         });
@@ -3915,14 +3977,15 @@
         this.isCrouching = false;
         this.emoteTimer = 0;
         this.attackTechnique = null;
-        // 4-hit boxing combo: Jab -> Cross -> Left Hook -> Uppercut finisher
+        // 4-hit combo; tiap aliran bela diri mengubah tempo, jangkauan dan tenaga.
         this.attackCombo = (this.attackCombo % 4) + 1;
         this.comboResetTimer = 1.5;
         const durations = [0, 0.30, 0.34, 0.42, 0.56];
         const lunges = [0, 2.6, 3.4, 2.8, 4.0];
-        this.attackDuration = durations[this.attackCombo];
+        const style = window.NgabragHeroCatalog?.styleById(GameState.combatStyle) || { speed: 1, lunge: 1 };
+        this.attackDuration = durations[this.attackCombo] / style.speed;
         this.attackTimer = this.attackDuration;
-        this.lungeVel = lunges[this.attackCombo];
+        this.lungeVel = lunges[this.attackCombo] * style.lunge;
         this.guardTimer = 1.4;
         this.hitFlourish = 0;
 
@@ -4000,6 +4063,7 @@
           const dir = move.splash ? target.pos.clone().sub(this.pos).setY(0).normalize() : fwd;
           citizens.onHitCitizen(target, dmg, dir, false, move.combo);
           this.power.scorch(target);
+          this.power.elemental?.onHit(target, true);
           if (this.fx) {
             const hit = target.pos.clone().add(new THREE.Vector3(0, 1.35, 0));
             this.fx.impactBurst(hit, dir, 0.9 + move.damage * 0.3);
@@ -4014,20 +4078,22 @@
       _resolveHit(citizens, combo, technique) {
         const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
         if (technique) { this._resolveTechnique(citizens, technique, fwd); return; }
-        const reach = (GameState.equipped.gloves ? 2.6 : 2.15) + 0.3;
+        const style = window.NgabragHeroCatalog?.styleById(GameState.combatStyle) || { reach: 0, damage: 1 };
+        const reach = (GameState.equipped.gloves ? 2.6 : 2.15) + 0.3 + style.reach;
         if (this.forest && this.forest.bossMelee(this, fwd, reach, combo)) return;
         const target = citizens.findInCone(this.pos, fwd, reach, 0.4);
         if (!target) { if (this.life) this.life.tryHitBag(this, combo); return; }
 
         const baseDmg = (GameState.equipped.gloves ? 28 : 18) * GameStats.dmgMult();
         const comboMult = [0, 1.0, 1.2, 1.45, 1.8][combo];
-        const dmg = Math.round(baseDmg * comboMult * (this.power?.damageFactor || 1));
+        const dmg = Math.round(baseDmg * comboMult * style.damage * (this.power?.damageFactor || 1));
         const heavy = combo >= 3 || this.power?.surge > 0;
         const finisher = combo === 4;
 
         this.sound.playHitImpact(heavy, finisher);
         citizens.onHitCitizen(target, dmg, fwd, false, combo);
         this.power?.scorch(target);
+        this.power?.elemental?.onHit(target);
         if (combo >= 2) this.sound.playComboChime(combo - 1);
 
         const hp = target.pos.clone();
@@ -4735,6 +4801,32 @@
             pelvisDrop += 0.15 * ext;
             kneeL += 0.26 * ext;
             kneeR += 0.3 * ext;
+          } else if (GameState.combatStyle === 'taekwondo' && this.attackCombo % 2 === 0) {
+            // Tendangan berputar dari kaki belakang pada pukulan ke-2/ke-4.
+            const kick = Math.sin(p * Math.PI);
+            torsoYaw += 1.13 * kick;
+            hipR -= 1.45 * kick;
+            kneeR += 0.7 * wn;
+            zR -= 0.55 * kick;
+            lsX = -0.85; rsX = -0.72;
+            lsZ = 0.32 * kick; rsZ = -0.42 * kick;
+            leX = reX = -1.5;
+          } else if (GameState.combatStyle === 'silat' && this.attackCombo === 3) {
+            // Sapuan tangan bergantian dengan rotasi pinggang khas silat.
+            torsoYaw -= 0.95 * ext;
+            torsoPitch += 0.2 * ext;
+            lsX = -1.18 - 0.44 * ext;
+            lsY = 0.35 - 0.55 * ext;
+            leX = -1.45 + 1.1 * ext;
+            hipL -= 0.55 * ext;
+            kneeR += 0.35 * ext;
+          } else if (GameState.combatStyle === 'muaythai' && this.attackCombo === 3) {
+            // Serangan siku dekat tubuh.
+            torsoYaw += 0.65 * ext;
+            rsX = -1.55 + 0.35 * ext;
+            rsY = -0.25 + 0.8 * ext;
+            reX = -1.9 + 0.3 * ext;
+            hipR -= 0.2 * ext;
           } else if (this.attackCombo === 1) {
             // Lead Jab: quick straight left, lead foot slides in
             torsoYaw = -ext * 0.24 + wn * 0.1;
@@ -6164,12 +6256,8 @@
           c.atk = null;
           if (this.life && this.life.app.missions) this.life.app.missions.onCitizenKO(c);
           if (tough) {
-            GameState.cash += T.reward;
-            if (this.fx) this.fx.floatText(up, `KO! +${formatRupiah(T.reward)}`, '#fde047', 1.3);
-            showToast(`${c.name} (${T.label}) berhasil kamu kalahkan! Hadiah +${formatRupiah(T.reward)}`, 'trophy');
-            this.sound.playMissionComplete && this.sound.playMissionComplete();
-            if (this.life) this.life.app.updateHUD();
-            GameStats.add('kekuatan', c.tier === 'preman' ? 2 : 1);
+            if (this.fx) this.fx.floatText(up, 'K.O. · Tanpa uang', '#fda4af', 1.3);
+            showToast(`${c.name} (${T.label}) K.O. Memukul orang tidak menghasilkan uang.`, 'alert');
           }
         } else if (tough) {
           c.hostile = 24;
@@ -6209,11 +6297,11 @@
       static get TIERS() {
         return {
           biasa: { hp: 45, kb: 1, scale: 1, label: null },
-          tangguh: { hp: 120, kb: 0.55, scale: 1.04, label: 'TANGGUH', col: '#fbbf24', dmg: 7, speed: 3.5, cd: 1.5, windup: 0.42, block: 0.2, reward: 30000 },
-          jagoan: { hp: 210, kb: 0.3, scale: 1.09, label: 'JAGOAN', col: '#fb923c', dmg: 12, speed: 4.1, cd: 1.15, windup: 0.34, block: 0.35, reward: 90000 },
-          satpol: { hp: 160, kb: 0.4, scale: 1.05, label: 'SATPOL', col: '#60a5fa', dmg: 9, speed: 4.7, cd: 1.1, windup: 0.36, block: 0.25, reward: 10000 },
-          polisi: { hp: 430, kb: 0.1, scale: 1.12, label: 'POLISI', col: '#22d3ee', dmg: 20, speed: 5.3, cd: 0.8, windup: 0.28, block: 0.5, reward: 40000 },
-          preman: { hp: 340, kb: 0.15, scale: 1.18, label: 'PREMAN', col: '#ef4444', dmg: 19, speed: 4.5, cd: 0.95, windup: 0.3, block: 0.45, reward: 220000 }
+          tangguh: { hp: 120, kb: 0.55, scale: 1.04, label: 'TANGGUH', col: '#fbbf24', dmg: 7, speed: 3.5, cd: 1.5, windup: 0.42, block: 0.2 },
+          jagoan: { hp: 210, kb: 0.3, scale: 1.09, label: 'JAGOAN', col: '#fb923c', dmg: 12, speed: 4.1, cd: 1.15, windup: 0.34, block: 0.35 },
+          satpol: { hp: 160, kb: 0.4, scale: 1.05, label: 'SATPOL', col: '#60a5fa', dmg: 9, speed: 4.7, cd: 1.1, windup: 0.36, block: 0.25 },
+          polisi: { hp: 430, kb: 0.1, scale: 1.12, label: 'POLISI', col: '#22d3ee', dmg: 20, speed: 5.3, cd: 0.8, windup: 0.28, block: 0.5 },
+          preman: { hp: 340, kb: 0.15, scale: 1.18, label: 'PREMAN', col: '#ef4444', dmg: 19, speed: 4.5, cd: 0.95, windup: 0.3, block: 0.45 }
         };
       }
 
@@ -7183,34 +7271,62 @@
       }
 
       _bindDockButtons() {
-        const bindHoldOrTap = (id, { onTap, onHoldStart, onHoldEnd }) => {
+        const bindHoldOrTap = (id, { onTap, onHoldStart, onHoldEnd, onLongPress, canLongPress }) => {
           const btn = document.getElementById(id);
           if (!btn) return;
+          let pointerId = null;
+          let holdTimer = null;
+          let tapOnRelease = false;
+          let longFired = false;
           btn.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
-            if (window.ngabragApp?.manualPause || window.ngabragApp?.forest.chapterScene) return;
+            if ((e.button != null && e.button !== 0) || pointerId !== null || !GameState.started ||
+                GameState.paused || window.ngabragApp?.manualPause || window.ngabragApp?.forest.chapterScene) return;
+            pointerId = e.pointerId;
+            longFired = false;
             btn.classList.add('is-pressed');
+            try { btn.setPointerCapture?.(e.pointerId); } catch (_) { /* capture opsional */ }
             if (onHoldStart) onHoldStart();
-            if (onTap) onTap();
+            tapOnRelease = Boolean(onLongPress && (!canLongPress || canLongPress()));
+            if (tapOnRelease) {
+              holdTimer = setTimeout(() => {
+                holdTimer = null;
+                if (pointerId !== e.pointerId) return;
+                longFired = true;
+                btn.classList.add('is-long-pressed');
+                onLongPress();
+                Haptics.buzz(24);
+              }, 520);
+            } else if (onTap) onTap();
           });
-          const end = () => {
+          const end = (e, releaseTap = false) => {
+            if (pointerId === null || (e?.pointerId != null && e.pointerId !== pointerId)) return;
+            const shouldTap = releaseTap && tapOnRelease && !longFired;
+            clearTimeout(holdTimer);
+            holdTimer = null;
+            pointerId = null;
             btn.classList.remove('is-pressed');
+            btn.classList.remove('is-long-pressed');
             if (onHoldEnd) onHoldEnd();
+            if (shouldTap && onTap) onTap();
           };
-          btn.addEventListener('pointerup', end);
-          btn.addEventListener('pointercancel', end);
-          btn.addEventListener('pointerleave', end);
+          btn.addEventListener('pointerup', e => end(e, true));
+          btn.addEventListener('pointercancel', e => end(e));
+          btn.addEventListener('pointerleave', e => end(e));
         };
 
-        // Top 1: Roll (On-Foot) / Exit Vehicle (Driving)
+        // Ketuk: guling. Tahan 520 ms: jurus. Kendaraan tetap keluar dengan satu ketukan.
         bindHoldOrTap('touch-btn-slot-top1', {
           onTap: () => {
             if (GameState.inVehicle) this.cb.onVehicleToggle();
             else this.cb.onRoll();
-          }
+          },
+          canLongPress: () => !GameState.inVehicle && !window.ngabragApp?.learningArena?.active &&
+            Boolean(window.ngabragApp?.power?.selected) && !window.ngabragApp?.power?.flying,
+          onLongPress: () => this.cb.onTechnique()
         });
 
-        // Top 2: Crouch (On-Foot) / Brake (Driving)
+        // Ketuk: jongkok. Tahan: Petir. Saat berkendara, tahan tetap mengerem.
         bindHoldOrTap('touch-btn-slot-top2', {
           onTap: () => {
             if (!GameState.inVehicle) this.cb.onCrouch();
@@ -7220,15 +7336,21 @@
           },
           onHoldEnd: () => {
             this.touchBrake = false;
-          }
+          },
+          canLongPress: () => !GameState.inVehicle && !window.ngabragApp?.learningArena?.active &&
+            Boolean(window.ngabragApp?.power?.surgeUnlocked) && !window.ngabragApp?.power?.flying,
+          onLongPress: () => this.cb.onSurge()
         });
 
-        // Top 3: Context / Enter Vehicle / Emote (On-Foot) / Horn (Driving)
+        // Ketuk: interaksi. Tahan: terbang / mendarat setelah kemampuan terbuka.
         bindHoldOrTap('touch-btn-slot-top3', {
           onTap: () => {
             if (GameState.inVehicle) this.cb.onHorn();
             else this.cb.onContextOrEmote();
-          }
+          },
+          canLongPress: () => !GameState.inVehicle && !window.ngabragApp?.learningArena?.active &&
+            Boolean(window.ngabragApp?.power?.flightUnlocked),
+          onLongPress: () => this.cb.onFlight()
         });
 
         // Bot 1: Punch / Attack (On-Foot) / Nitro (Driving)
@@ -7504,6 +7626,7 @@
             desc: 'Mobil sport mewah dengan akselerasi tinggi.'
           }
         ];
+        this.catalog.push(...(window.NgabragHeroCatalog?.outfits || []));
 
         this._bindModals();
         this._initCustomizerPreview();
@@ -7549,7 +7672,10 @@
             const startName = document.getElementById('start-hero-name');
             if (startName) startName.value = GameState.heroName;
           }
+          const appearanceChanged = Object.keys(this.customAppearance).some(key =>
+            this.customAppearance[key] !== GameState.appearance[key]);
           Object.assign(GameState.appearance, this.customAppearance);
+          if (appearanceChanged) GameState.activeOutfit = null; // Racikan sendiri, bukan lagi satu skin paket.
           Object.assign(GameState.equipped, this.customEquipment);
           CharacterRigFactory.applyAppearance(this.app.hero.rig);
           this.app.extras?.applyPhysique(this.app.hero.rig);
@@ -7559,6 +7685,15 @@
           finishCustomizer();
           showToast('Gaya & Kostum Hero diterapkan!', 'check');
         });
+      }
+
+      _equipOutfit(id) {
+        if (!window.NgabragHeroCatalog?.equipOutfit(GameState, id)) return false;
+        CharacterRigFactory.applyAppearance(this.app.hero.rig);
+        this.app.extras?.applyPhysique(this.app.hero.rig, true);
+        this.app.progress?.save();
+        this.app.updateHUD();
+        return true;
       }
 
       openShop(tab = 'all', filterIds = null) {
@@ -7576,6 +7711,7 @@
         const tabs = [
           { id: 'all', label: 'Semua' },
           { id: 'food', label: 'Kuliner & Minuman' },
+          { id: 'outfit', label: '🎨 Skin & Kostum' },
           { id: 'gear', label: 'Perlengkapan' },
           { id: 'tool', label: 'Alat & Perkakas' },
           { id: 'vehicle', label: 'Showroom Kendaraan' }
@@ -7604,7 +7740,8 @@
           : (this.activeTab === 'all' ? this.catalog.filter(it => it.category !== 'medicine') : this.catalog.filter(it => it.category === this.activeTab));
 
         grid.innerHTML = filtered.map(item => {
-          const isOwned = (item.equipKey || item.category === 'tool') && GameState.ownedItems.has(item.id);
+          const isOwned = (item.equipKey || item.category === 'tool' || item.category === 'outfit') && GameState.ownedItems.has(item.id);
+          const outfitActive = item.category === 'outfit' && GameState.activeOutfit === item.id;
           return `
             <div class="bg-slate-900/85 border border-white/10 rounded-2xl p-3.5 flex flex-col justify-between gap-3">
               <div>
@@ -7633,7 +7770,7 @@
                       ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
                       : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
                   }">
-                    ${isOwned ? 'Sudah Dimiliki (Cek Ransel)' : 'Beli Sekarang'}
+                    ${outfitActive ? '✓ Sedang Dipakai' : (isOwned && item.category === 'outfit' ? 'Pakai Kostum' : (isOwned ? 'Sudah Dimiliki (Cek Ransel)' : 'Beli Sekarang'))}
                   </button>
                 `}
               </div>
@@ -7680,6 +7817,15 @@
           btn.addEventListener('click', () => {
             const it = this.catalog.find(x => x.id === btn.getAttribute('data-buy-item'));
             if (!it) return;
+            if (it.category === 'outfit') {
+              const result = window.NgabragHeroCatalog.buyOutfit(GameState, it.id);
+              if (!result.ok) { showToast(result.reason, 'wallet'); return; }
+              this._equipOutfit(it.id);
+              if (!result.alreadyOwned) this.app.sound.playPickup();
+              showToast(result.alreadyOwned ? `${it.name} dipakai kembali!` : `${it.name} dibeli & dipakai!`, 'shirt');
+              this.renderShop();
+              return;
+            }
             if (it.category === 'tool' && GameState.ownedItems.has(it.id)) {
               showToast('Alat ini sudah kamu miliki!', it.icon);
               return;
@@ -7787,7 +7933,9 @@
         const gearGrid = document.getElementById('ransel-items-grid');
         if (gearGrid) {
           const gears = this.catalog.filter(c => c.category === 'gear' && GameState.ownedItems.has(c.id));
-          if (!gears.length) {
+          const outfits = this.catalog.filter(c => c.category === 'outfit' && GameState.ownedItems.has(c.id));
+          const tools = this.catalog.filter(c => c.category === 'tool' && GameState.ownedItems.has(c.id));
+          if (!gears.length && !outfits.length && !tools.length) {
             gearGrid.innerHTML = `<div class="col-span-full text-xs text-slate-400 bg-slate-900/60 rounded-2xl p-4 border border-white/10">Belum ada perlengkapan tambahan. Kunjungi Toko Pantura!</div>`;
           } else {
             gearGrid.innerHTML = gears.map(g => {
@@ -7805,13 +7953,39 @@
                   </button>
                 </div>
               `;
-            }).join('');
+            }).concat(outfits.map(item => `
+              <div class="bg-slate-900/85 border ${GameState.activeOutfit === item.id ? 'border-emerald-400/50' : 'border-white/10'} rounded-2xl p-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-black text-white truncate">🎨 ${item.name}</div>
+                  <div class="text-[11px] text-slate-400 truncate">Kostum tersimpan · Bisa dipakai kapan saja</div>
+                </div>
+                <button type="button" data-equip-outfit="${item.id}" class="px-3 py-1.5 rounded-xl font-black text-xs shrink-0 ${GameState.activeOutfit === item.id ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500 text-slate-950'}">
+                  ${GameState.activeOutfit === item.id ? 'Dipakai' : 'Pakai'}
+                </button>
+              </div>
+            `)).concat(tools.map(item => `
+              <div class="bg-slate-900/85 border border-white/10 rounded-2xl p-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-black text-white truncate">🧰 ${item.name}</div>
+                  <div class="text-[11px] text-slate-400">${item.desc}</div>
+                </div>
+                <span class="px-3 py-1.5 text-[11px] font-bold text-emerald-300">Dimiliki</span>
+              </div>
+            `)).join('');
             gearGrid.querySelectorAll('[data-toggle-gear]').forEach(b => {
               b.addEventListener('click', () => {
                 const key = b.getAttribute('data-toggle-gear');
                 GameState.equipped[key] = !GameState.equipped[key];
                 CharacterRigFactory.applyAppearance(this.app.hero.rig);
                 this.app.updateGearBadge();
+                this.renderRansel();
+              });
+            });
+            gearGrid.querySelectorAll('[data-equip-outfit]').forEach(b => {
+              b.addEventListener('click', () => {
+                const item = this.catalog.find(c => c.id === b.getAttribute('data-equip-outfit'));
+                if (!item || !this._equipOutfit(item.id)) return;
+                showToast(`${item.name} dipakai!`, 'shirt');
                 this.renderRansel();
               });
             });
@@ -7940,11 +8114,12 @@
             { key: 'blaster', label: 'Blaster' }
           ];
           accWrap.innerHTML = accList.map(a => `
-            <button type="button" data-akey="${a.key}" class="py-2 px-2.5 rounded-xl text-[11px] font-bold border transition ${
+            <button type="button" data-akey="${a.key}" ${GameState.ownedItems.has('gear_' + a.key) ? '' : 'disabled'} class="py-2 px-2.5 rounded-xl text-[11px] font-bold border transition ${
+              !GameState.ownedItems.has('gear_' + a.key) ? 'bg-slate-950 border-slate-800 text-slate-500 cursor-not-allowed' :
               equipped[a.key]
                 ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                 : 'bg-slate-900 border-slate-700 text-slate-400'
-            }">${a.label}: ${equipped[a.key] ? 'ON' : 'OFF'}</button>
+            }">${a.label}: ${!GameState.ownedItems.has('gear_' + a.key) ? '🔒 Beli di Toko' : (equipped[a.key] ? 'ON' : 'OFF')}</button>
           `).join('');
           accWrap.querySelectorAll('button').forEach(b => {
             b.addEventListener('click', () => {
@@ -7968,6 +8143,14 @@
         bindColor('color-pants', 'pantsColor');
         bindColor('color-shoes', 'shoesColor');
         bindColor('color-skin', 'skinColor');
+
+        const physique = document.getElementById('custom-physique-summary');
+        if (physique) {
+          const s = GameState.stats;
+          const muscle = clamp(((s.kekuatan || 0) + 0.5 * (s.dayaTahan || 0) + 0.25 * (s.kelincahan || 0)) / 34, 0, 1);
+          const fat = clamp(GameState.fat || 0, 0, 1);
+          physique.textContent = `💪 Massa otot ${Math.round(muscle * 100)}% · Lemak ${Math.round(fat * 100)}%. Latihan gym, lompat tali & tinju membangun otot; makan mengubah bentuk tubuh. Protein membantu latihan. Perubahan terlihat di 3D dan pemain lain.`;
+        }
 
         this.renderPreview();
       }
@@ -12724,6 +12907,7 @@
         this.enforcers = [];
         this.spawnT = 3;
         this.done = 0;
+        this.paidJobs = 0;
         this.earned = 0;
         this.t = 0;
         this.offerIn = 45;
@@ -12819,9 +13003,9 @@
           const d = Math.hypot(a.x - b.x, a.z - b.z);
           offers.push({ type: 'paket', title: 'Antar Paket Kilat', desc: `Ambil paket di ${a.name}, antar ke ${b.name}.`, a, b, time: Math.round(30 + d * 0.5), reward: Math.round((40000 + d * 900) / 1000) * 1000, xp: ['kelincahan', 1] });
         }
-        offers.push({ type: 'copet', title: 'Kejar Copet!', desc: 'Ada copet kabur bawa dompet warga. Kejar dan pukul dia sebelum hilang (50 detik).', time: 50, reward: 120000, xp: ['kelincahan', 2] });
+        offers.push({ type: 'copet', title: 'Kembalikan Dompet Warga', desc: 'Ada copet membawa dompet warga. Hentikan dan kembalikan dompetnya (50 detik). Hadiah berupa pengalaman, bukan uang.', time: 50, reward: 0, xp: ['kelincahan', 2] });
         const strong = this.app.citizens.list.filter(c => c.tier && !c.atHome && !c.grakhorCaptured && !c.nightAnchor && ['jagoan', 'preman'].includes(c.tier));
-        if (strong.length) { const t = pick(strong); offers.push({ type: 'bounty', title: 'Buru Jagoan Kampung', desc: `Warga resah dengan ${t.name} (${CitizenManager.TIERS[t.tier].label}). Kalahkan dia sampai KO.`, target: t, reward: t.tier === 'preman' ? 250000 : 150000, xp: ['kekuatan', 2] }); }
+        if (strong.length) { const t = pick(strong); offers.push({ type: 'bounty', title: 'Lindungi Kampung', desc: `Warga resah dengan ${t.name} (${CitizenManager.TIERS[t.tier].label}). Hentikan ancamannya. Hadiah pengalaman, bukan uang.`, target: t, reward: 0, xp: ['kekuatan', 2] }); }
         const games = [['motor', 'Balap Motor'], ['sack', 'Balap Karung'], ['panco', 'Adu Panco'], ['sumo', 'Sumo Pantura'], ['shooting', 'Lomba Tembak']];
         const g = pick(games);
         offers.push({ type: 'lomba', title: 'Juara Lomba Kampung', desc: `Menangkan ${g[1]} di menu LOMBA.`, key: g[0], gname: g[1], reward: 100000, xp: ['dayaTahan', 1] });
@@ -12853,7 +13037,7 @@
         const list = document.getElementById('ms-list');
         list.innerHTML = this.offers.map((o, i) => `
           <div class="rounded-2xl bg-slate-900/70 border border-white/10 p-3 flex items-center gap-3">
-            <div class="flex-1 min-w-0"><div class="text-xs sm:text-sm font-black text-amber-200">${o.title}</div><div class="text-[11px] text-slate-300 leading-snug">${o.desc}</div><div class="text-[11px] font-black text-emerald-300 mt-0.5">Hadiah ${formatRupiah(o.reward)}</div></div>
+            <div class="flex-1 min-w-0"><div class="text-xs sm:text-sm font-black text-amber-200">${o.title}</div><div class="text-[11px] text-slate-300 leading-snug">${o.desc}</div><div class="text-[11px] font-black text-emerald-300 mt-0.5">${o.reward ? `Hadiah ${formatRupiah(o.reward)}` : `Latihan ${o.xp?.[0] || 'Fisik'} +${o.xp?.[1] || 1} · Tanpa uang`}</div></div>
             <button type="button" data-ms="${i}" class="shrink-0 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs px-3 py-2 ${this.active ? 'opacity-40' : ''}">Terima</button>
           </div>`).join('');
         list.querySelectorAll('[data-ms]').forEach(b => b.addEventListener('click', () => this.accept(parseInt(b.dataset.ms, 10))));
@@ -12925,19 +13109,20 @@
         if (!m) return;
         GameState.cash += m.reward;
         this.done++;
+        if (m.reward > 0) this.paidJobs++;
         this.earned += m.reward;
-        if (this.app.progress) this.app.progress.bump('mission');
+        if (m.reward > 0 && this.app.progress) this.app.progress.bump('mission');
         if (m.xp) GameStats.add(m.xp[0], m.xp[1]);
         this.app.sound.playMissionComplete();
         this.app.sound.playCrowdCheer && this.app.sound.playCrowdCheer(0.6);
         Haptics.buzz([40, 30, 80]);
-        showToast(`MISI SELESAI! +${formatRupiah(m.reward)}${extra}`, 'trophy');
+        showToast(`MISI SELESAI! ${m.reward ? '+' + formatRupiah(m.reward) : 'Latihan ' + (m.xp?.[0] || 'fisik') + ' +' + (m.xp?.[1] || 1)}${extra}`, 'trophy');
         if (this.app.fx) this.app.fx.screenFlash('250,204,21', 0.25, 500);
-        if (this.done % 3 === 0) {
+        if (m.reward > 0 && this.paidJobs % 3 === 0) {
           GameState.cash += 150000;
           this.earned += 150000;
           GameStats.add('kekuatan', 1);
-          setTimeout(() => showToast(`Bonus beruntun ${this.done} misi! +${formatRupiah(150000)}`, 'trophy'), 1800);
+          setTimeout(() => showToast(`Bonus beruntun ${this.paidJobs} pekerjaan! +${formatRupiah(150000)}`, 'trophy'), 1800);
         }
         if (m.thief) { m.thief.thief = false; m.thief.mission = false; m.thief.flee = 5; m.thief = null; }
         if (m.event === 'marketRain') {
@@ -12980,7 +13165,7 @@
 
       onCitizenKO(c) {
         const m = this.active;
-        if (c.tier && c.tier !== 'biasa' && c.tier !== 'satpol' && c.tier !== 'polisi' && this.app.progress) { this.app.progress.count('tough_ko'); if (c.tier === 'preman') this.app.progress.count('preman_ko'); this.app.progress.bump('tough'); }
+        if (c.tier && c.tier !== 'biasa' && c.tier !== 'satpol' && c.tier !== 'polisi' && this.app.progress) { this.app.progress.count('tough_ko'); if (c.tier === 'preman') this.app.progress.count('preman_ko'); }
         if (m && m.type === 'bounty' && c === m.target) this._complete(` (${c.name} K.O.)`);
       }
 
@@ -13199,8 +13384,8 @@
         let obj = '';
         if (m.event === 'motorMogok') obj = m.stage === 0 ? 'Ambil perkakas di Lapak Alat Pantura' : 'Perbaiki motor Bayu [E]';
         else if (m.type === 'paket') obj = m.stage === 0 ? `Ambil paket di ${m.a.name}` : `Antar ke ${m.b.name}`;
-        else if (m.type === 'copet') obj = 'Kejar dan pukul Si Copet!';
-        else if (m.type === 'bounty') obj = `Kalahkan ${m.target.name}`;
+        else if (m.type === 'copet') obj = 'Hentikan Si Copet dan kembalikan dompet!';
+        else if (m.type === 'bounty') obj = `Hentikan ancaman ${m.target.name}`;
         else obj = `Menangkan ${m.gname} (menu LOMBA)`;
         document.getElementById('ms-obj').textContent = obj;
         const hp = this.app.hero.pos;
@@ -13208,7 +13393,7 @@
         const parts = [];
         if (dist !== null) parts.push(`${dist} m`);
         if (m.time) parts.push(`${Math.max(0, Math.ceil(m.timeLeft))} dtk`);
-        parts.push(formatRupiah(m.reward));
+        parts.push(m.reward ? formatRupiah(m.reward) : 'Pengalaman saja, tanpa uang');
         document.getElementById('ms-info').textContent = parts.join(' • ');
       }
 
@@ -13898,6 +14083,8 @@
             }
             G.jurus.forest = d.jurus.forest === true;
             G.jurus.selected = typeof d.jurus.selected === 'string' ? d.jurus.selected : null;
+            G.jurus.element = ['listrik', 'api', 'angin', 'pedang'].includes(d.jurus.element)
+              ? d.jurus.element : 'listrik';
             G.jurus.playedDays = Number.isInteger(d.jurus.playedDays) ? clamp(d.jurus.playedDays, 0, 7) : 0;
             G.jurus.lastPlayDay = Number.isInteger(d.jurus.lastPlayDay) ? d.jurus.lastPlayDay : null;
             G.jurus.flightEarned = d.jurus.flightEarned === true || G.jurus.playedDays >= 7;
@@ -13910,6 +14097,16 @@
           if (d.eduSolved) G.eduSolved = new Set(d.eduSolved);
           if (d.appearance) Object.assign(G.appearance, d.appearance);
           if (d.equipped) Object.assign(G.equipped, d.equipped);
+          // Pemain lama yang sudah memakai perlengkapan tetap berhak memilikinya.
+          for (const key of ['gloves', 'backpack', 'glasses', 'mask', 'blaster']) {
+            if (G.equipped[key]) G.ownedItems.add('gear_' + key);
+          }
+          if (window.NgabragHeroCatalog?.outfitById(d.activeOutfit) && G.ownedItems.has(d.activeOutfit)) {
+            G.activeOutfit = d.activeOutfit;
+          }
+          if (window.NgabragHeroCatalog?.styles.some(style => style.id === d.combatStyle)) {
+            G.combatStyle = d.combatStyle;
+          }
           if (d.mgWins) G.mgWins = d.mgWins;
           G.counters = d.counters || {};
           G.achievements = d.achievements || {};
@@ -13931,7 +14128,7 @@
         G.achievements = G.achievements || {};
         G.streak = G.streak || { n: 0, last: '' };
         const p = ProgressSystem.pending;
-        if (p && p.missions && app.missions) { app.missions.done = p.missions.done || 0; app.missions.earned = p.missions.earned || 0; }
+        if (p && p.missions && app.missions) { app.missions.done = p.missions.done || 0; app.missions.earned = p.missions.earned || 0; app.missions.paidJobs = p.missions.paidJobs ?? p.missions.done ?? 0; }
         this.saveT = 8;
         this.checkT = 1;
         this.last = { fish: G.fishCaught || 0, box: G.boxingWins || 0, mg: this._mgTotal() };
@@ -13955,9 +14152,10 @@
             timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, invasionChapter: G.invasionChapter, cityVictories: G.cityVictories,
             brokenRoads: G.brokenRoads, groundScars: G.groundScars, storyLog: G.storyLog, epilogue: G.epilogue,
             fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats, ownedItems: [...G.ownedItems], eduSolved: [...G.eduSolved],
+            activeOutfit: G.activeOutfit, combatStyle: G.combatStyle,
             appearance: G.appearance, equipped: G.equipped, jurus: G.jurus, hospitalPending: G.hospitalPending, mgWins: G.mgWins || {}, counters: G.counters, achievements: G.achievements, daily: G.daily, streak: G.streak, tuning: G.tuning || {},
             audioEnabled: G.audioEnabled, qualityPreference: G.qualityPreference, touchPreference: G.touchPreference,
-            cameraMode: G.cameraMode, missions: { done: m ? m.done : 0, earned: m ? m.earned : 0 }
+            cameraMode: G.cameraMode, missions: { done: m ? m.done : 0, earned: m ? m.earned : 0, paidJobs: m ? m.paidJobs : 0 }
           };
           localStorage.setItem(ProgressSystem.KEY, JSON.stringify(d));
           return true;
@@ -13975,8 +14173,8 @@
           { id: 'box5', name: 'Juara Sasana', desc: 'Menangkan 5 pertandingan tinju', ok: () => G.boxingWins >= 5, prog: () => [G.boxingWins, 5] },
           { id: 'tough3', name: 'Pembasmi Jagoan', desc: 'K.O. 3 warga tangguh/jagoan/preman', ok: () => (C().tough_ko || 0) >= 3, prog: () => [C().tough_ko || 0, 3] },
           { id: 'preman', name: 'Preman Pensiun', desc: 'K.O. 1 preman', ok: () => (C().preman_ko || 0) >= 1, prog: () => [C().preman_ko || 0, 1] },
-          { id: 'mis5', name: 'Pekerja Keras', desc: 'Selesaikan 5 misi', ok: () => this.app.missions.done >= 5, prog: () => [this.app.missions.done, 5] },
-          { id: 'mis15', name: 'Raja Sambilan', desc: 'Selesaikan 15 misi', ok: () => this.app.missions.done >= 15, prog: () => [this.app.missions.done, 15] },
+          { id: 'mis5', name: 'Pekerja Keras', desc: 'Selesaikan 5 pekerjaan berbayar', ok: () => this.app.missions.paidJobs >= 5, prog: () => [this.app.missions.paidJobs, 5] },
+          { id: 'mis15', name: 'Raja Sambilan', desc: 'Selesaikan 15 pekerjaan berbayar', ok: () => this.app.missions.paidJobs >= 15, prog: () => [this.app.missions.paidJobs, 15] },
           { id: 'esc3', name: 'Licin Seperti Belut', desc: 'Lolos dari Satpol PP 3 kali', ok: () => (C().escapes || 0) >= 3, prog: () => [C().escapes || 0, 3] },
           { id: 'mg5', name: 'Atlet Kampung', desc: 'Menangkan 5 lomba mini game', ok: () => mg() >= 5, prog: () => [mg(), 5] },
           { id: 'fish10', name: 'Raja Pancing', desc: 'Tangkap 10 ikan', ok: () => G.fishCaught >= 10, prog: () => [G.fishCaught, 10] },
@@ -13996,8 +14194,9 @@
           let ok = false; try { ok = d.ok(); } catch (e) { ok = false; }
           if (!ok) return;
           GameState.achievements[d.id] = Date.now();
-          GameState.cash += 50000;
-          showToast(`PRESTASI: ${d.name}! +${formatRupiah(50000)}`, 'trophy');
+          const prize = ['tough3', 'preman'].includes(d.id) ? 0 : 50000;
+          GameState.cash += prize;
+          showToast(`PRESTASI: ${d.name}!${prize ? ` +${formatRupiah(prize)}` : ' (lencana saja)'}`, 'trophy');
           this.app.sound.playLevelUp();
           Haptics.buzz([30, 30, 60]);
           if (this.app.fx) this.app.fx.screenFlash('250,204,21', 0.25, 500);
@@ -14013,11 +14212,16 @@
       _rollDaily() {
         const today = this._today();
         const G = GameState;
-        if (G.daily && G.daily.date === today) return;
+        if (G.daily && G.daily.date === today) {
+          // Migrasi tantangan lama: kekerasan terhadap warga bukan sumber hadiah.
+          (G.daily.tasks || []).forEach(task => {
+            if (task.k === 'tough' && !task.claimed) Object.assign(task, { k: 'train', text: 'Latihan fisik (gym, tinju, olahraga)', goal: 6, n: 0 });
+          });
+          return;
+        }
         const pool = [
           { k: 'mg', text: 'Menangkan lomba mini game', goal: 2 },
           { k: 'mission', text: 'Selesaikan misi sambilan', goal: 2 },
-          { k: 'tough', text: 'K.O. warga tangguh / jagoan / preman', goal: 1 },
           { k: 'fish', text: 'Tangkap ikan', goal: 3 },
           { k: 'escape', text: 'Lolos dari kejaran Satpol PP', goal: 1 },
           { k: 'train', text: 'Latihan fisik (gym, tinju, olahraga)', goal: 6 }
@@ -16721,6 +16925,8 @@
         this.surgeButton = document.getElementById('btn-use-petir');
         this.flightButton = document.getElementById('btn-fly-jurus');
         this.consumeButton = document.getElementById('btn-consume-pil-kuat');
+        this.elemental = window.NgabragElementalCombat
+          ? new window.NgabragElementalCombat(app, THREE, GameState) : null;
         this.arcs = this._createElectricArcs();
         this.guideLabel = document.getElementById('hud-power-guide');
         this.guide = null;
@@ -16757,7 +16963,7 @@
         return state.forest || (state.ibadah >= 3 && state.doa >= 3);
       }
 
-      get damageFactor() { return this.surge > 0 ? 1.75 : 1; }
+      get damageFactor() { return this.surge > 0 ? (this.elemental?.current.multiplier || 1.75) : 1; }
       get flightUnlocked() { return GameState.jurus.forest && GameState.jurus.flightEarned; }
 
       open() {
@@ -16800,11 +17006,62 @@
           });
           list.append(button);
         }
+        const styleList = document.getElementById('jurus-combat-styles');
+        if (styleList && window.NgabragHeroCatalog) {
+          styleList.replaceChildren();
+          for (const style of window.NgabragHeroCatalog.styles) {
+            const active = GameState.combatStyle === style.id;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.setAttribute('aria-pressed', String(active));
+            button.className = 'rounded-xl border px-2.5 py-2.5 text-left transition ' +
+              (active ? 'border-amber-300 bg-amber-500/20 text-amber-100' : 'border-slate-700 bg-slate-900 text-slate-300');
+            const title = document.createElement('strong');
+            title.className = 'block text-xs';
+            title.textContent = `${style.icon} ${style.name}${active ? ' ✓' : ''}`;
+            const info = document.createElement('small');
+            info.className = 'mt-1 block text-[10px] leading-snug text-slate-400';
+            info.textContent = style.note;
+            button.append(title, info);
+            button.addEventListener('click', () => {
+              GameState.combatStyle = style.id;
+              this.app.progress?.save();
+              this.renderMenu();
+            });
+            styleList.append(button);
+          }
+        }
+        const elementList = document.getElementById('jurus-elements');
+        if (elementList && this.elemental) {
+          elementList.replaceChildren();
+          for (const mode of window.NgabragElementalCombat.modes) {
+            const btn = document.createElement('button');
+            const active = this.elemental.current.id === mode.id;
+            btn.type = 'button';
+            btn.disabled = !this.surgeUnlocked;
+            btn.dataset.element = mode.id;
+            btn.setAttribute('aria-pressed', String(active));
+            btn.className = 'rounded-xl border px-2 py-2.5 text-left transition ' +
+              (active ? 'border-cyan-300 bg-cyan-500/20 text-cyan-100' :
+                'border-slate-700 bg-slate-900 text-slate-300 disabled:opacity-50');
+            const title = document.createElement('strong');
+            title.className = 'block text-xs';
+            title.textContent = `${mode.icon} ${mode.name}${active ? ' ✓' : ''}`;
+            const description = document.createElement('small');
+            description.className = 'mt-1 block text-[10px] leading-snug text-slate-400';
+            description.textContent = mode.note;
+            btn.append(title, description);
+            btn.addEventListener('click', () => {
+              if (this.elemental.select(mode.id)) this.renderMenu();
+            });
+            elementList.appendChild(btn);
+          }
+        }
         this.consumeButton.classList.toggle('hidden', state.pills === 0 || state.forest);
         this.consumeButton.textContent = `Gunakan Pil Kuat (${state.pills})`;
         document.getElementById('jurus-petir-info').textContent = this.surgeUnlocked
-          ? 'Mode Petir siap dipakai dengan V atau tombol Petir. Aktif selama 18 detik.'
-          : 'Mode Petir terbuka setelah 3 sesi ibadah dan 3 sesi doa, atau dengan Pil Kuat.';
+          ? `Mode ${this.elemental?.current.name || 'Listrik'} siap: V atau tahan JONGKOK. Aktif 18 detik.`
+          : 'Mode elemen terbuka setelah 3 sesi ibadah dan 3 sesi doa, atau dengan Pil Kuat.';
         const today = this._playDate();
         const streak = state.flightEarned ? 7 : (state.lastPlayDay >= today - 1 ? state.playedDays : 0);
         document.getElementById('jurus-flight-info').textContent = this.flightUnlocked
@@ -16914,18 +17171,24 @@
           && this.hero.rollTimer <= 0 && !(this.hero.consumeTimer > 0) && !this.flying;
       }
 
-      useTechnique() {
-        if (!this.canUse()) return;
-        const move = this.selected;
-        if (!move) { this.open(); return; }
-        if (this.cooldown > 0 || this.hero.attackTimer > 0.12) return;
-        if (GameState.nitro < move.stamina) {
+      useTechnique({ auto = false } = {}) {
+        if (!this.canUse()) return false;
+        const selected = this.selected;
+        if (!selected) { if (!auto) this.open(); return false; }
+        if (this.cooldown > 0 || this.hero.attackTimer > 0.12) return false;
+        if (GameState.nitro < selected.stamina) {
           showToast('Stamina belum cukup untuk memakai jurus.', 'bolt');
-          return;
+          return false;
         }
-        GameState.nitro -= move.stamina;
-        this.cooldown = move.cooldown;
+        const move = this.elemental?.enhanceTechnique(selected) || selected;
+        GameState.nitro -= selected.stamina;
+        this.cooldown = selected.cooldown;
         this.hero.startTechnique(move);
+        this.elemental?.onCast();
+        // Setiap jurus menutup rangkaian pukulan; tidak boleh memicu finisher ganda.
+        this.hero.attackCombo = 0;
+        this.hero.comboResetTimer = 0;
+        return true;
       }
 
       activateSurge() {
@@ -16935,7 +17198,8 @@
         this.surge = 18;
         this.surgeCooldown = 46;
         this.app.sound.playTone(260, 0.35, 'triangle', 0.12, 780);
-        showToast('Mode Petir aktif!', 'bolt');
+        this.elemental?.onActivate();
+        showToast(`Mode ${this.elemental?.current.name || 'Listrik'} aktif!`, 'bolt');
         this.update(0);
       }
 
@@ -17032,6 +17296,7 @@
 
       scorch(target) {
         if (this.surge <= 0) return;
+        if (this.elemental && !['listrik', 'api'].includes(this.elemental.current.id)) return;
         let mark = this.scorched.get(target);
         if (!mark) {
           const mats = target.mats || [target.rig.materials.skinMat, target.rig.materials.shirtMat, target.rig.materials.pantsMat];
@@ -17043,7 +17308,9 @@
         mark.mats.forEach(([mat, original]) => mat.color.copy(original).lerp(this.sootColor, 0.91));
         const where = target.pos.clone().add(new THREE.Vector3(0, target.mats ? 3.4 : 1.55, 0));
         this.app.fx.dustPuff(where, 8, target.mats ? 1.3 : 0.85, 0x29272b);
-        this.app.fx.floatText(where.clone().add(new THREE.Vector3(0, 0.5, 0)), 'GOSONG!', '#a5f3fc', 0.72);
+        const fire = this.elemental?.current.id === 'api';
+        this.app.fx.floatText(where.clone().add(new THREE.Vector3(0, 0.5, 0)),
+          fire ? 'MEMBARA!' : 'GOSONG!', fire ? '#fb923c' : '#a5f3fc', 0.72);
       }
 
       _updateScorched(dt) {
@@ -17126,10 +17393,11 @@
           const input = this.app.input;
           if (input && Math.hypot(input.moveX, input.moveY) > 0.1) this.recordPlayDay();
         }
-        const charged = (this.surge > 0 || this.flying) && !GameState.inVehicle;
+        this.elemental?.update(dt, this);
+        const charged = ((this.surge > 0 && (!this.elemental || this.elemental.current.id === 'listrik')) || this.flying) && !GameState.inVehicle;
         this.arcs.forEach(({ group }) => { group.visible = charged; });
         if (charged && this.sparkTime <= 0) { this._scatterArcs(); this.sparkTime = 0.085; }
-        const show = Boolean(this.selected) && !GameState.inVehicle && !this.app.life.busy;
+        const show = Boolean(this.selected) && !GameState.inVehicle && !this.app.life.busy && !GameState.touchUIEnabled;
         this.actions.classList.toggle('hidden', !show);
         this.moveButton.classList.toggle('hidden', this.flying);
         this.surgeButton.classList.toggle('hidden', !this.surgeUnlocked || this.flying);
@@ -17138,11 +17406,27 @@
         if (this.flightButton.textContent !== flightLabel) this.flightButton.textContent = flightLabel;
         const labels = [
           this.cooldown > 0 ? `Jurus ${Math.ceil(this.cooldown)} dtk` : 'Jurus [X]',
-          this.surge > 0 ? `⚡ ${Math.ceil(this.surge)} dtk` :
-            (this.surgeCooldown > 0 ? `Petir ${Math.ceil(this.surgeCooldown)} dtk` : 'Petir [V]'),
+          this.surge > 0 ? `${this.elemental?.current.icon || '⚡'} ${Math.ceil(this.surge)} dtk` :
+            (this.surgeCooldown > 0 ? `Mode ${Math.ceil(this.surgeCooldown)} dtk` : `${this.elemental?.current.icon || '⚡'} Mode [V]`),
         ];
         if (this.moveButton.textContent !== labels[0]) this.moveButton.textContent = labels[0];
         if (this.surgeButton.textContent !== labels[1]) this.surgeButton.textContent = labels[1];
+        const comboLabel = document.getElementById('slot-bot1-combo');
+        if (comboLabel) {
+          comboLabel.hidden = !this.selected || GameState.inVehicle || this.flying;
+          const count = this.hero.comboResetTimer > 0 ? Math.min(3, this.hero.attackCombo) : 0;
+          const value = count + '/3';
+          if (comboLabel.textContent !== value) comboLabel.textContent = value;
+        }
+        const holdHints = [
+          ['slot-top1-hold', Boolean(this.selected) && !GameState.inVehicle && !this.flying],
+          ['slot-top2-hold', this.surgeUnlocked && !GameState.inVehicle && !this.flying],
+          ['slot-top3-hold', this.flightUnlocked && !GameState.inVehicle]
+        ];
+        for (const [id, enabled] of holdHints) {
+          const hint = document.getElementById(id);
+          if (hint) hint.hidden = !enabled;
+        }
         this.moveButton.disabled = this.cooldown > 0;
         this.surgeButton.disabled = this.surgeCooldown > 0;
       }
@@ -17209,6 +17493,9 @@
             if (this.learningArena?.active) { this.learningArena.interact(); return; }
             if (this.power.flying) return;
             if (this.life.busy) { this.life.pressAction('attack'); return; }
+            if (!GameState.equipped.blaster && this.hero.attackCombo === 3 &&
+                this.hero.comboResetTimer > 0 && this.hero.attackTimer <= 0.12 &&
+                this.power.useTechnique({ auto: true })) return;
             this.hero.triggerAttack(this.citizens);
             if (GameState.equipped.blaster) this.camCtrl.addShake(0.08);
           },
@@ -17851,11 +18138,11 @@
           const cp = this.world.cashPickups[i];
           if (cp.respawnTimer > 0) continue;
           if (p.distanceTo(cp.pos) < 1.8) {
-            cp.respawnTimer = 25;
+            cp.respawnTimer = 480; // Uang temuan tidak bisa difarm setiap beberapa detik.
             cp.mesh.visible = false;
             GameState.cash += cp.amount;
             this.sound.playPickup();
-            showToast(`Bonus Tunai Pantura +${formatRupiah(cp.amount)}!`, 'wallet');
+            showToast(`Uang temuan +${formatRupiah(cp.amount)}!`, 'wallet');
           }
         }
 
