@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'modular-core-20261130';
+const release = 'modular-hero-combat-20261130';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -21,6 +21,10 @@ const files = new Set([
   './src/core/game-state.js',
   './src/audio/sound-engine.js',
   './src/economy/shop-controller.js',
+  './src/hero/rig-factory.js',
+  './src/hero/hero-controller.js',
+  './src/hero/physique-system.js',
+  './src/combat/jurus-system.js',
   './firebase-config.js',
   './manifest.webmanifest',
   './vendor/three-r128.min.js',
