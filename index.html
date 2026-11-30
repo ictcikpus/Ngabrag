@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="pwa-safe-background-update-20261130">
+  <meta name="ngabrag-release" content="hero-fitness-sync-20261130">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -7026,10 +7026,8 @@
         let p = pts;
         if (k === 'kekuatan' && GameState.ownedItems.has('tool_dumbbell')) p *= 1.25;
         if (k === 'kelincahan' && GameState.ownedItems.has('tool_tali')) p *= 1.2;
-        if (window.ngabragApp && window.ngabragApp.progress) window.ngabragApp.progress.bump('train');
         const before = this.level(k);
         GameState.stats[k] = (GameState.stats[k] || 0) + p;
-        if (window.ngabragApp && window.ngabragApp.extras) window.ngabragApp.extras.onTrain(p);
         const after = this.level(k);
         if (after > before) {
           const app = window.ngabragApp;
@@ -9322,7 +9320,9 @@
           const hp = new THREE.Vector3(b.base.x, 1.5, b.base.z);
           this.fx.impactBurst(hp, fwd, 0.5 + combo * 0.2);
           this.fx.floatText(hp.clone().setY(2.1), `+KEKUATAN`, '#fbbf24', 0.7);
-          GameStats.add('kekuatan', 0.3 + combo * 0.05);
+          const training = 0.3 + combo * 0.05;
+          GameStats.add('kekuatan', training);
+          this.app.extras?.onTrain(training, 'strength');
           this.camCtrlShake(combo);
           if (move) this.app.power.recordPractice();
           return true;
@@ -9450,6 +9450,7 @@
                 this.sound.playGymClang(0.6);
                 A.reps++;
                 GameStats.add('kekuatan', 0.8);
+                this.app.extras?.onTrain(0.8, 'strength');
                 this.fx.floatText(hero.pos.clone().setY(1.9), `REP ${A.reps}`, '#fbbf24', 0.8);
               }
             } else A.press = Math.max(0, A.press - dt * 3);
@@ -9473,6 +9474,7 @@
                 A.pts = 0;
                 A.reps++;
                 GameStats.add('dayaTahan', 0.7);
+                this.app.extras?.onTrain(0.7, 'cardio');
                 this.fx.floatText(hero.pos.clone().setY(2.5), '+DAYA TAHAN', '#22d3ee', 0.8);
               }
               A.stepT = (A.stepT || 0) - dt;
@@ -9496,7 +9498,9 @@
                 A.reps++;
                 A.streak++;
                 this.sound.playRopeWhip();
-                GameStats.add('kelincahan', 0.3 + Math.min(0.4, A.streak * 0.03));
+                const workout = 0.3 + Math.min(0.4, A.streak * 0.03);
+                GameStats.add('kelincahan', workout);
+                this.app.extras?.onTrain(workout, 'cardio');
                 if (A.reps % 5 === 0) this.fx.floatText(hero.pos.clone().setY(2.7), `${A.reps} lompatan!`, '#facc15', 0.9);
                 GameState.nitro = Math.max(0, GameState.nitro - 1.2);
               } else if (A.trip <= 0) {
@@ -10943,6 +10947,13 @@
           }
           if (d.foodInventory) G.foodInventory = d.foodInventory;
           if (d.stats) G.stats = Object.assign({ kekuatan: 0, dayaTahan: 0, kelincahan: 0 }, d.stats);
+          // Keep all legacy Strength/Endurance/Agility XP unchanged. Older
+          // saves did not distinguish gym training from missions or fishing,
+          // so only explicit, verifiable muscle training XP is restored.
+          G.physique = {
+            muscleXP: Number.isFinite(d.physique?.muscleXP)
+              ? clamp(d.physique.muscleXP, 0, 48) : 0
+          };
           if (d.ownedItems) G.ownedItems = new Set(d.ownedItems);
           if (d.eduSolved) G.eduSolved = new Set(d.eduSolved);
           if (d.appearance) Object.assign(G.appearance, d.appearance);
@@ -11001,7 +11012,9 @@
             v: 1, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
             timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, invasionChapter: G.invasionChapter, cityVictories: G.cityVictories,
             brokenRoads: G.brokenRoads, groundScars: G.groundScars, storyLog: G.storyLog, epilogue: G.epilogue,
-            fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats, ownedItems: [...G.ownedItems], eduSolved: [...G.eduSolved],
+            fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats,
+            physique: { muscleXP: clamp(Number(G.physique?.muscleXP) || 0, 0, 48) },
+            ownedItems: [...G.ownedItems], eduSolved: [...G.eduSolved],
             activeOutfit: G.activeOutfit, combatStyle: G.combatStyle,
             appearance: G.appearance, equipped: G.equipped, jurus: G.jurus, hospitalPending: G.hospitalPending, mgWins: G.mgWins || {}, counters: G.counters, achievements: G.achievements, daily: G.daily, streak: G.streak, tuning: G.tuning || {},
             audioEnabled: G.audioEnabled, qualityPreference: G.qualityPreference, touchPreference: G.touchPreference,

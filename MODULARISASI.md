@@ -1,6 +1,6 @@
 # Panduan Pengembangan Modular NGABRAG
 
-Tahap 2 + PWA auto-update aman — `pwa-safe-background-update-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
+Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan — `hero-fitness-sync-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
 
 ## Struktur aktif
 
@@ -78,3 +78,10 @@ Status tahap 2: `CharacterRigFactory`, `HeroController`, `ExtrasSystem`, dan `Ju
 - Rilis ini memiliki **bridge aktivasi satu kali** di `sw.js` untuk migrasi dari `pwa.js` lama yang belum tahu cara mengaktifkan worker menunggu. Bridge berhenti sendiri pada rilis berikutnya karena dibandingkan dengan ID rilis khusus.
 - Setiap deploy file JS/HTML/CSS penting harus menaikkan nama `release` di `sw.js` **dan meta rilis di `index.html` secara identik**. Jika lupa, browser dapat tetap menggunakan cache lama; jangan menyarankan pemain menghapus semua data situs karena itu dapat menghapus save lokal.
 - QA wajib: tiga situasi (halaman awal terbuka, game sedang dimainkan, PWA lama setelah ditutup), dua HP dengan versi berbeda, offline setelah update, suara ikon opsional gagal, serta pemulihan `ngabrag_save_v1` setelah reload.
+
+## Pertumbuhan otot Hero dan visual multiplayer (rilis 30 November 2026)
+
+- **Tubuh awal Hero normal**: `GameState.physique.muscleXP` bernilai 0, terpisah dari `stats.kekuatan`, `dayaTahan`, dan `kelincahan`. Bonus dari misi, makanan, pembelian, memancing, dan level kemampuan tidak boleh langsung membuat Hero berotot.
+- Pertumbuhan massa otot diperoleh dari **latihan beban dan memukul samsak**. Berenang aktif menambah sedikit kemajuan otot; treadmill dan lompat tali melatih kardio serta menurunkan lemak tanpa langsung memperbesar otot. Perubahan bentuk tetap bertahap dan mengikuti batas performa visual lama.
+- Penyimpanan tetap menggunakan **`ngabrag_save_v1`**, ditambah objek `physique: { muscleXP }` sehingga progres otot baru bertahan setelah refresh/PWA update. Data uang, statistik kemampuan, kostum, inventaris, misi, dan progres pemain lama tetap dipertahankan. Karena save versi sebelumnya tidak mencatat latihan terpisah dari bonus statistik, pada pembukaan pertama sesudah update **otot lama kembali ke postur normal** dan berikutnya berkembang serta tersimpan dari latihan nyata; tidak mungkin merekonstruksi riwayat latihan sebelumnya secara pasti.
+- Di multiplayer, `multiplayer.js` sudah mengirim **`body` untuk setiap Hero** (massa otot, lemak, tingkatan robekan baju) bersama penampilan masing-masing, dan menerapkannya ke rig pemain lain. Format snapshot tidak diubah; sinkronisasi menggunakan saluran yang sudah berjalan. Uji dua HP dengan progres latihan berbeda, pergantian kostum, keluar-masuk ruangan, dan perubahan latihan sewaktu tersambung.

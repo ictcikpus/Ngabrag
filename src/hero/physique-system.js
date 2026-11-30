@@ -45,8 +45,9 @@
 
       // ======================== FISIK: OTOT & GENDUT ========================
       _muscleRaw() {
-        const s = GameState.stats || {};
-        return clamp(((s.kekuatan || 0) + 0.5 * (s.dayaTahan || 0) + 0.25 * (s.kelincahan || 0)) / 34, 0, 1);
+        // Combat XP isn't proof of a workout. A new Hero stays naturally built
+        // until they train; this separate stat is saved and sent to peers.
+        return clamp((Number(GameState.physique?.muscleXP) || 0) / 48, 0, 1);
       }
 
       _tierOf(m) { return m >= 0.8 ? 3 : (m >= 0.55 ? 2 : (m >= 0.3 ? 1 : 0)); }
@@ -64,8 +65,16 @@
         GameState.fat = clamp((GameState.fat || 0) + add, 0, 1);
       }
 
-      onTrain(pts) {
-        GameState.fat = Math.max(0, (GameState.fat || 0) - 0.011 * pts);
+      onTrain(pts, kind = 'strength') {
+        const effort = clamp(Number(pts) || 0, 0, 3);
+        if (effort <= 0) return;
+        GameState.physique ||= { muscleXP: 0 };
+        // Resistance training develops muscle. Sustained swimming adds a small
+        // amount; cardio is good for endurance and fat, not instant big arms.
+        const muscleGain = kind === 'strength' ? effort : kind === 'swim' ? effort * 0.12 : 0;
+        GameState.physique.muscleXP = clamp((Number(GameState.physique.muscleXP) || 0) + muscleGain, 0, 48);
+        GameState.fat = Math.max(0, (GameState.fat || 0) - 0.011 * effort);
+        this.app.progress?.bump('train');
       }
 
       _buildPh(rig) {
@@ -445,11 +454,12 @@
             hero.yaw += da * Math.min(1, dt * 7);
           }
           A.dist += sp * dt;
-          A.acc += dt * (0.1 + mag * 0.2) * (sprint ? 1.6 : 1);
-          if (A.acc >= 1) {
+          if (mag > 0.12) A.acc += dt * (0.1 + mag * 0.2) * (sprint ? 1.6 : 1);
+          if (A.acc >= 1 && mag > 0.12) {
             A.acc = 0;
             GameStats.add('dayaTahan', 0.6);
             GameStats.add('kelincahan', 0.15);
+            this.onTrain(0.75, 'swim');
             if (this.app.fx) this.app.fx.floatText(hero.pos.clone().setY(hero.pos.y + 1.3), '+DAYA TAHAN', '#22d3ee', 0.8);
           }
           A.splT -= dt;

@@ -45,6 +45,9 @@
       },
       boxingStage: 0,
       stats: { kekuatan: 0, dayaTahan: 0, kelincahan: 0 },
+      // Body growth is earned only by actual exercise, not missions, food,
+      // purchased stat bonuses or other sources of combat XP.
+      physique: { muscleXP: 0 },
       fat: 0,
       gymPassUntil: 0,
       fishCaught: 0,
