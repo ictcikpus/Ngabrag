@@ -168,6 +168,9 @@
 
       _resolveHit(citizens, combo, technique) {
         const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+        // Network combat uses this exact animation impact frame. Local NPC and
+        // monster hits continue independently; players never award money.
+        this.life?.app?.multiplayer?.recordStrike(this, combo, technique ? 'skill' : 'punch');
         if (technique) { this._resolveTechnique(citizens, technique, fwd); return; }
         const style = window.NgabragHeroCatalog?.styleById(GameState.combatStyle) || { reach: 0, damage: 1 };
         const reach = (GameState.equipped.gloves ? 2.6 : 2.15) + 0.3 + style.reach;

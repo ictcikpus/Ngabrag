@@ -1,6 +1,6 @@
 # Panduan Pengembangan Modular NGABRAG
 
-Tahap 2 — `modular-hero-combat-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
+Tahap 2 + multiplayer PvP — `multiplayer-pvp-realtime-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
 
 ## Struktur aktif
 
@@ -17,7 +17,8 @@ Tahap 2 — `modular-hero-combat-20261130`. Panduan ini ditujukan untuk pengemba
 | `combat-elements.js` | Empat mode elemen dan finisher | `NgabragElementalCombat` |
 | `narrative.js` | Bab cerita, jurnal dan epilog | `NgabragNarrative` |
 | `learning-arena.js` | Arena pendidikan yang terpisah dari gameplay utama | `NgabragLearningArena` |
-| `multiplayer.js` | Snapshot dan sinkronisasi Hero antarperangkat | `NgabragMultiplayer` |
+| `multiplayer.js` | Koneksi Firebase, posisi real-time, pose, nyawa dan pukulan PvP antar-Hero | `NgabragMultiplayer` |
+| `multiplayer-combat.js` | Pemeriksaan jangkauan/direction pukulan PvP, urutan pukulan, prediksi posisi yang dibatasi | `createStrike`, `strikeHitsHero`, `estimatePeerVelocity`, `predictedPeerPosition` |
 | `index.html` | Bootstrap, HUD, dunia, NPC, efek, statistik, progres, dan integrasi yang belum diekstrak | Tetap menjadi entry point |
 
 Modul hasil ekstraksi menggunakan factory dengan dependensi eksplisit karena game saat ini masih memuat script klasik langsung dari HTML tanpa bundler. **Jangan menambahkan `import` atau `export` ke dalam script klasik** tanpa lebih dulu mengubah strategi pemuatan. Semua script modul harus termuat sebelum script utama `index.html`.
@@ -49,3 +50,12 @@ Penting: `CharacterRigFactory` dibuat lebih awal karena dipakai Store dan NPC. `
 Status tahap 1: logika kelas audio, Store dan state awal dipindah **tanpa mengubah isi class/objek aslinya**; gameplay sengaja tidak ditambah pada tahap ini untuk meminimalkan risiko regresi.
 
 Status tahap 2: `CharacterRigFactory`, `HeroController`, `ExtrasSystem`, dan `JurusSystem` telah diekstrak dalam keadaan sama persis, dengan antarmuka aplikasi lama tetap dipertahankan. Belum ada perubahan aturan combat, damage, save atau pengiriman data multiplayer pada tahap ini.
+
+## Multiplayer PvP (rilis 30 November 2026)
+
+- Hero dalam ruang yang sama dapat memukul Hero lain pada bingkai benturan kombo/tendangan khusus. Penerima memeriksa jarak, arah, area dan urutan ID pukulan; efek tidak memberi uang atau mengubah ekonomi.
+- Setiap dari 8 slot Firebase dipantau terpisah, data gerakan dikirim kira-kira tiap 85 ms ketika berubah, dan animasi Hero lain diperlancar dengan perkiraan kecepatan yang dibatasi maksimum 140 ms. Koneksi internet tetap menentukan latensi sebenarnya.
+- **Wajib terapkan perubahan `database.rules.json` melalui Firebase Console → Realtime Database → Rules dan Publish**. Aturan lama menolak properti `hp` dan `strike`; game tetap mengizinkan sinkronisasi posisi dengan aturan lama, tetapi PvP nonaktif dan pesan informasi muncul.
+- `multiplayer-combat.js` adalah ES module yang diimpor oleh `multiplayer.js`, jadi tidak boleh ditambah sebagai `<script>` biasa. Keduanya diprecache di `sw.js` untuk PWA.
+- Uji setidaknya dua perangkat di ruang yang sama: jalan, lari, berganti kostum, menghadap/memukul, pengurangan HP sekali per benturan, KO/rumah sakit, keluar/masuk ruang, koneksi buruk, dan kondisi setelah service worker versi lama diperbarui.
+- Penegakan PvP ini dilakukan pada sisi pemain penerima dan validasi RTDB. Untuk kompetisi publik yang rentan kecurangan, migrasikan logika damage otoritatif ke server (mis. Cloud Functions atau server permainan) sebelum memberi peringkat/hadiah.

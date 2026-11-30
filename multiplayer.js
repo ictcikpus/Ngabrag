@@ -1,4 +1,5 @@
 import { firebaseConfig } from './firebase-config.js';
+import { createStrike, strikeHitsHero, estimatePeerVelocity, predictedPeerPosition } from './multiplayer-combat.js';
 
 const sdkBase = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const namespace = 'ngabragMultiplayerV1';
@@ -6,7 +7,7 @@ const roomAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{8}$/;
 const roomLifetime = 8 * 60 * 60 * 1000;
 const maxPlayers = 8;
-const sendInterval = 125;
+const sendInterval = 85; // ~12 Hz; each slot has its own listener (no full-room snapshots).
 const heartbeatInterval = 3500;
 const presenceTimeout = 18000;
 const spawnPoints = [[-5, 14], [-2, 14], [2, 14], [5, 14], [-5, 17], [-2, 17], [2, 17], [5, 17]];
@@ -151,7 +152,7 @@ function encodePose(rig, idle) {
   return pose;
 }
 
-function addNameTag(THREE, name) {
+function addNameTag(THREE, name, hp = 100) {
   const canvas = document.createElement('canvas');
   canvas.width = 384;
   canvas.height = 78;
@@ -167,6 +168,10 @@ function addNameTag(THREE, name) {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ecfeff';
   ctx.fillText(name, 192, 40, 350);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(32, 70, 320, 5);
+  ctx.fillStyle = hp > 55 ? '#34d399' : hp > 25 ? '#fbbf24' : '#f87171';
+  ctx.fillRect(32, 70, Math.max(0, Math.min(320, hp / 100 * 320)), 5);
   const texture = new THREE.CanvasTexture(canvas);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
   sprite.scale.set(3.15, 0.64, 1);
@@ -177,6 +182,8 @@ export class NgabragMultiplayer {
   constructor(app, { THREE, state, factory, startGame, loadBackend = connectFirebase }) {
     Object.assign(this, { app, THREE, state, factory, startGame, loadBackend });
     this.peers = new Map();
+    this.attackSeq = 0;
+    this.lastPvpHitAt = -Infinity;
     this.dialog = document.getElementById('mp-dialog');
     this.codeInput = document.getElementById('mp-code');
     this.form = document.getElementById('mp-form');
@@ -249,17 +256,25 @@ export class NgabragMultiplayer {
       if (nowFromServer(backend) - meta.startedAt >= roomLifetime) throw playerError('Ruang ini sudah berakhir. Buat ruang baru.');
       const token = Array.from(crypto.getRandomValues(new Uint8Array(12)), hexByte).join('');
       const room = this.room = {
-        code, token, roomPath, startedAt: meta.startedAt, connected: true, connectionVersion: 0, soloHour: this.state.clock
+        code, token, roomPath, startedAt: meta.startedAt, connected: true, connectionVersion: 0,
+        soloHour: this.state.clock, pvpEnabled: false
       };
+      this.attackSeq = 0;
+      this.strike = null;
       const spawn = await this.claimSeat(room, true);
       room.ready = true;
       room.lastSent = 0;
       if (!this.state.started) this.startGame();
       if (spawn && !this.app.recovery.active) this.placeHero(spawn);
 
-      room.unsubSlots = backend.watch(roomPath + '/slots', slots => this.readPeers(room, slots), error => {
-        if (this.room === room) void this.leave(errorText(error));
-      });
+      // One lightweight listener per occupied seat: an update from one player no
+      // longer downloads every player's pose and position on each frame.
+      const seatListeners = spawnPoints.map((_, seat) => backend.watch(
+        roomPath + '/slots/' + seat,
+        users => this.readSeat(room, seat, users),
+        error => { if (this.room === room) void this.leave(errorText(error)); }
+      ));
+      room.unsubSlots = () => seatListeners.forEach(unsubscribe => unsubscribe?.());
       room.unsubConnection = backend.watch('.info/connected', value => this.connectionChanged(room, value === true));
       this.form.hidden = true;
       this.activePanel.hidden = false;
@@ -269,8 +284,9 @@ export class NgabragMultiplayer {
       invite.hash = '';
       invite.searchParams.set('room', code);
       this.link.value = invite.href;
-      this.status.textContent = 'Ruang siap. Bagikan tautan agar teman masuk ke arena yang sama.';
+      this.status.textContent = 'Ruang siap. Mengaktifkan pertarungan antarpemain…';
       this.updateBadge();
+      await this.enablePvp(room);
     } catch (error) {
       await this.leave(errorText(error), false);
     } finally {
@@ -331,6 +347,31 @@ export class NgabragMultiplayer {
     throw playerError('Pemain lain sedang mengisi ruang. Coba gabung lagi.');
   }
 
+  async enablePvp(room) {
+    if (this.room !== room || !room.connected || !room.mine) return;
+    const version = room.connectionVersion;
+    try {
+      // Probe optional new fields without blocking older Firebase rules.
+      // The initial slot uses legacy fields, so movement still works before
+      // database.rules.json is published to Firebase.
+      await withTimeout(this.backend.write(room.mine + '/state', {
+        ...this.snapshot(), hp: Math.round(this.state.health), seen: this.backend.timestamp()
+      }), 5000);
+      if (this.room !== room || !room.connected || room.connectionVersion !== version) return;
+      room.pvpEnabled = true;
+      room.signature = '';
+      this.status.textContent = 'Multiplayer aktif: posisi real-time & pukulan antar-Hero siap.';
+      this.updateBadge();
+    } catch (error) {
+      if (this.room !== room || room.connectionVersion !== version) return;
+      room.pvpEnabled = false;
+      this.status.textContent = isDenied(error)
+        ? 'Posisi online aktif. Agar Hero bisa saling pukul, perbarui Rules Firebase dari paket ini.'
+        : 'Posisi online aktif. PvP belum siap, coba masuk ulang saat koneksi stabil.';
+      this.updateBadge();
+    }
+  }
+
   async connectionChanged(room, connected) {
     if (this.room !== room || room.connected === connected) return;
     room.connected = connected;
@@ -349,6 +390,7 @@ export class NgabragMultiplayer {
       room.signature = '';
       this.status.textContent = 'Tersambung kembali ke ruang.';
       this.updateBadge();
+      await this.enablePvp(room);
     } catch (error) {
       if (this.room === room && room.connectionVersion === version) await this.leave(errorText(error));
     }
@@ -358,6 +400,7 @@ export class NgabragMultiplayer {
     if (manageControls) this.setBusy(true);
     const room = this.room;
     this.room = null;
+    this.strike = null;
     room?.unsubSlots?.();
     room?.unsubConnection?.();
     this.clockUnsubscribe?.();
@@ -380,17 +423,21 @@ export class NgabragMultiplayer {
   snapshot(spawn = null) {
     const { hero, forest } = this.app;
     const rig = hero.rig;
-    const { x, y, z } = spawn || rig.root.position;
+    const { x, y, z } = spawn || hero.pos || rig.root.position;
     const rawName = this.state.started ? this.state.heroName : document.getElementById('start-hero-name').value || this.state.heroName;
     const name = String(rawName).trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 18) || 'Hero';
     const data = {
       name, x: round(x), y: round(y), z: round(z),
-      yaw: round(wrapAngle(spawn?.yaw ?? rig.root.rotation.y)),
+      yaw: round(wrapAngle(spawn?.yaw ?? hero.yaw ?? rig.root.rotation.y)),
       area: forest.active ? 'forest' : 'city',
       style: encodeStyle(this.state.appearance, this.state.equipped),
       body: encodeBody(this.app.extras),
       pose: encodePose(rig, Boolean(spawn))
     };
+    if (this.room?.pvpEnabled && !spawn) {
+      data.hp = Math.max(0, Math.min(100, Math.round(this.state.health)));
+      if (this.strike) data.strike = this.strike;
+    }
     const vehicle = !spawn && this.state.inVehicle ? this.state.activeVehicle : null;
     if (vehicle && vehicleTypes.has(vehicle.type)) {
       data.vehicle = { type: vehicle.type, color: vehicle.color,
@@ -400,27 +447,100 @@ export class NgabragMultiplayer {
     return data;
   }
 
+  recordStrike(hero, combo = 1, mode = 'punch') {
+    const room = this.room;
+    if (!room?.ready || !room.connected || !room.pvpEnabled || room.syncing ||
+      !this.state.started || this.state.paused || this.state.inVehicle ||
+      this.app.learningArena?.active || this.app.recovery?.active) return false;
+    this.attackSeq = (this.attackSeq % 2147483640) + 1;
+    const strike = createStrike(hero, combo, mode, this.attackSeq);
+    if (!strike) return false;
+    this.strike = strike;
+    room.nextSend = 0; // Prioritize the next available network tick after impact.
+    const area = this.app.forest.active ? 'forest' : 'city';
+    for (const peer of this.peers.values()) {
+      if (peer.data?.area !== area || peer.data.vehicle || peer.data.hp <= 0) continue;
+      const target = peer.rig?.root.position || peer.data;
+      if (!strikeHitsHero(strike, strike, target)) continue;
+      const pos = new this.THREE.Vector3(target.x, target.y + 1.25, target.z);
+      const direction = new this.THREE.Vector3(Math.sin(strike.yaw), 0, Math.cos(strike.yaw));
+      this.app.fx?.impactBurst(pos, direction, mode === 'skill' ? 1.35 : 0.8);
+      this.app.fx?.floatText(pos.clone().add(new this.THREE.Vector3(0, 0.55, 0)), 'HIT HERO!', '#fda4af', 0.8);
+      this.app.sound?.playHitImpact(true, combo >= 3);
+    }
+    return true;
+  }
+
+  // Keep this wrapper for older extensions. Production subscribes to each seat
+  // independently so a move by Player A doesn't reload Player B's large pose.
   readPeers(room, slots) {
+    for (let seat = 0; seat < maxPlayers; seat++) this.readSeat(room, seat, slots?.[seat], false);
+    this.updateBadge();
+  }
+
+  readSeat(room, seat, users, refreshBadge = true) {
     if (this.room !== room || !room.connected) return;
     const seen = new Set();
-    for (const users of Object.values(slots || {})) {
-      for (const [uid, sessions] of Object.entries(users || {})) {
-        for (const [id, record] of Object.entries(sessions || {})) {
-          if (uid === this.backend.uid && id === room.token) continue;
-          const data = record?.state;
-          if (!data || nowFromServer(this.backend) - data.seen > presenceTimeout) continue;
-          const key = uid + '/' + id;
-          seen.add(key);
-          const peer = this.peers.get(key);
-          if (peer) peer.data = data;
-          else this.peers.set(key, { data });
+    for (const [uid, sessions] of Object.entries(users || {})) {
+      for (const [id, record] of Object.entries(sessions || {})) {
+        if (uid === this.backend.uid && id === room.token) continue;
+        const data = record?.state;
+        if (!data || !Number.isFinite(data.seen) ||
+          nowFromServer(this.backend) - data.seen > presenceTimeout ||
+          ![data.x, data.y, data.z, data.yaw].every(Number.isFinite)) continue;
+        const key = uid + '/' + id;
+        seen.add(key);
+        const peer = this.peers.get(key);
+        if (peer) {
+          if (data.seen < peer.data.seen) continue;
+          const velocity = estimatePeerVelocity(peer.data, data);
+          if (velocity) peer.velocity = velocity;
+          else if (data.seen !== peer.data.seen) peer.velocity = null;
+          peer.data = data;
+          peer.seat = seat;
+          const seq = data.strike?.seq;
+          if (Number.isInteger(seq) && seq > 0 && seq !== peer.lastStrikeSeq) {
+            const newer = seq > (peer.lastStrikeSeq || 0);
+            peer.lastStrikeSeq = seq;
+            if (newer) this.receiveStrike(peer, data.strike);
+          }
+        } else {
+          // Never apply a strike recorded before we joined or saw this peer.
+          this.peers.set(key, { data, seat, velocity: null, lastStrikeSeq: data.strike?.seq || 0 });
         }
       }
     }
     for (const [key, peer] of this.peers) {
-      if (!seen.has(key)) this.removePeer(key, peer);
+      if (peer.seat === seat && !seen.has(key)) this.removePeer(key, peer);
     }
-    this.updateBadge();
+    if (refreshBadge) this.updateBadge();
+  }
+
+  receiveStrike(peer, strike) {
+    const room = this.room;
+    if (!room?.ready || !room.connected || !room.pvpEnabled || room.syncing ||
+      !this.state.started || this.state.paused || this.state.inVehicle ||
+      this.state.vehicleTransition || this.state.roomTransition ||
+      this.state.health <= 0 || this.app.learningArena?.active || this.app.recovery?.active) return;
+    if (peer.data.area !== (this.app.forest.active ? 'forest' : 'city') || peer.data.vehicle || peer.data.hp <= 0 ||
+      nowFromServer(this.backend) - peer.data.seen > 1600) return;
+    if (!strikeHitsHero(strike, peer.data, this.app.hero.pos)) return;
+    const now = performance.now();
+    if (now - this.lastPvpHitAt < 190) return;
+    this.lastPvpHitAt = now;
+    const damage = strike.mode === 'skill' ? 15 : 6 + strike.combo * 2;
+    this.state.health = Math.max(0, this.state.health - damage);
+    room.nextSend = 0;
+    const hit = this.app.hero.pos.clone();
+    hit.y += 1.3;
+    const direction = new this.THREE.Vector3(Math.sin(strike.yaw), 0, Math.cos(strike.yaw));
+    this.app.sound?.playHitImpact(strike.combo >= 3, strike.combo === 4);
+    this.app.sound?.playHeroHurt();
+    this.app.fx?.impactBurst(hit, direction, 0.65 + strike.combo * 0.12);
+    this.app.fx?.floatText(hit.clone().add(new this.THREE.Vector3(0, 0.4, 0)), '-' + damage + ' HP', '#fb7185', 0.8);
+    this.app.camCtrl?.addShake(0.14, 0.2);
+    this.app.updateHUD();
+    this.app.recovery?.checkDamage();
   }
 
   updateBadge() {
@@ -428,8 +548,12 @@ export class NgabragMultiplayer {
     this.badge.hidden = !room?.ready;
     if (!room?.ready) return;
     const count = this.peers.size + 1;
-    document.getElementById('mp-count').textContent = count + ' / ' + maxPlayers + ' pemain';
-    this.badge.textContent = room.connected && !room.syncing ? count + '/' + maxPlayers + ' Online' : 'Menyambung…';
+    const counter = document.getElementById('mp-count');
+    const countText = count + ' / ' + maxPlayers + ' pemain';
+    if (counter.textContent !== countText) counter.textContent = countText;
+    const badgeText = room.connected && !room.syncing
+      ? count + '/' + maxPlayers + (room.pvpEnabled ? ' PvP' : ' Online') : 'Menyambung…';
+    if (this.badge.textContent !== badgeText) this.badge.textContent = badgeText;
   }
 
   async copyLink() {
@@ -481,13 +605,13 @@ export class NgabragMultiplayer {
         this.updateBadge();
         continue;
       }
-      const near = data.area === area && Math.hypot(data.x - pos.x, data.z - pos.z) < 96;
-      if (near) this.animatePeer(peer, alpha);
+      const near = data.area === area && Math.hypot(data.x - pos.x, data.z - pos.z) < 200;
+      if (near) this.animatePeer(peer, alpha, serverNow);
       else if (peer.group) peer.group.visible = false;
     }
   }
 
-  animatePeer(peer, alpha) {
+  animatePeer(peer, alpha, serverNow = Date.now()) {
     const { THREE, factory } = this;
     const { data } = peer;
     let styleChanged = false;
@@ -515,24 +639,27 @@ export class NgabragMultiplayer {
       peer.body = data.body;
     }
 
-    if (peer.name !== data.name) {
+    const hp = Number.isFinite(data.hp) ? Math.max(0, Math.min(100, data.hp)) : 100;
+    if (peer.name !== data.name || (peer.drawnHp !== undefined && peer.drawnHp !== hp)) {
       this.removeTag(peer);
-      peer.tag = addNameTag(THREE, data.name);
+      peer.tag = addNameTag(THREE, data.name, hp);
       peer.group.add(peer.tag);
       peer.name = data.name;
+      peer.drawnHp = hp;
     }
     if (peer.pose !== data.pose) {
       peer.pose = data.pose;
       peer.poseValues = unpack(data.pose);
     }
     const root = peer.rig.root, position = root.position;
+    const goal = predictedPeerPosition(data, peer.velocity, serverNow);
     const snap = !peer.group.visible || !peer.positioned ||
-      Math.hypot(data.x - position.x, data.y - position.y, data.z - position.z) > 9;
+      Math.hypot(goal.x - position.x, goal.y - position.y, goal.z - position.z) > 9;
     peer.positioned = peer.group.visible = true;
     const k = snap ? 1 : alpha;
-    position.x += (data.x - position.x) * k;
-    position.y += (data.y - position.y) * k;
-    position.z += (data.z - position.z) * k;
+    position.x += (goal.x - position.x) * k;
+    position.y += (goal.y - position.y) * k;
+    position.z += (goal.z - position.z) * k;
     root.rotation.y += wrapAngle(data.yaw - root.rotation.y) * k;
     const pose = peer.poseValues;
     root.rotation.x += wrapAngle((pose[0] - 128) / 27 - root.rotation.x) * k;
