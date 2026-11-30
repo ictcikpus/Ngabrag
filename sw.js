@@ -2,12 +2,14 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'multiplayer-shared-world-20261130';
+const release = 'pwa-safe-background-update-20261130';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
   .map(path => new URL(path, scope).href));
-const files = new Set([
+// Critical game code must be cached as a complete, internally consistent
+// release. Missing nonessential sounds/icons must not block the whole update.
+const essentials = [
   './index.html',
   './pwa.js',
   './multiplayer.js',
@@ -30,7 +32,9 @@ const files = new Set([
   './firebase-config.js',
   './manifest.webmanifest',
   './vendor/three-r128.min.js',
-  './vendor/tailwind.min.js',
+  './vendor/tailwind.min.js'
+].map(path => new URL(path, scope).href);
+const extras = [
   './assets/ambient/rain-natural.mp3',
   './assets/voices/male-hurt-1.mp3',
   './assets/voices/male-hurt-2.mp3',
@@ -45,13 +49,27 @@ const files = new Set([
   './icons/ngabrag-logo-192.png',
   './icons/ngabrag-logo-512.png',
   './icons/ngabrag-logo-maskable-512.png'
-].map(path => new URL(path, scope).href));
+].map(path => new URL(path, scope).href);
+const files = new Set([...essentials, ...extras]);
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
-    await cache.addAll([...files].map(url => new Request(url, { cache: 'reload' })));
-    await self.skipWaiting();
+    // If a required file is missing, reject installation. The old worker and
+    // its working offline release remain available until a valid update exists.
+    await cache.addAll(essentials.map(url => new Request(url, { cache: 'reload' })));
+    await Promise.all(extras.map(async url => {
+      try {
+        const response = await fetch(new Request(url, { cache: 'reload' }));
+        if (response.ok) await cache.put(url, response);
+      } catch (error) { /* Extra media is optional, and remains network-fallback. */ }
+    }));
+    // Leave the new worker waiting while someone is playing. The page requests
+    // activation when it can reload safely (or it activates when all tabs close).
+    // One-time bridge: older deployed pwa.js versions cannot message a waiting
+    // worker. This specific release takes over immediately so those clients can
+    // reach the new updater; later releases do not automatically take over.
+    if (release === 'pwa-safe-background-update-20261130') await self.skipWaiting();
   })());
 });
 
@@ -66,6 +84,7 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('message', event => {
   if (event.data === 'ngabrag-release') event.ports[0]?.postMessage(release);
+  if (event.data === 'ngabrag-activate') event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('fetch', event => {

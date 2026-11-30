@@ -1,6 +1,6 @@
 # Panduan Pengembangan Modular NGABRAG
 
-Tahap 2 + multiplayer dunia bersama — `multiplayer-shared-world-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
+Tahap 2 + PWA auto-update aman — `pwa-safe-background-update-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
 
 ## Struktur aktif
 
@@ -68,3 +68,13 @@ Status tahap 2: `CharacterRigFactory`, `HeroController`, `ExtrasSystem`, dan `Ju
 - Efek petir badai hanya dipicu pada satu pemain pemimpin (slot aktif terendah) dan dikirim lewat `effect` pada snapshot Hero. Efek jurus listrik/api/angin/pedang, mode kekuatan, efek benturan elemen, serta debu saat bangunan runtuh muncul juga pada pemain lain yang berada di dekatnya. Aura mode elemen dan pedang cahaya terlihat di Hero lawan, dengan frekuensi efek yang dikurangi pada kualitas hemat.
 - **Wajib Publish versi `database.rules.json` terbaru** di Firebase Console → Realtime Database → Rules. Tanpa itu Hero masih bisa multiplayer, tetapi dunia bersama dan efek jarak jauh belum bisa aktif; game memberi pesan yang menjelaskan alasannya.
 - Batas saat ini: status HP dan posisi monster/boss belum sepenuhnya menjadi simulasi otoritatif server. Kondisi kehancuran lingkungan disatukan, sedangkan AI monster yang berjalan di masing-masing perangkat dapat berbeda. Untuk sistem monster yang benar-benar tunggal pada banyak pemain, diperlukan sinkronisasi spawn/AI/damage monster pada tahap terpisah.
+
+## Pembaruan PWA dan keamanan data pemain (rilis 30 November 2026)
+
+- `sw.js` mengunduh **seluruh file inti game secara bersama** sebelum sebuah rilis baru boleh dipakai. Bila salah satu file inti gagal diunduh, pekerja lama tetap aktif; suara dan ikon tambahan tidak lagi menggagalkan update kode inti.
+- `pwa.js` memeriksa versi baru saat pertama dibuka, ketika online/fokus kembali, dan sekitar 45 detik selama halaman berjalan. Versi baru dipersiapkan dalam cache di latar belakang. Aktivasi/reload dilakukan otomatis di **halaman awal yang aman**, tidak secara tiba-tiba di tengah pertarungan atau multiplayer.
+- Saat semua jendela game ditutup, browser dapat mengaktifkan pekerja yang menunggu. Pada pembukaan berikutnya PWA memeriksa versi dan memuat halaman baru bila perlu. Perangkat/OS dapat membatasi pekerjaan ketika PWA benar-benar ditutup; tidak dapat menjanjikan download saat aplikasi sepenuhnya mati.
+- Sebelum auto-reload, jalankan `window.ngabragApp?.progress?.save()`; jika penyimpanan gagal, jangan reload otomatis. Key pemain **`ngabrag_save_v1` tetap sama**. Service worker hanya mengelola Cache Storage berprefix rilis, bukan menghapus `localStorage`, inventaris, uang, progres edukasi, atau kostum.
+- Rilis ini memiliki **bridge aktivasi satu kali** di `sw.js` untuk migrasi dari `pwa.js` lama yang belum tahu cara mengaktifkan worker menunggu. Bridge berhenti sendiri pada rilis berikutnya karena dibandingkan dengan ID rilis khusus.
+- Setiap deploy file JS/HTML/CSS penting harus menaikkan nama `release` di `sw.js` **dan meta rilis di `index.html` secara identik**. Jika lupa, browser dapat tetap menggunakan cache lama; jangan menyarankan pemain menghapus semua data situs karena itu dapat menghapus save lokal.
+- QA wajib: tiga situasi (halaman awal terbuka, game sedang dimainkan, PWA lama setelah ditutup), dua HP dengan versi berbeda, offline setelah update, suara ikon opsional gagal, serta pemulihan `ngabrag_save_v1` setelah reload.
