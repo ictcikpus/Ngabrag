@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'multiplayer-pvp-realtime-20261130';
+const release = 'multiplayer-shared-world-20261130';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -12,6 +12,7 @@ const files = new Set([
   './pwa.js',
   './multiplayer.js',
   './multiplayer-combat.js',
+  './multiplayer-world.js',
   './narrative.js',
   './reading.js',
   './reading.css',

@@ -1,5 +1,6 @@
 import { firebaseConfig } from './firebase-config.js';
 import { createStrike, strikeHitsHero, estimatePeerVelocity, predictedPeerPosition } from './multiplayer-combat.js';
+import { captureRoomWorld, applyRoomWorld, mergeWorldChange, createRoomEffect, playRoomEffect } from './multiplayer-world.js';
 
 const sdkBase = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const namespace = 'ngabragMultiplayerV1';
@@ -66,13 +67,14 @@ function disposeObject(object) {
 }
 
 export function createFirebaseTransport(sdk, db, uid) {
-  const { ref, get, set, remove, onValue, onDisconnect, serverTimestamp, goOnline, goOffline } = sdk;
+  const { ref, get, set, remove, onValue, runTransaction, onDisconnect, serverTimestamp, goOnline, goOffline } = sdk;
   return {
     uid,
     offset: 0,
     timestamp: serverTimestamp,
     read: path => get(ref(db, path)).then(snapshot => snapshot.val()),
     write: (path, value) => set(ref(db, path), value),
+    transaction: (path, update) => runTransaction(ref(db, path), update, { applyLocally: false }),
     remove: path => remove(ref(db, path)),
     watch: (path, emit, fail) => onValue(ref(db, path), snapshot => emit(snapshot.val()), fail),
     removeOnDisconnect: path => onDisconnect(ref(db, path)).remove(),
@@ -183,6 +185,8 @@ export class NgabragMultiplayer {
     Object.assign(this, { app, THREE, state, factory, startGame, loadBackend });
     this.peers = new Map();
     this.attackSeq = 0;
+    this.effectSeq = 1;
+    this.worldApplying = false;
     this.lastPvpHitAt = -Infinity;
     this.dialog = document.getElementById('mp-dialog');
     this.codeInput = document.getElementById('mp-code');
@@ -257,10 +261,13 @@ export class NgabragMultiplayer {
       const token = Array.from(crypto.getRandomValues(new Uint8Array(12)), hexByte).join('');
       const room = this.room = {
         code, token, roomPath, startedAt: meta.startedAt, connected: true, connectionVersion: 0,
-        soloHour: this.state.clock, pvpEnabled: false
+        soloHour: this.state.clock, soloWorld: captureRoomWorld(this.app),
+        soloWeatherMode: this.app.weather.mode, pvpEnabled: false, worldEnabled: false
       };
       this.attackSeq = 0;
       this.strike = null;
+      this.effectSeq = 1;
+      this.effect = null;
       const spawn = await this.claimSeat(room, true);
       room.ready = true;
       room.lastSent = 0;
@@ -287,6 +294,7 @@ export class NgabragMultiplayer {
       this.status.textContent = 'Ruang siap. Mengaktifkan pertarungan antarpemain…';
       this.updateBadge();
       await this.enablePvp(room);
+      await this.enableSharedWorld(room);
     } catch (error) {
       await this.leave(errorText(error), false);
     } finally {
@@ -339,6 +347,7 @@ export class NgabragMultiplayer {
         await withTimeout(backend.write(mine, {
           claimedAt: backend.timestamp(), state: { ...this.snapshot(spawn), seen: backend.timestamp() }
         }));
+        room.seat = seat;
         return spawn;
       } catch (error) {
         if (!isDenied(error) || seats?.[seat]?.[backend.uid]?.[room.token]) throw error;
@@ -372,6 +381,90 @@ export class NgabragMultiplayer {
     }
   }
 
+  async enableSharedWorld(room) {
+    if (this.room !== room || !room.connected || !room.mine) return;
+    const version = room.connectionVersion;
+    const path = room.roomPath + '/shared/world';
+    try {
+      // Probe the effect field before ever sending a real cast. Older rules
+      // retain the working legacy multiplayer without sudden permission errors.
+      const sample = this.snapshot();
+      const ready = createRoomEffect('ready', 'none', this.app.hero.pos, 1);
+      await withTimeout(this.backend.write(room.mine + '/state', {
+        ...sample, element: this.state.jurus?.element || 'listrik',
+        surge: Boolean(this.app.power?.surge > 0),
+        effect: ready, seen: this.backend.timestamp()
+      }), 5000);
+      await withTimeout(this.backend.transaction(path, current => current || captureRoomWorld(this.app)), 7000);
+      if (this.room !== room || !room.connected || room.connectionVersion !== version) return;
+      room.unsubWorld?.();
+      room.worldEnabled = true;
+      room.worldEverEnabled = true;
+      room.signature = '';
+      room.unsubWorld = this.backend.watch(path, data => this.receiveWorld(room, data), error => {
+        if (this.room !== room) return;
+        room.worldEnabled = false;
+        this.status.textContent = 'Sinkronisasi dunia terputus. Periksa Rules Firebase dan koneksi.';
+        room.unsubWorld?.();
+        room.unsubWorld = null;
+      });
+      this.status.textContent = 'Ruang tersinkron: Hero, kerusakan kota, cuaca dan efek jurus bersama.';
+    } catch (error) {
+      if (this.room !== room || room.connectionVersion !== version) return;
+      room.worldEnabled = false;
+      this.status.textContent = isDenied(error)
+        ? 'Hero online aktif. Perbarui Rules Firebase agar kerusakan dunia & efek jurus sama.'
+        : 'Hero online aktif. Sinkronisasi dunia belum siap; coba masuk ulang saat koneksi stabil.';
+    }
+  }
+
+  receiveWorld(room, data) {
+    if (this.room !== room || !room.connected || !room.worldEnabled || !data) return;
+    this.worldApplying = true;
+    try { applyRoomWorld(this.app, this.state, data); }
+    finally { this.worldApplying = false; }
+  }
+
+  publishWorldChange(change) {
+    const room = this.room;
+    if (!room?.ready || !room.connected || !room.worldEnabled || this.worldApplying) return false;
+    const path = room.roomPath + '/shared/world';
+    // Transactions retry against the latest server state and merge independent
+    // edits (e.g. player A destroys a road, player B damages a building).
+    void this.backend.transaction(path, current => mergeWorldChange(current, change))
+      .catch(error => {
+        if (this.room === room) {
+          room.worldEnabled = false;
+          this.status.textContent = 'Perubahan kota gagal disimpan bersama. Periksa koneksi/Rules Firebase.';
+        }
+      });
+    return true;
+  }
+
+  isWorldHost() {
+    const room = this.room;
+    if (!room?.ready || !room.connected || !room.worldEnabled) return false;
+    return ![...this.peers.values()].some(peer => Number.isInteger(peer.seat) && peer.seat < room.seat);
+  }
+
+  recordEffect(kind, mode, pos) {
+    const room = this.room;
+    if (!room?.ready || !room.connected || !room.worldEnabled || this.effectApplying) return false;
+    this.effectSeq = (this.effectSeq % 2147483640) + 1;
+    const effect = createRoomEffect(kind, mode, pos, this.effectSeq);
+    if (!effect) return false;
+    this.effect = effect;
+    room.nextSend = 0;
+    return true;
+  }
+
+  receiveEffect(effect) {
+    if (!this.room?.worldEnabled || effect?.kind === 'ready') return;
+    this.effectApplying = true;
+    try { playRoomEffect(this.app, this.THREE, effect); }
+    finally { this.effectApplying = false; }
+  }
+
   async connectionChanged(room, connected) {
     if (this.room !== room || room.connected === connected) return;
     room.connected = connected;
@@ -391,6 +484,7 @@ export class NgabragMultiplayer {
       this.status.textContent = 'Tersambung kembali ke ruang.';
       this.updateBadge();
       await this.enablePvp(room);
+      await this.enableSharedWorld(room);
     } catch (error) {
       if (this.room === room && room.connectionVersion === version) await this.leave(errorText(error));
     }
@@ -401,7 +495,9 @@ export class NgabragMultiplayer {
     const room = this.room;
     this.room = null;
     this.strike = null;
+    this.effect = null;
     room?.unsubSlots?.();
+    room?.unsubWorld?.();
     room?.unsubConnection?.();
     this.clockUnsubscribe?.();
     this.clearPeers();
@@ -411,6 +507,13 @@ export class NgabragMultiplayer {
       // onDisconnect remains registered on this unique connection path.
     } finally {
       this.backend?.close();
+      if (room?.worldEverEnabled && room.soloWorld) {
+        this.worldApplying = true;
+        try { applyRoomWorld(this.app, this.state, room.soloWorld); }
+        finally { this.worldApplying = false; }
+        this.app.weather.mode = room.soloWeatherMode;
+        this.app.progress?.save();
+      }
       if (room?.ready) this.app.clock.setHour(room.soloHour);
       this.form.hidden = false;
       this.activePanel.hidden = true;
@@ -437,6 +540,11 @@ export class NgabragMultiplayer {
     if (this.room?.pvpEnabled && !spawn) {
       data.hp = Math.max(0, Math.min(100, Math.round(this.state.health)));
       if (this.strike) data.strike = this.strike;
+    }
+    if (this.room?.worldEnabled && !spawn) {
+      data.element = this.state.jurus?.element || 'listrik';
+      data.surge = Boolean(this.app.power?.surge > 0);
+      if (this.effect) data.effect = this.effect;
     }
     const vehicle = !spawn && this.state.inVehicle ? this.state.activeVehicle : null;
     if (vehicle && vehicleTypes.has(vehicle.type)) {
@@ -504,9 +612,16 @@ export class NgabragMultiplayer {
             peer.lastStrikeSeq = seq;
             if (newer) this.receiveStrike(peer, data.strike);
           }
+          const effectSeq = data.effect?.seq;
+          if (Number.isInteger(effectSeq) && effectSeq > 0 && effectSeq !== peer.lastEffectSeq) {
+            const newer = effectSeq > (peer.lastEffectSeq || 0);
+            peer.lastEffectSeq = effectSeq;
+            if (newer) this.receiveEffect(data.effect);
+          }
         } else {
           // Never apply a strike recorded before we joined or saw this peer.
-          this.peers.set(key, { data, seat, velocity: null, lastStrikeSeq: data.strike?.seq || 0 });
+          this.peers.set(key, { data, seat, velocity: null,
+            lastStrikeSeq: data.strike?.seq || 0, lastEffectSeq: data.effect?.seq || 0 });
         }
       }
     }
@@ -639,6 +754,16 @@ export class NgabragMultiplayer {
       peer.body = data.body;
     }
 
+    // Ongoing elemental power and the sword also need to appear on observers,
+    // not just the single-frame skill animation.
+    if (data.element === 'pedang' && !peer.remoteSword && typeof window !== 'undefined' &&
+      window.NgabragElementalCombat?.makeSword) {
+      peer.remoteSword = window.NgabragElementalCombat.makeSword(THREE);
+      peer.remoteSword.position.set(0.02, -0.5, -0.07);
+      peer.rig.rightElbowPivot.add(peer.remoteSword);
+    }
+    if (peer.remoteSword) peer.remoteSword.visible = data.element === 'pedang' && data.surge === true;
+
     const hp = Number.isFinite(data.hp) ? Math.max(0, Math.min(100, data.hp)) : 100;
     if (peer.name !== data.name || (peer.drawnHp !== undefined && peer.drawnHp !== hp)) {
       this.removeTag(peer);
@@ -673,6 +798,13 @@ export class NgabragMultiplayer {
     this.animateVehicle(peer, k);
     peer.rig.head.getWorldPosition(peer.tag.position);
     peer.tag.position.y += data.vehicle ? 1.18 : 0.65;
+    if (data.surge === true && this.app.fx && serverNow >= (peer.nextAura || 0) &&
+      this.app.hero.pos.distanceTo(position) < 90) {
+      peer.nextAura = serverNow + (this.state.qualityPreference === 'hemat' ? 900 : 520);
+      const palette = { listrik: 0x67e8f9, api: 0xfb923c, angin: 0x5eead4, pedang: 0xc4b5fd };
+      const aura = position.clone().add(new THREE.Vector3(0, 1.2, 0));
+      this.app.fx.trail(aura, palette[data.element] || palette.listrik, 0.55);
+    }
   }
 
   animateVehicle(peer, alpha) {

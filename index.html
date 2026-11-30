@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="multiplayer-pvp-realtime-20261130">
+  <meta name="ngabrag-release" content="multiplayer-shared-world-20261130">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -1477,6 +1477,7 @@
         this.scene.add(crater);
         const collider = this.addBoxCollider(x, z, axis === 'x' ? 7.9 : 13.4, axis === 'x' ? 13.4 : 7.9);
         this.brokenRoads.push({ x, z, axis, group: crater, collider });
+        this.onSharedChange?.({ kind: 'road', pos: [x, z, axis], active: true });
         return true;
       }
 
@@ -1500,6 +1501,7 @@
         this.brokenRoads.splice(index, 1);
         GameState.brokenRoads = GameState.brokenRoads.filter(seg =>
           !Array.isArray(seg) || seg[0] !== mark.x || seg[1] !== mark.z || seg[2] !== mark.axis);
+        this.onSharedChange?.({ kind: 'road', pos: [mark.x, mark.z, mark.axis], active: false });
         return true;
       }
 
@@ -1950,14 +1952,18 @@
         }
         for (const light of target.lights || []) this.scene.remove(light);
         const stone = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 1, flatShading: true });
+        // Identical rubble geometry on every device for the same building.
+        let seed = 2166136261;
+        for (const char of target.id) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619) >>> 0;
+        const rubbleRandom = mulberry32(seed);
         // Puing ringan, dibuat sekali per landmark agar tetap lancar di HP.
         for (let i = 0; i < 9; i++) {
-          const width = 1.5 + Math.random() * 3.2;
-          const block = new THREE.Mesh(new THREE.BoxGeometry(width, 0.7 + Math.random() * 1.1, 1.1 + Math.random() * 2.5), stone);
+          const width = 1.5 + rubbleRandom() * 3.2;
+          const block = new THREE.Mesh(new THREE.BoxGeometry(width, 0.7 + rubbleRandom() * 1.1, 1.1 + rubbleRandom() * 2.5), stone);
           const angle = i / 9 * Math.PI * 2;
-          const spread = 4 + Math.random() * 6;
+          const spread = 4 + rubbleRandom() * 6;
           block.position.set(target.x + Math.sin(angle) * spread, 0.45, target.z + Math.cos(angle) * spread);
-          block.rotation.set((Math.random() - 0.5) * 0.3, angle, (Math.random() - 0.5) * 0.45);
+          block.rotation.set((rubbleRandom() - 0.5) * 0.3, angle, (rubbleRandom() - 0.5) * 0.45);
           this.scene.add(block);
           target.rubble.push(block);
         }
@@ -1993,6 +1999,7 @@
         }
         target.damage = 0;
         if (GameState.cityDamage) delete GameState.cityDamage[target.id];
+        this.onSharedChange?.({ kind: 'landmark', index: this.destructionTargets.indexOf(target), damage: 0 });
         return true;
       }
 
@@ -2001,11 +2008,13 @@
         target.damage = clamp(target.damage + amount, 0, 100);
         GameState.cityDamage = GameState.cityDamage || {};
         GameState.cityDamage[target.id] = Math.round(target.damage);
+        this.onSharedChange?.({ kind: 'landmark', index: this.destructionTargets.indexOf(target), damage: target.damage });
         if (fx && Math.random() < 0.5) {
           fx.dustPuff(new THREE.Vector3(target.x, 1.5, target.z), 4, 1.6);
         }
         if (target.damage >= 100) {
           this._collapseLandmark(target);
+          this.onSharedEffect?.('collapse', 'stone', { x: target.x, y: 1.6, z: target.z });
           showToast(`${target.id} RUNTUH akibat kemarahan Grakhor!`, 'alert');
           return true;
         }
@@ -10317,6 +10326,7 @@
         if (s === this.state) return;
         this.state = s;
         this.target = { cerah: 0, mendung: 0.3, hujan: 0.62, badai: 1 }[s];
+        this.app.multiplayer?.publishWorldChange({ kind: 'weather', state: s });
         const msg = { cerah: 'Langit kembali cerah', mendung: 'Langit mulai mendung...', hujan: 'Hujan turun! Jalan jadi licin & jarak pandang pendek.', badai: 'BADAI! Awas petir dan pohon tumbang!' }[s];
         showToast(msg, s === 'badai' ? 'alert' : 'cloudRain');
         if (s === 'badai') Haptics.buzz([40, 40, 40]);
@@ -10337,7 +10347,7 @@
       update(dt) {
         const app = this.app;
         this.t += dt;
-        if (this.mode === 'auto') this._auto(dt);
+        if (this.mode === 'auto' && (!app.multiplayer?.room?.worldEnabled || app.multiplayer.isWorldHost())) this._auto(dt);
         this.level += (this.target - this.level) * Math.min(1, dt * 0.6);
         const w = this.level;
         // ----- langit, kabut & cahaya
@@ -10380,11 +10390,12 @@
         app.sound.updateRainAmbience(rainAmt);
         // ----- petir (badai)
         if (this.lightning > 0) this.lightning = Math.max(0, this.lightning - dt * 4.5);
-        if (w > 0.8) {
+        if (w > 0.8 && (!app.multiplayer?.room?.worldEnabled || app.multiplayer.isWorldHost())) {
           this.nextBolt -= dt;
           if (this.nextBolt <= 0) {
             this.nextBolt = 5 + Math.random() * 8;
             this.lightning = 1;
+            app.multiplayer?.recordEffect('thunder', 'none', app.hero.pos);
             if (app.fx) app.fx.screenFlash('220,230,255', 0.45, 220);
             const delay = 150 + Math.random() * 1400;
             setTimeout(() => { app.sound.playThunder(); Haptics.buzz([60, 30, 120]); if (app.camCtrl && app.camCtrl.addShake) app.camCtrl.addShake(0.25); }, delay);
@@ -10401,7 +10412,7 @@
         const storm = w > 0.8;
         this.calmT = w < 0.3 ? this.calmT + dt : 0;
         this.fallT -= dt;
-        if (storm && this.fallT <= 0) {
+        if (storm && this.fallT <= 0 && (!this.app.multiplayer?.room?.worldEnabled || this.app.multiplayer.isWorldHost())) {
           const up = trees.filter(t => t.state === 'up');
           const fallen = trees.filter(t => t.state !== 'up').length;
           if (up.length && fallen < 3) {
@@ -10414,6 +10425,7 @@
             let best = null;
             rc.forEach(r => { [[r, tr.z, 'x'], [tr.x, r, 'z']].forEach(([px, pz, ax]) => { const d = ax === 'x' ? Math.abs(tr.x - r) : Math.abs(tr.z - r); if (d < 14 && (!best || d < best.d)) best = { d, ax, r }; }); });
             if (best) tr.ang = best.ax === 'x' ? (tr.x < best.r ? Math.PI / 2 : -Math.PI / 2) : (tr.z < best.r ? 0 : Math.PI);
+            this.app.multiplayer?.publishWorldChange({ kind: 'tree', index: trees.indexOf(tr), state: 'wobble', angle: tr.ang });
             const d = Math.hypot(tr.x - hero.pos.x, tr.z - hero.pos.z);
             if (d < 40) showToast('Awas! Pohon mau tumbang!', 'alert');
           }
@@ -10441,7 +10453,11 @@
           } else if (tr.state === 'down') {
             const bounce = Math.max(0, 0.06 - tr.t * 0.12) * Math.abs(Math.sin(tr.t * 18));
             tr.pivot.quaternion.setFromAxisAngle(A, 1.25 - bounce);
-            if (this.calmT > 25 && tr.t > 20) { tr.state = 'rising'; tr.t = 0; showToast('Warga membersihkan pohon tumbang', 'cloudRain'); }
+            if (this.calmT > 25 && tr.t > 20 && (!this.app.multiplayer?.room?.worldEnabled || this.app.multiplayer.isWorldHost())) {
+              tr.state = 'rising'; tr.t = 0;
+              this.app.multiplayer?.publishWorldChange({ kind: 'tree', index: trees.indexOf(tr), state: 'rising', angle: tr.ang });
+              showToast('Warga membersihkan pohon tumbang', 'cloudRain');
+            }
           } else if (tr.state === 'rising') {
             const k = Math.min(1, tr.t / 2.5);
             tr.pivot.quaternion.setFromAxisAngle(A, 1.25 * (1 - k));
@@ -10450,12 +10466,16 @@
               const ci = this.app.world.colliders.indexOf(tr.log);
               if (ci >= 0) this.app.world.colliders.splice(ci, 1);
               tr.log = null;
+              if (!this.app.multiplayer?.room?.worldEnabled || this.app.multiplayer.isWorldHost()) {
+                this.app.multiplayer?.publishWorldChange({ kind: 'tree', index: trees.indexOf(tr), state: 'up', angle: tr.ang });
+              }
             }
           }
         });
       }
 
-      _impact(tr, A) {
+      _impact(tr, A, remote = false) {
+        if (tr.log) return;
         tr.state = 'down'; tr.t = 0;
         const app = this.app;
         const dx = Math.sin(tr.ang); const dz = Math.cos(tr.ang);
@@ -10466,6 +10486,10 @@
         const w = horiz ? len : 1.7; const d = horiz ? 1.7 : len;
         tr.log = { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 };
         app.world.colliders.push(tr.log);
+        if (!remote && (!app.multiplayer?.room?.worldEnabled || app.multiplayer.isWorldHost())) {
+          app.multiplayer?.publishWorldChange({ kind: 'tree', index: app.world.trees.indexOf(tr), state: 'down', angle: tr.ang });
+        }
+        if (remote) return;
         app.sound.playLand(1.5);
         app.sound.playThunder && app.sound.playTone(60, 0.5, 'triangle', 0.18, 30);
         if (app.fx) app.fx.landRing(new THREE.Vector3(cx, tr.gy, cz), 1.6);
@@ -11907,6 +11931,7 @@
         this._disposeGroup(mark);
         GameState.groundScars = (GameState.groundScars || []).filter(point =>
           Math.hypot(point[0] - mark.position.x, point[1] - mark.position.z) > 0.8);
+        this.app.multiplayer?.publishWorldChange({ kind: 'scar', pos: [mark.position.x, mark.position.z], active: false });
       }
 
       _spawnCityScar(x, z, restored = false) {
@@ -11956,6 +11981,7 @@
         this.scene.add(mark);
         this.roadScars.push(mark);
         if (!restored) (GameState.groundScars ||= []).push([x, z]);
+        if (!restored) this.app.multiplayer?.publishWorldChange({ kind: 'scar', pos: [x, z], active: true });
         while (this.roadScars.length > 12) this._removeCityScar(this.roadScars[0]);
       }
 
@@ -13140,6 +13166,8 @@
 
         this.sound = new SoundEngine();
         this.world = new PanturaWorld(this.scene);
+        this.world.onSharedChange = change => this.multiplayer?.publishWorldChange(change);
+        this.world.onSharedEffect = (kind, mode, pos) => this.multiplayer?.recordEffect(kind, mode, pos);
         this.hero = new HeroController(this.scene, this.world, this.sound);
         this.vehicles = new VehicleManager(this.scene, this.world, this.sound);
         this.citizens = new CitizenManager(this.scene, this.world, this.sound);

@@ -1,6 +1,6 @@
 # Panduan Pengembangan Modular NGABRAG
 
-Tahap 2 + multiplayer PvP — `multiplayer-pvp-realtime-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
+Tahap 2 + multiplayer dunia bersama — `multiplayer-shared-world-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
 
 ## Struktur aktif
 
@@ -19,6 +19,7 @@ Tahap 2 + multiplayer PvP — `multiplayer-pvp-realtime-20261130`. Panduan ini d
 | `learning-arena.js` | Arena pendidikan yang terpisah dari gameplay utama | `NgabragLearningArena` |
 | `multiplayer.js` | Koneksi Firebase, posisi real-time, pose, nyawa dan pukulan PvP antar-Hero | `NgabragMultiplayer` |
 | `multiplayer-combat.js` | Pemeriksaan jangkauan/direction pukulan PvP, urutan pukulan, prediksi posisi yang dibatasi | `createStrike`, `strikeHitsHero`, `estimatePeerVelocity`, `predictedPeerPosition` |
+| `multiplayer-world.js` | Dunia ruang bersama (jalan, tanah, bangunan, pohon, cuaca), transaksi perubahan, FX elemen | `captureRoomWorld`, `mergeWorldChange`, `applyRoomWorld`, `createRoomEffect`, `playRoomEffect` |
 | `index.html` | Bootstrap, HUD, dunia, NPC, efek, statistik, progres, dan integrasi yang belum diekstrak | Tetap menjadi entry point |
 
 Modul hasil ekstraksi menggunakan factory dengan dependensi eksplisit karena game saat ini masih memuat script klasik langsung dari HTML tanpa bundler. **Jangan menambahkan `import` atau `export` ke dalam script klasik** tanpa lebih dulu mengubah strategi pemuatan. Semua script modul harus termuat sebelum script utama `index.html`.
@@ -59,3 +60,11 @@ Status tahap 2: `CharacterRigFactory`, `HeroController`, `ExtrasSystem`, dan `Ju
 - `multiplayer-combat.js` adalah ES module yang diimpor oleh `multiplayer.js`, jadi tidak boleh ditambah sebagai `<script>` biasa. Keduanya diprecache di `sw.js` untuk PWA.
 - Uji setidaknya dua perangkat di ruang yang sama: jalan, lari, berganti kostum, menghadap/memukul, pengurangan HP sekali per benturan, KO/rumah sakit, keluar/masuk ruang, koneksi buruk, dan kondisi setelah service worker versi lama diperbarui.
 - Penegakan PvP ini dilakukan pada sisi pemain penerima dan validasi RTDB. Untuk kompetisi publik yang rentan kecurangan, migrasikan logika damage otoritatif ke server (mis. Cloud Functions atau server permainan) sebelum memberi peringkat/hadiah.
+
+## Sinkronisasi dunia bersama (rilis 30 November 2026)
+
+- Satu ruang Firebase memiliki **`shared/world`**: kondisi jalan retak, lubang/tanah bekas serangan, kerusakan/runtuh-pulih bangunan, status pohon tumbang, serta keadaan cuaca. Pemain yang baru masuk menerima keadaan dunia yang terakhir; yang pertama masuk menjadi sumber awal bila ruang masih kosong.
+- Perubahan dunia menggunakan **Realtime Database transaction** sehingga dua pemain yang merusak objek berbeda hampir bersamaan tidak saling menimpa data. Aksi solo yang dibawa ke ruang disimpan sebagai keadaan lokal sementara dan dikembalikan setelah keluar, tanpa mengganti progres edukasi atau inventaris pemain.
+- Efek petir badai hanya dipicu pada satu pemain pemimpin (slot aktif terendah) dan dikirim lewat `effect` pada snapshot Hero. Efek jurus listrik/api/angin/pedang, mode kekuatan, efek benturan elemen, serta debu saat bangunan runtuh muncul juga pada pemain lain yang berada di dekatnya. Aura mode elemen dan pedang cahaya terlihat di Hero lawan, dengan frekuensi efek yang dikurangi pada kualitas hemat.
+- **Wajib Publish versi `database.rules.json` terbaru** di Firebase Console → Realtime Database → Rules. Tanpa itu Hero masih bisa multiplayer, tetapi dunia bersama dan efek jarak jauh belum bisa aktif; game memberi pesan yang menjelaskan alasannya.
+- Batas saat ini: status HP dan posisi monster/boss belum sepenuhnya menjadi simulasi otoritatif server. Kondisi kehancuran lingkungan disatukan, sedangkan AI monster yang berjalan di masing-masing perangkat dapat berbeda. Untuk sistem monster yang benar-benar tunggal pada banyak pemain, diperlukan sinkronisasi spawn/AI/damage monster pada tahap terpisah.
