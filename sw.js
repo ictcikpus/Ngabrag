@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'monster-rebuild-20261130';
+const release = 'learning-arena-20261130';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -11,6 +11,11 @@ const files = new Set([
   './index.html',
   './pwa.js',
   './multiplayer.js',
+  './narrative.js',
+  './reading.js',
+  './reading.css',
+  './learning-arena.js',
+  './learning-arena.css',
   './firebase-config.js',
   './manifest.webmanifest',
   './vendor/three-r128.min.js',

@@ -1,0 +1,68 @@
+/* HUD edukasi terpisah. Elemen pertarungan dan misi tidak ditampilkan pada anak. */
+#ng-learning-arena[hidden], #ng-learning-arena [hidden], #nla-city-gate[hidden] { display: none !important; }
+body.ngabrag-learning #hud-root > :not(#touch-controls) { display: none !important; }
+body.ngabrag-learning #touch-controls { display: flex !important; }
+body.ngabrag-learning #touch-btn-slot-top1,
+body.ngabrag-learning #touch-btn-slot-top2,
+body.ngabrag-learning #touch-btn-slot-bot1,
+body.ngabrag-learning #touch-btn-slot-bot2,
+body.ngabrag-learning #touch-btn-slot-bot3 { display: none !important; }
+body.ngabrag-learning #touch-controls .gamepad-dock { background: none; border: 0; box-shadow: none; backdrop-filter: none; }
+body.ngabrag-learning #touch-btn-slot-top3 { min-width: 88px; min-height: 72px; border: 2px solid #6ee7b7; }
+#ng-learning-arena { position: fixed; inset: 0; z-index: 45; pointer-events: none;
+  font-family: ui-rounded, "Trebuchet MS", "Segoe UI", Arial, sans-serif; color: #f8fafc; }
+#ng-learning-arena button { pointer-events: auto; touch-action: manipulation; font: inherit; }
+#ng-learning-arena button:focus-visible, #nla-city-gate:focus-visible { outline: 4px solid #facc15; outline-offset: 3px; }
+.nla-header { position: absolute; top: max(9px, env(safe-area-inset-top)); left: max(9px, env(safe-area-inset-left));
+  right: max(9px, env(safe-area-inset-right)); z-index: 2; display: flex; justify-content: space-between;
+  gap: 12px; align-items: flex-start; }
+.nla-title { padding: 8px 13px; border-radius: 16px; background: rgba(5, 62, 53, .94);
+  border: 2px solid #6ee7b7; color: #fef9c3; box-shadow: 0 8px 24px #0004;
+  font-size: clamp(.75rem, 2.3vw, 1.15rem); font-weight: 1000; }
+.nla-title small { display: block; font-size: .69em; color: #d1fae5; margin-top: 3px; font-weight: 750; }
+.nla-parent-exit { position: relative; isolation: isolate; overflow: hidden; flex-shrink: 0;
+  border: 2px solid #fcd34d; border-radius: 14px; padding: 10px 13px; min-height: 52px;
+  background: rgba(17, 24, 39, .96); color: #fef3c7; font-weight: 950 !important;
+  font-size: clamp(.7rem, 2.1vw, .93rem) !important; }
+.nla-parent-exit::after { position: absolute; content: ""; inset: auto 0 0; height: 7px;
+  background: #10b981; transform: scaleX(0); transform-origin: left; }
+.nla-parent-exit.holding::after { transition: transform 1.8s linear; transform: scaleX(1); }
+.nla-stations { pointer-events: auto; position: absolute; top: clamp(86px, 13vh, 112px);
+  left: 50%; transform: translateX(-50%); width: min(97vw, 740px);
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.nla-station-button { display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 76px; gap: 3px; padding: 6px 3px; border-radius: 16px;
+  background: rgba(255, 255, 255, .94); border: 3px solid #a7f3d0;
+  color: #064e3b; font-weight: 1000 !important; box-shadow: 0 5px 0 #04785780;
+  font-size: clamp(1.4rem, 4vw, 2.25rem) !important; }
+.nla-station-button:nth-child(2) { border-color: #93c5fd; color: #1d4ed8; }
+.nla-station-button:nth-child(3) { border-color: #fcd34d; color: #92400e; }
+.nla-station-button:nth-child(4) { border-color: #d8b4fe; color: #6b21a8; }
+.nla-station-button:nth-child(5) { border-color: #fca5a5; color: #991b1b; }
+.nla-station-button small { font-size: clamp(.59rem, 1.7vw, .8rem); line-height: 1.1; }
+.nla-nearby { position: absolute; bottom: clamp(155px, 23vh, 205px); left: 50%; transform: translateX(-50%);
+  width: min(94vw, 380px); border-radius: 19px; padding: 12px; display: grid; gap: 8px;
+  text-align: center; pointer-events: auto; border: 2px solid #6ee7b7;
+  background: rgba(5, 56, 47, .95); box-shadow: 0 12px 30px #0008; }
+.nla-nearby strong { font-size: clamp(.88rem, 2.4vw, 1.05rem); }
+.nla-nearby button { min-height: 56px; border: 0; border-radius: 13px; background: #fef08a;
+  color: #14532d; font-weight: 950 !important; font-size: clamp(.94rem, 2.5vw, 1.15rem) !important; }
+.nla-guide { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+  max-width: min(94vw, 540px); text-align: center; padding: 9px 14px; font-size: .78rem;
+  border-radius: 14px; background: rgba(6, 78, 59, .9); color: #e0f2fe; font-weight: 800; }
+#nla-city-gate { position: fixed; z-index: 38; left: 50%; bottom: 23%; transform: translateX(-50%);
+  width: min(90vw, 330px); min-height: 60px; border: 2px solid #6ee7b7; border-radius: 18px;
+  background: #047857; color: white; box-shadow: 0 8px 24px #0008; font-size: 1rem; font-weight: 950;
+  pointer-events: auto; }
+@media (max-width: 520px) {
+  .nla-header { gap: 6px; }
+  .nla-title { font-size: .7rem; padding: 9px; }
+  .nla-parent-exit { padding: 7px 9px; min-height: 48px; }
+  .nla-stations { top: 83px; gap: 4px; }
+  .nla-station-button { min-height: 70px; border-radius: 11px; font-size: 1.43rem !important; }
+  .nla-guide { display: none; }
+  .nla-nearby { bottom: 155px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nla-parent-exit::after { transition: none !important; }
+}
