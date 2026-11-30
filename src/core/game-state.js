@@ -25,6 +25,7 @@
       touchUIEnabled: Boolean(isMobileDevice),
       inVehicle: false,
       activeVehicle: null,
+      vehicleRole: 'driver', // local seat, never loaded from another Hero's save
       vehicleTransition: null,
       roomTransition: null,
       currentBuilding: null,

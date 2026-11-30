@@ -298,12 +298,15 @@
         );
       }
 
-      startVehicleTransition(vehicle, entering) {
+      startVehicleTransition(vehicle, entering, seatRole = 'driver') {
         if ((entering && vehicle.disabled) || GameState.vehicleTransition || GameState.roomTransition) return;
         const isBike = isTwoWheel(vehicle.type);
+        if (isBike) seatRole = 'driver';
+        if (!entering) seatRole = GameState.vehicleRole || 'driver';
         const seatLocal = isBike
           ? rideSeat(vehicle.type)
-          : new THREE.Vector3(-0.42, vehicle.type === 'suv' ? 0.22 : 0.14, 0.12);
+          : new THREE.Vector3(seatRole === 'passenger' ? 0.42 : -0.42,
+            vehicle.type === 'suv' ? 0.22 : 0.14, 0.12);
 
         const leftStandLocal = isBike
           ? new THREE.Vector3(-1.25, 0, -0.05)
@@ -312,13 +315,13 @@
           ? new THREE.Vector3(1.25, 0, -0.05)
           : new THREE.Vector3(1.8, 0, 0.1);
 
-        let standLocal = leftStandLocal;
-        let useLeftDoor = true;
+        let standLocal = seatRole === 'passenger' ? rightStandLocal : leftStandLocal;
+        let useLeftDoor = seatRole !== 'passenger';
         if (!entering) {
-          const leftWorld = this._getVehicleLocalPoint(vehicle, leftStandLocal);
-          if (this.world.isCircleBlocked(leftWorld.x, leftWorld.z, 0.58)) {
-            standLocal = rightStandLocal;
-            useLeftDoor = false;
+          const standWorld = this._getVehicleLocalPoint(vehicle, standLocal);
+          if (this.world.isCircleBlocked(standWorld.x, standWorld.z, 0.58)) {
+            standLocal = useLeftDoor ? rightStandLocal : leftStandLocal;
+            useLeftDoor = !useLeftDoor;
           }
         }
 
@@ -332,9 +335,10 @@
           GameState.vehicleTransition = {
             entering: true,
             vehicle,
+            seatRole,
             seatLocal,
             standLocal,
-            useLeftDoor: true,
+            useLeftDoor,
             progress: 0,
             duration: isBike ? 0.5 : 0.56,
             startPos: this.pos.clone(),
@@ -351,6 +355,7 @@
           GameState.vehicleTransition = {
             entering: false,
             vehicle,
+            seatRole,
             seatLocal,
             standLocal,
             useLeftDoor,
@@ -402,7 +407,8 @@
         const isBike = isTwoWheel(vehicle.type);
         const localSeat = isBike
           ? rideSeat(vehicle.type)
-          : new THREE.Vector3(-0.42, vehicle.type === 'suv' ? 0.22 : 0.14, 0.12);
+          : new THREE.Vector3(GameState.vehicleRole === 'passenger' ? 0.42 : -0.42,
+            vehicle.type === 'suv' ? 0.22 : 0.14, 0.12);
 
         this.pos.copy(this._getVehicleLocalPoint(vehicle, localSeat));
         this.yaw = vehicle.yaw;
@@ -529,9 +535,12 @@
             if (tr.entering && !tr.vehicle.disabled) {
               GameState.inVehicle = true;
               GameState.activeVehicle = tr.vehicle;
-              this.sound.syncRadio(!tr.vehicle.noEngine);
-              showToast(`Mengendarai ${tr.vehicle.name}`, isBike ? 'bike' : 'car');
+              GameState.vehicleRole = tr.seatRole;
+              this.sound.syncRadio(!tr.vehicle.noEngine && tr.seatRole === 'driver');
+              showToast(`${tr.seatRole === 'passenger' ? 'Menumpang' : 'Mengendarai'} ${tr.vehicle.name}`, isBike ? 'bike' : 'car');
             } else {
+              window.ngabragApp?.multiplayer?.releaseVehicle(tr.vehicle, tr.seatRole);
+              GameState.vehicleRole = 'driver';
               this.pos.copy(liveStand);
               this.world.resolveCircleCollision(this.pos, 0.58);
               this.pos.y = this.world.getGroundHeight(this.pos.x, this.pos.z);

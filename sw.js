@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'hero-fitness-sync-20261130';
+const release = 'multiplayer-shared-vehicles-gym-20261130';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -15,6 +15,7 @@ const essentials = [
   './multiplayer.js',
   './multiplayer-combat.js',
   './multiplayer-world.js',
+  './multiplayer-occupancy.js',
   './narrative.js',
   './reading.js',
   './reading.css',

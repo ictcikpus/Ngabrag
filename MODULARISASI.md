@@ -1,6 +1,6 @@
 # Panduan Pengembangan Modular NGABRAG
 
-Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan — `hero-fitness-sync-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
+Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan + antrean alat/kendaraan multiplayer — `multiplayer-shared-vehicles-gym-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
 
 ## Struktur aktif
 
@@ -20,6 +20,7 @@ Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan — `hero-fitness-sync
 | `multiplayer.js` | Koneksi Firebase, posisi real-time, pose, nyawa dan pukulan PvP antar-Hero | `NgabragMultiplayer` |
 | `multiplayer-combat.js` | Pemeriksaan jangkauan/direction pukulan PvP, urutan pukulan, prediksi posisi yang dibatasi | `createStrike`, `strikeHitsHero`, `estimatePeerVelocity`, `predictedPeerPosition` |
 | `multiplayer-world.js` | Dunia ruang bersama (jalan, tanah, bangunan, pohon, cuaca), transaksi perubahan, FX elemen | `captureRoomWorld`, `mergeWorldChange`, `applyRoomWorld`, `createRoomEffect`, `playRoomEffect` |
+| `multiplayer-occupancy.js` | Kunci sementara server untuk antrean alat gym dan kursi kendaraan, perebutan atomik, perpanjangan masa sewa, pelepasan aman | `leasePath`, `claimLease`, `refreshLease`, `releaseLease` |
 | `index.html` | Bootstrap, HUD, dunia, NPC, efek, statistik, progres, dan integrasi yang belum diekstrak | Tetap menjadi entry point |
 
 Modul hasil ekstraksi menggunakan factory dengan dependensi eksplisit karena game saat ini masih memuat script klasik langsung dari HTML tanpa bundler. **Jangan menambahkan `import` atau `export` ke dalam script klasik** tanpa lebih dulu mengubah strategi pemuatan. Semua script modul harus termuat sebelum script utama `index.html`.
@@ -85,3 +86,11 @@ Status tahap 2: `CharacterRigFactory`, `HeroController`, `ExtrasSystem`, dan `Ju
 - Pertumbuhan massa otot diperoleh dari **latihan beban dan memukul samsak**. Berenang aktif menambah sedikit kemajuan otot; treadmill dan lompat tali melatih kardio serta menurunkan lemak tanpa langsung memperbesar otot. Perubahan bentuk tetap bertahap dan mengikuti batas performa visual lama.
 - Penyimpanan tetap menggunakan **`ngabrag_save_v1`**, ditambah objek `physique: { muscleXP }` sehingga progres otot baru bertahan setelah refresh/PWA update. Data uang, statistik kemampuan, kostum, inventaris, misi, dan progres pemain lama tetap dipertahankan. Karena save versi sebelumnya tidak mencatat latihan terpisah dari bonus statistik, pada pembukaan pertama sesudah update **otot lama kembali ke postur normal** dan berikutnya berkembang serta tersimpan dari latihan nyata; tidak mungkin merekonstruksi riwayat latihan sebelumnya secara pasti.
 - Di multiplayer, `multiplayer.js` sudah mengirim **`body` untuk setiap Hero** (massa otot, lemak, tingkatan robekan baju) bersama penampilan masing-masing, dan menerapkannya ke rig pemain lain. Format snapshot tidak diubah; sinkronisasi menggunakan saluran yang sudah berjalan. Uji dua HP dengan progres latihan berbeda, pergantian kostum, keluar-masuk ruangan, dan perubahan latihan sewaktu tersambung.
+
+## Perebutan alat olahraga dan kursi kendaraan multiplayer (rilis 30 November 2026)
+
+- Di ruang yang sama, `gym_bench_0`, `gym_treadmill_0`, dan `gym_rope_0` diambil **secara atomik lewat Firebase transaction** sebelum aktivitas atau pembayaran tiket dimulai. Pemain kedua harus menunggu pemain pertama selesai; alat lain masih dapat digunakan paralel. Samsak sengaja **tidak dikunci** supaya bebas dipukul bersama.
+- Armada lima kendaraan awal (`f0`–`f4`) memiliki identitas sama di setiap HP. Sepeda, motor dan kuda memiliki satu kunci pengendara. Mobil memiliki **dua kunci terpisah** (`driver` kiri, `passenger` kanan); Hero penumpang tidak menggerakkan kendaraan, dan posisi mobil/motor mengikuti snapshot pengemudi. Kendaraan yang dibeli memiliki identitas unik; ketika pengemudinya terlihat di ruang, HP pemain lain membuat **salinan kendaraan yang dapat dinaiki**, dibatasi 8 salinan agar ringan.
+- **Perubahan `database.rules.json` wajib dipublikasikan ke Firebase Console → Realtime Database → Rules → Publish** sebelum hak pakai baru berfungsi. Rules menolak dua pemilik aktif pada satu resource dan memeriksa UID serta token. Klien memakai lease maksimal 10 detik, diperpanjang setiap 3 detik; jika HP terputus/keluar mendadak, kunci kedaluwarsa maksimal sekitar 10 detik kemudian. Berhenti/keluar normal langsung melepas klaim.
+- Pemain yang baru bergabung harus turun dari kendaraan/menyelesaikan aktivitas lebih dulu. Mobil yang ditinggal pengemudi otomatis menurunkan penumpang setelah jeda singkat. Posisi pengemudi dikirim real-time selama dikendarai; **penyimpanan posisi parkir lintas sesi/HP yang terlambat bergabung belum dibuat** dan harus menjadi peningkatan berikutnya jika diperlukan.
+- QA penting: dua HP menekan alat yang sama bersamaan, kedua HP memilih alat berbeda, sopir + penumpang masuk mobil, motor tidak membolehkan penumpang, sopir keluar, perpindahan posisi kendaraan, hilang internet, reload PWA saat aktif, tab berbeda dengan UID sama, dan Rules belum dipublikasikan. Uji perlu dilakukan pada Firebase live dengan dua perangkat untuk mengukur jaringan nyata.

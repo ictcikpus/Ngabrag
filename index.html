@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="hero-fitness-sync-20261130">
+  <meta name="ngabrag-release" content="multiplayer-shared-vehicles-gym-20261130">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -3155,6 +3155,10 @@
           name: spec.name,
           type: spec.type,
           color: spec.color,
+          // The initial five vehicles are identical across all clients.
+          // Purchased vehicles are private instances with unique room IDs.
+          sharedId: spec.sharedId || (!spec.traffic && this.list.length < 5
+            ? 'f' + this.list.length : 'p' + Math.random().toString(36).slice(2, 14)),
           maxSpeed: spec.maxSpeed || 24,
           accel: spec.accel || 16,
           turnRate: spec.turnRate || 2.3,
@@ -3175,7 +3179,8 @@
           smokeCooldown: 0,
           conditionWarned: false,
           noEngine: spec.type === 'bicycle' || spec.type === 'horse',
-          noTune: Boolean(spec.traffic) || spec.type === 'bicycle' || spec.type === 'horse',
+          noTune: Boolean(spec.noTune || spec.traffic) || spec.type === 'bicycle' || spec.type === 'horse',
+          replica: Boolean(spec.replica),
           traffic: spec.traffic || null
         };
         this.list.push(veh);
@@ -3270,7 +3275,15 @@
             }
             v.smokeCooldown = 0.65;
           }
-          const isDriven = GameState.inVehicle && GameState.activeVehicle === v;
+          const isDriven = GameState.inVehicle && GameState.activeVehicle === v && GameState.vehicleRole !== 'passenger';
+          const remote = !isDriven && window.ngabragApp?.multiplayer?.remoteVehicle(v);
+          if (remote) {
+            // Only the driver simulates physics. Other devices follow that same
+            // car/motorcycle instead of letting their local copy stay parked.
+            v.pos.set(remote.x, remote.y, remote.z);
+            v.yaw = remote.yaw;
+            v.speed = 0;
+          }
 
           if (isDriven && !v.disabled) {
             const throttle = -input.moveY; // Forward = +1, Reverse = -1
@@ -7523,7 +7536,7 @@
             const pl = this._cyl(bar, k % 3 === 0 ? 0.24 : 0.2, k % 3 === 0 ? 0.24 : 0.2, 0.055, plateMat, px, 0, 0, 16);
             pl.rotation.z = Math.PI / 2;
           });
-          this.benchStations.push({ group: s, bar, bx, worldX: GX + bx, worldZ: GZ + 0.5, barRestY: 1.28 });
+          this.benchStations.push({ sharedIndex: this.benchStations.length, group: s, bar, bx, worldX: GX + bx, worldZ: GZ + 0.5, barRestY: 1.28 });
         });
 
         // --- treadmills (runner faces -z) ---
@@ -7542,7 +7555,7 @@
           });
           const consoleBox = this._box(s, 0.9, 0.3, 0.12, dark, 0, 1.28, -0.95);
           this._box(s, 0.6, 0.14, 0.02, this._mat(0x22d3ee, 0.3, { emissive: 0x06b6d4, emissiveIntensity: 0.7 }), 0, 1.3, -0.885, false);
-          this.treadStations.push({ group: s, tx, worldX: GX + tx, worldZ: GZ + 0.6, belts: s.children.filter(m => m.userData && m.userData.belt) });
+          this.treadStations.push({ sharedIndex: this.treadStations.length, group: s, tx, worldX: GX + tx, worldZ: GZ + 0.6, belts: s.children.filter(m => m.userData && m.userData.belt) });
         });
 
         // --- heavy bags (samsak) ---
@@ -9187,18 +9200,38 @@
         this._begin({ type: 'sit', bench, slot: best, playing: false, pluckT: 0, tipT: 5, note: 3 });
       }
 
-      startGym(kind, zone) {
-        if (!this._pass()) return;
+      async startGym(kind, zone) {
+        if (this.heroAct || this._gymClaiming) return;
+        const mp = this.app.multiplayer;
+        const index = kind === 'bench' ? this.benchStations.indexOf(zone.station)
+          : kind === 'treadmill' ? this.treadStations.indexOf(zone.station) : 0;
+        const resource = `gym_${kind}_${Math.max(0, index)}`;
+        if (mp?.room?.ready) {
+          this._gymClaiming = true;
+          let granted = false;
+          try { granted = await mp.reserveResource(resource); }
+          finally { this._gymClaiming = false; }
+          if (!granted) {
+            showToast('Alat latihan sedang dipakai pemain lain atau koneksi belum siap.', 'alert');
+            return;
+          }
+          if (this.heroAct || GameState.inVehicle || GameState.vehicleTransition ||
+              this.hero.pos.distanceTo(zone.pos) > 4) {
+            mp.releaseResource(resource);
+            return;
+          }
+        }
+        if (!this._pass()) { mp?.releaseResource(resource); return; }
         const hero = this.hero;
         const GX = this.gymPos.x;
         const GZ = this.gymPos.z;
         if (kind === 'bench') {
           const st = zone.station;
-          this._begin({ type: 'bench', st, press: 0, anim: 0, cool: 0 });
+          this._begin({ type: 'bench', st, resource, press: 0, anim: 0, cool: 0 });
         } else if (kind === 'treadmill') {
-          this._begin({ type: 'treadmill', st: zone.station, pace: 0.25, pts: 0 });
+          this._begin({ type: 'treadmill', st: zone.station, resource, pace: 0.25, pts: 0 });
         } else {
-          this._begin({ type: 'rope', spot: this.ropeSpot, phase: 0, hopT: 9, lastBottom: false, streak: 0, trip: 0 });
+          this._begin({ type: 'rope', resource, spot: this.ropeSpot, phase: 0, hopT: 9, lastBottom: false, streak: 0, trip: 0 });
         }
       }
 
@@ -9245,6 +9278,7 @@
         }
         if (A.type === 'bench') A.st.bar.position.y = 1.28;
         this.heroAct = null;
+        if (A.resource) this.app.multiplayer?.releaseResource(A.resource);
         this._panelEl.style.display = 'none';
         if (A.type === 'swim') this.app.extras.onSwimEnd(A);
         if (A.type === 'fish' && A.caught) showToast(`Selesai memancing — ${A.caught} ikan tertangkap!`, 'trophy');
@@ -11594,13 +11628,17 @@
         if (life.busy) life.endHeroActivity();
         if (power.flying) power.stopFlight();
         if (GameState.activeVehicle) {
+          this.app.multiplayer?.releaseVehicle(GameState.activeVehicle, GameState.vehicleRole);
           GameState.activeVehicle.speed = 0;
           sound.stopVehicleEngine();
           sound.syncRadio(false);
         }
+        if (GameState.vehicleTransition?.entering) this.app.multiplayer?.releaseVehicle(
+          GameState.vehicleTransition.vehicle, GameState.vehicleTransition.seatRole);
         if (GameState.vehicleTransition?.vehicle.doorPivot) GameState.vehicleTransition.vehicle.doorPivot.rotation.y = 0;
         GameState.vehicleTransition = GameState.roomTransition = GameState.activeVehicle = GameState.currentBuilding = null;
         GameState.inVehicle = false;
+        GameState.vehicleRole = 'driver';
         hero.attackTimer = hero.rollTimer = hero.guardTimer = hero.emoteTimer = hero.consumeTimer = 0;
         hero.pendingHit = null;
         hero.stance = GameState.heroStance = 0;
@@ -13043,12 +13081,16 @@
         sound.playHospitalTransition(reason === 'ko' || reason === 'critical' ? 'emergency' : 'enter');
 
         if (GameState.activeVehicle) {
+          this.app.multiplayer?.releaseVehicle(GameState.activeVehicle, GameState.vehicleRole);
           GameState.activeVehicle.speed = 0;
           sound.stopVehicleEngine();
           sound.syncRadio(false);
         }
+        if (GameState.vehicleTransition?.entering) this.app.multiplayer?.releaseVehicle(
+          GameState.vehicleTransition.vehicle, GameState.vehicleTransition.seatRole);
         GameState.inVehicle = false;
         GameState.activeVehicle = null;
+        GameState.vehicleRole = 'driver';
         GameState.vehicleTransition = null;
         GameState.roomTransition = null;
         if (life.busy) life.endHeroActivity();
@@ -13246,7 +13288,7 @@
           onVehicleToggle: () => { if (!this.learningArena?.active) this.handleVehicleToggle(); },
           onHorn: () => {
             if (this.learningArena?.active) return;
-            if (GameState.activeVehicle) {
+            if (GameState.activeVehicle && GameState.vehicleRole !== 'passenger') {
               this.sound.playHorn(GameState.activeVehicle.type);
               this.citizens.reactToHorn(GameState.activeVehicle.pos);
             }
@@ -13776,10 +13818,31 @@
         if (GameState.inVehicle && GameState.activeVehicle) {
           this.hero.startVehicleTransition(GameState.activeVehicle, false);
         } else if (GameState.nearestVehicle) {
-          this.hero.startVehicleTransition(GameState.nearestVehicle, true);
+          void this.boardVehicle(GameState.nearestVehicle);
         } else {
           showToast('Dekati mobil atau motor untuk naik!', 'car');
         }
+      }
+
+      async boardVehicle(vehicle) {
+        if (!vehicle || this._vehicleClaiming || GameState.inVehicle ||
+            GameState.vehicleTransition || GameState.roomTransition) return;
+        this._vehicleClaiming = true;
+        let seat = null;
+        try {
+          seat = this.multiplayer?.room?.ready ? await this.multiplayer.reserveVehicle(vehicle) : 'driver';
+        } finally { this._vehicleClaiming = false; }
+        if (!seat) {
+          showToast('Kendaraan penuh atau sedang digunakan. Cari kendaraan lain!', 'alert');
+          return;
+        }
+        if (vehicle.disabled || GameState.inVehicle || GameState.vehicleTransition ||
+            this.hero.pos.distanceTo(vehicle.pos) > 4.5) {
+          this.multiplayer?.releaseVehicle(vehicle, seat);
+          return;
+        }
+        this.hero.startVehicleTransition(vehicle, true, seat);
+        if (!GameState.vehicleTransition) this.multiplayer?.releaseVehicle(vehicle, seat);
       }
 
       handleContextOrEmote() {
@@ -13789,7 +13852,7 @@
         if (GameState.inVehicle) return;
         if (this.life.busy) { this.life.pressAction('e'); return; }
         if (GameState.nearestVehicle) {
-          this.hero.startVehicleTransition(GameState.nearestVehicle, true);
+          void this.boardVehicle(GameState.nearestVehicle);
           return;
         }
         if (GameState.nearestDoor) {

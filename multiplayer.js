@@ -1,6 +1,7 @@
 import { firebaseConfig } from './firebase-config.js';
 import { createStrike, strikeHitsHero, estimatePeerVelocity, predictedPeerPosition } from './multiplayer-combat.js';
 import { captureRoomWorld, applyRoomWorld, mergeWorldChange, createRoomEffect, playRoomEffect } from './multiplayer-world.js';
+import { leasePath, claimLease, refreshLease, releaseLease, leaseRefresh } from './multiplayer-occupancy.js';
 
 const sdkBase = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const namespace = 'ngabragMultiplayerV1';
@@ -184,6 +185,9 @@ export class NgabragMultiplayer {
   constructor(app, { THREE, state, factory, startGame, loadBackend = connectFirebase }) {
     Object.assign(this, { app, THREE, state, factory, startGame, loadBackend });
     this.peers = new Map();
+    this.claims = new Map();
+    this.pendingClaims = new Set();
+    this.pendingReleases = new Map();
     this.attackSeq = 0;
     this.effectSeq = 1;
     this.worldApplying = false;
@@ -238,6 +242,10 @@ export class NgabragMultiplayer {
 
   async enter(create) {
     if (this.busy || this.room) return;
+    if (this.state.inVehicle || this.state.vehicleTransition || this.app.life?.busy) {
+      this.status.textContent = 'Selesaikan aktivitas atau turun dari kendaraan sebelum masuk multiplayer.';
+      return;
+    }
     const requested = normalizeCode(this.codeInput.value);
     if (!create && !roomCodePattern.test(requested)) {
       this.status.textContent = 'Masukkan 8 karakter kode ruang dari teman.';
@@ -265,6 +273,9 @@ export class NgabragMultiplayer {
         soloWeatherMode: this.app.weather.mode, pvpEnabled: false, worldEnabled: false
       };
       this.attackSeq = 0;
+      this.claims.clear();
+      this.pendingClaims.clear();
+      this.pendingReleases.clear();
       this.strike = null;
       this.effectSeq = 1;
       this.effect = null;
@@ -425,6 +436,137 @@ export class NgabragMultiplayer {
     finally { this.worldApplying = false; }
   }
 
+  // All multiplayer clients compete for the same Firebase key. A losing
+  // transaction never starts the animation (or charges for a gym ticket).
+  async reserveResource(resource) {
+    const room = this.room;
+    if (!room?.ready) return true; // Single-player keeps the old behavior.
+    if (!room.connected || room.syncing || this.pendingClaims.has(resource)) return false;
+    if (this.claims.has(resource)) return true;
+    this.pendingClaims.add(resource);
+    try {
+      if (this.pendingReleases.has(resource)) await this.pendingReleases.get(resource);
+      const path = leasePath(room.roomPath, resource);
+      const granted = await withTimeout(claimLease(this.backend, path, room.token, nowFromServer(this.backend)), 6500);
+      if (this.room !== room || !room.connected || room.syncing) {
+        if (granted) void releaseLease(this.backend, path, room.token).catch(() => {});
+        return false;
+      }
+      if (granted) this.claims.set(resource, { path, room, next: nowFromServer(this.backend) + leaseRefresh });
+      return granted;
+    } catch (error) {
+      if (this.room === room) this.status.textContent = isDenied(error)
+        ? 'Hak pakai alat/kendaraan perlu Rules Firebase terbaru.'
+        : 'Belum bisa memesan alat/kendaraan. Periksa koneksi internet.';
+      return false;
+    } finally {
+      this.pendingClaims.delete(resource);
+    }
+  }
+
+  async reserveVehicle(vehicle) {
+    const room = this.room;
+    if (!room?.ready) return 'driver';
+    if (!vehicle?.sharedId) return null;
+    const prefix = `vehicle_${vehicle.sharedId}_`;
+    if (await this.reserveResource(prefix + 'driver')) return 'driver';
+    // Two-wheelers, bicycles and horses have only one seat.
+    if (vehicle.type === 'motorbike' || vehicle.type === 'bicycle' || vehicle.type === 'horse') return null;
+    // Passengers need an actual driver, not an empty driver's seat.
+    const driver = [...this.peers.values()].some(peer => peer.data.vehicle?.id === vehicle.sharedId &&
+      peer.data.vehicle.seat === 'driver' && nowFromServer(this.backend) - peer.data.seen < 3000);
+    if (!driver) return null;
+    return await this.reserveResource(prefix + 'passenger') ? 'passenger' : null;
+  }
+
+  releaseResource(resource) {
+    const item = this.claims.get(resource);
+    if (!item) return;
+    this.claims.delete(resource);
+    // The transaction checks the connection token, so an old release cannot
+    // clear another player's newly acquired lease.
+    if (item.room.connected) {
+      const done = Promise.resolve(item.refreshPromise).catch(() => {})
+        .then(() => releaseLease(this.backend, item.path, item.room.token)).catch(() => {})
+        .finally(() => { if (this.pendingReleases.get(resource) === done) this.pendingReleases.delete(resource); });
+      this.pendingReleases.set(resource, done);
+    }
+  }
+
+  releaseVehicle(vehicle, seat = 'driver') {
+    if (vehicle?.sharedId) this.releaseResource(`vehicle_${vehicle.sharedId}_${seat}`);
+  }
+
+  remoteVehicle(vehicle) {
+    if (!this.room?.ready || !vehicle?.sharedId) return null;
+    const now = nowFromServer(this.backend);
+    for (const peer of this.peers.values()) {
+      const v = peer.data.vehicle;
+      if (v?.id === vehicle.sharedId && v.seat === 'driver' && now - peer.data.seen < 2500) {
+        return { ...v, yaw: peer.data.yaw };
+      }
+    }
+    return null;
+  }
+
+  ensureSharedVehicle(info, yaw) {
+    const manager = this.app.vehicles;
+    if (!manager || !info?.id?.startsWith('p') || !vehicleTypes.has(info.type) ||
+      manager.list.some(vehicle => vehicle.sharedId === info.id) ||
+      manager.list.filter(vehicle => vehicle.replica).length >= 8) return;
+    // A purchased car is not in other players' local garage. Create one
+    // lightweight interactable replica so they can genuinely take its right
+    // passenger seat, not only see a non-interactive decorative car.
+    manager.addVehicle({ sharedId: info.id, replica: true, noTune: true,
+      name: 'Kendaraan Pemain', type: info.type, color: info.color,
+      x: info.x, z: info.z, yaw, maxSpeed: 24, accel: 16, turnRate: 2.3 });
+  }
+
+  clearSharedVehicles() {
+    const manager = this.app.vehicles;
+    if (!manager) return;
+    for (let i = manager.list.length - 1; i >= 0; i--) {
+      const vehicle = manager.list[i];
+      if (!vehicle.replica || this.state.activeVehicle === vehicle ||
+        this.state.vehicleTransition?.vehicle === vehicle) continue;
+      disposeObject(vehicle.mesh);
+      manager.list.splice(i, 1);
+    }
+  }
+
+  lostResource(resource) {
+    const act = this.app.life?.heroAct;
+    if (act && (resource === `gym_${act.type}_${act.st?.sharedIndex ?? 0}` &&
+      ['bench', 'treadmill', 'rope'].includes(act.type))) {
+      this.app.life.endHeroActivity();
+      this.status.textContent = 'Hak pakai alat latihan berakhir. Coba lagi.';
+    }
+    const vehicle = this.state.activeVehicle || this.state.vehicleTransition?.vehicle;
+    const role = this.state.vehicleTransition?.seatRole || this.state.vehicleRole || 'driver';
+    if (vehicle && resource === `vehicle_${vehicle.sharedId}_${role}`) {
+      if (this.state.vehicleTransition?.entering) this.state.vehicleTransition = null;
+      if (this.state.inVehicle) this.app.hero.startVehicleTransition(vehicle, false);
+      this.status.textContent = 'Hak pakai kendaraan berakhir. Silakan naik kembali.';
+    }
+  }
+
+  maintainClaims() {
+    const room = this.room;
+    if (!room?.connected || room.syncing) return;
+    const now = nowFromServer(this.backend);
+    for (const [key, item] of this.claims) {
+      if (item.room !== room || item.refreshing || now < item.next) continue;
+      item.refreshing = true;
+      item.next = now + leaseRefresh;
+      item.refreshPromise = withTimeout(refreshLease(this.backend, item.path, room.token, now), 6500).then(ok => {
+        if (this.claims.get(key) !== item) return;
+        if (!ok) { this.claims.delete(key); this.lostResource(key); }
+      }).catch(() => {
+        if (this.claims.get(key) === item) { this.claims.delete(key); this.lostResource(key); }
+      }).finally(() => { item.refreshing = false; });
+    }
+  }
+
   publishWorldChange(change) {
     const room = this.room;
     if (!room?.ready || !room.connected || !room.worldEnabled || this.worldApplying) return false;
@@ -471,6 +613,7 @@ export class NgabragMultiplayer {
     const version = ++room.connectionVersion;
     if (!connected) {
       room.syncing = true;
+      for (const key of [...this.claims.keys()]) { this.claims.delete(key); this.lostResource(key); }
       this.clearPeers();
       this.status.textContent = 'Koneksi terputus. Mencoba menyambung kembali…';
       this.updateBadge();
@@ -494,6 +637,10 @@ export class NgabragMultiplayer {
     if (manageControls) this.setBusy(true);
     const room = this.room;
     this.room = null;
+    const claims = [...this.claims.values()];
+    this.claims.clear();
+    const pendingReleases = [...this.pendingReleases.values()];
+    this.pendingReleases.clear();
     this.strike = null;
     this.effect = null;
     room?.unsubSlots?.();
@@ -502,6 +649,11 @@ export class NgabragMultiplayer {
     this.clockUnsubscribe?.();
     this.clearPeers();
     try {
+      if (room?.connected) await Promise.allSettled([
+        ...pendingReleases,
+        ...claims.map(item => withTimeout(Promise.resolve(item.refreshPromise).catch(() => {})
+          .then(() => releaseLease(this.backend, item.path, item.room.token)), 1500))
+      ]);
       if (room?.mine && room.connected) await withTimeout(this.backend.remove(room.mine), 1800);
     } catch (error) {
       // onDisconnect remains registered on this unique connection path.
@@ -515,6 +667,7 @@ export class NgabragMultiplayer {
         this.app.progress?.save();
       }
       if (room?.ready) this.app.clock.setHour(room.soloHour);
+      this.clearSharedVehicles();
       this.form.hidden = false;
       this.activePanel.hidden = true;
       this.status.textContent = message;
@@ -550,7 +703,8 @@ export class NgabragMultiplayer {
     if (vehicle && vehicleTypes.has(vehicle.type)) {
       data.vehicle = { type: vehicle.type, color: vehicle.color,
         x: round(vehicle.mesh.position.x), y: round(vehicle.mesh.position.y), z: round(vehicle.mesh.position.z),
-        roll: round(wrapAngle(vehicle.mesh.rotation.z)) };
+        roll: round(wrapAngle(vehicle.mesh.rotation.z)),
+        ...(vehicle.sharedId ? { id: vehicle.sharedId, seat: this.state.vehicleRole || 'driver' } : {}) };
     }
     return data;
   }
@@ -691,6 +845,18 @@ export class NgabragMultiplayer {
       return;
     }
     if (!room.connected || room.syncing) return;
+    this.maintainClaims();
+    if (this.state.inVehicle && this.state.vehicleRole === 'passenger' && this.state.activeVehicle) {
+      if (this.remoteVehicle(this.state.activeVehicle)) room.driverMissingAt = 0;
+      else {
+        room.driverMissingAt ||= serverNow;
+        if (serverNow - room.driverMissingAt > 3500 && !this.state.vehicleTransition) {
+          this.app.hero.startVehicleTransition(this.state.activeVehicle, false);
+          room.driverMissingAt = 0;
+          this.status.textContent = 'Pengemudi sudah keluar. Penumpang turun dari mobil.';
+        }
+      }
+    } else room.driverMissingAt = 0;
     if (!room.pending && now >= (room.nextSend || 0)) {
       room.nextSend = now + sendInterval;
       const sample = this.snapshot();
@@ -729,6 +895,7 @@ export class NgabragMultiplayer {
   animatePeer(peer, alpha, serverNow = Date.now()) {
     const { THREE, factory } = this;
     const { data } = peer;
+    if (data.vehicle?.id) this.ensureSharedVehicle(data.vehicle, data.yaw);
     let styleChanged = false;
     if (!peer.group) {
       peer.group = new THREE.Group();
@@ -809,6 +976,14 @@ export class NgabragMultiplayer {
 
   animateVehicle(peer, alpha) {
     const info = peer.data.vehicle;
+    // Shared fleet has one canonical mesh in every client. Do not render a
+    // duplicate car on top of that mesh for each occupant.
+    if (info?.id && this.app.vehicles.list.some(vehicle => vehicle.sharedId === info.id)) {
+      if (peer.vehicle) disposeObject(peer.vehicle);
+      peer.vehicle = null;
+      peer.vehicleKey = '';
+      return;
+    }
     const key = info ? info.type + '/' + info.color : '';
     if (peer.vehicleKey !== key) {
       if (peer.vehicle) disposeObject(peer.vehicle);
