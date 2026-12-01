@@ -90,23 +90,23 @@
             hpGain: 100, nitroGain: 0, icon: 'heart', desc: 'Perlengkapan medis. Pulihkan darah sampai 100%.'
           },
           {
-            id: 'tool_joran', name: 'Joran Pancing Fiber', category: 'tool', price: 150000, icon: 'store',
+            id: 'tool_joran', name: 'Joran Pancing Fiber', category: 'tool', price: 380000, icon: 'store',
             desc: 'Wajib untuk mancing di Empang Bekasi–Karawang. Hasil ikan bisa dijual langsung!'
           },
           {
-            id: 'tool_dumbbell', name: 'Dumbbell Besi Pribadi', category: 'tool', price: 220000, icon: 'punch',
+            id: 'tool_dumbbell', name: 'Dumbbell Besi Pribadi', category: 'tool', price: 580000, icon: 'punch',
             desc: 'Latihan Kekuatan +25% lebih cepat naik level.'
           },
           {
-            id: 'tool_sepatu', name: 'Sepatu Lari Pro', category: 'tool', price: 275000, icon: 'bolt',
+            id: 'tool_sepatu', name: 'Sepatu Lari Pro', category: 'tool', price: 725000, icon: 'bolt',
             desc: 'Kecepatan lari Hero +6% secara permanen.'
           },
           {
-            id: 'tool_tali', name: 'Tali Skipping Speed', category: 'tool', price: 90000, icon: 'bolt',
+            id: 'tool_tali', name: 'Tali Skipping Speed', category: 'tool', price: 250000, icon: 'bolt',
             desc: 'Latihan Kelincahan +20% lebih cepat naik level.'
           },
           {
-            id: 'tool_gitar', name: 'Gitar Akustik Pengamen', category: 'tool', price: 320000, icon: 'trophy',
+            id: 'tool_gitar', name: 'Gitar Akustik Pengamen', category: 'tool', price: 850000, icon: 'trophy',
             desc: 'Duduk di bangku lalu tekan F untuk ngamen & dapat saweran!'
           },
           {
@@ -114,7 +114,7 @@
             name: 'Sarung Tinju Juara Bekasi–Karawang',
             category: 'gear',
             equipKey: 'gloves',
-            price: 180000,
+            price: 480000,
             icon: 'punch',
             desc: 'Tingkatkan jangkauan & daya pukul tinju.'
           },
@@ -123,7 +123,7 @@
             name: 'Ransel Taktis Touring',
             category: 'gear',
             equipKey: 'backpack',
-            price: 150000,
+            price: 390000,
             icon: 'backpack',
             desc: 'Ransel petualang keren di punggung Hero.'
           },
@@ -132,7 +132,7 @@
             name: 'Kacamata Hitam Bekasi–Karawang',
             category: 'gear',
             equipKey: 'glasses',
-            price: 95000,
+            price: 260000,
             icon: 'glasses',
             desc: 'Tampil makin berkarisma di jalanan.'
           },
@@ -141,7 +141,7 @@
             name: 'Masker Touring Anti Debu',
             category: 'gear',
             equipKey: 'mask',
-            price: 65000,
+            price: 175000,
             icon: 'shield',
             desc: 'Pelindung wajah saat geber motor Bekasi–Karawang.'
           },
@@ -150,7 +150,7 @@
             name: 'Blaster Energi Cikarang',
             category: 'gear',
             equipKey: 'blaster',
-            price: 450000,
+            price: 1500000,
             icon: 'blaster',
             desc: 'Tembakan energi jarak jauh saat bertarung.'
           },
@@ -158,7 +158,7 @@
             id: 'veh_superbike',
             name: 'Superbike Bekasi–Karawang 1000RR',
             category: 'vehicle',
-            price: 650000,
+            price: 3900000,
             icon: 'bike',
             vehSpec: { name: 'Superbike 1000RR', type: 'motorbike', color: 0x38bdf8, maxSpeed: 33, accel: 25, turnRate: 3.1 },
             desc: 'Motor balap tercepat langsung dikirim ke depanmu!'
@@ -167,13 +167,16 @@
             id: 'veh_sportcar',
             name: 'Coupe Sport Karawang V8',
             category: 'vehicle',
-            price: 850000,
+            price: 6400000,
             icon: 'car',
             vehSpec: { name: 'Coupe Karawang V8', type: 'coupe', color: 0xf43f5e, maxSpeed: 30, accel: 20, turnRate: 2.5 },
             desc: 'Mobil sport mewah dengan akselerasi tinggi.'
           }
         ];
         this.catalog.push(...(window.NgabragHeroCatalog?.outfits || []));
+        this.catalog.push(...(window.NgabragRobot?.forms || []).map(robot => ({
+          ...robot, category: 'robot', icon: 'shield'
+        })));
 
         this._bindModals();
         this._initCustomizerPreview();
@@ -262,6 +265,7 @@
           { id: 'all', label: 'Semua' },
           { id: 'food', label: 'Kuliner & Minuman' },
           { id: 'outfit', label: 'Skin & Kostum' },
+          { id: 'robot', label: 'Robot Transformasi' },
           { id: 'gear', label: 'Perlengkapan' },
           { id: 'tool', label: 'Alat & Perkakas' },
           { id: 'vehicle', label: 'Showroom Kendaraan' }
@@ -290,8 +294,9 @@
           : (this.activeTab === 'all' ? this.catalog.filter(it => it.category !== 'medicine') : this.catalog.filter(it => it.category === this.activeTab));
 
         grid.innerHTML = filtered.map(item => {
-          const isOwned = (item.equipKey || item.category === 'tool' || item.category === 'outfit') && GameState.ownedItems.has(item.id);
+          const isOwned = (item.equipKey || item.category === 'tool' || item.category === 'outfit' || item.category === 'robot') && GameState.ownedItems.has(item.id);
           const outfitActive = item.category === 'outfit' && GameState.activeOutfit === item.id;
+          const robotActive = item.category === 'robot' && GameState.activeRobot === item.id;
           return `
             <div class="bg-slate-900/85 border border-white/10 rounded-2xl p-3.5 flex flex-col justify-between gap-3">
               <div>
@@ -320,7 +325,7 @@
                       ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
                       : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
                   }">
-                    ${outfitActive ? '✓ Sedang Dipakai' : (isOwned && item.category === 'outfit' ? 'Pakai Kostum' : (isOwned ? 'Sudah Dimiliki (Cek Ransel)' : 'Beli Sekarang'))}
+                    ${outfitActive ? 'Sedang Dipakai' : robotActive ? 'Robot Dipilih' : (isOwned && item.category === 'outfit' ? 'Pakai Kostum' : (isOwned && item.category === 'robot' ? 'Pilih Robot' : (isOwned ? 'Sudah Dimiliki (Cek Ransel)' : 'Beli Sekarang')))}
                   </button>
                 `}
               </div>
@@ -374,6 +379,20 @@
               if (!result.alreadyOwned) this.app.sound.playPickup();
               showToast(result.alreadyOwned ? `${it.name} dipakai kembali!` : `${it.name} dibeli & dipakai!`, 'shirt');
               this.renderShop();
+              return;
+            }
+            if (it.category === 'robot') {
+              if (!GameState.ownedItems.has(it.id)) {
+                if (GameState.cash < it.price) { showToast('Saldo belum cukup untuk membeli robot!', 'wallet'); return; }
+                GameState.cash -= it.price;
+                GameState.ownedItems.add(it.id);
+                this.app.sound.playPickup();
+                this.app.story?.record('robot-purchased');
+              }
+              this.app.robot?.select(it.id);
+              this.app.updateHUD();
+              this.renderShop();
+              showToast(`${it.name} dipilih. Tutup Toko lalu tekan ROBOT atau tombol T untuk berubah.`, 'shield');
               return;
             }
             if (it.category === 'tool' && GameState.ownedItems.has(it.id)) {
@@ -485,7 +504,8 @@
           const gears = this.catalog.filter(c => c.category === 'gear' && GameState.ownedItems.has(c.id));
           const outfits = this.catalog.filter(c => c.category === 'outfit' && GameState.ownedItems.has(c.id));
           const tools = this.catalog.filter(c => c.category === 'tool' && GameState.ownedItems.has(c.id));
-          if (!gears.length && !outfits.length && !tools.length) {
+          const robots = this.catalog.filter(c => c.category === 'robot' && GameState.ownedItems.has(c.id));
+          if (!gears.length && !outfits.length && !tools.length && !robots.length) {
             gearGrid.innerHTML = `<div class="col-span-full text-xs text-slate-400 bg-slate-900/60 rounded-2xl p-4 border border-white/10">Belum ada perlengkapan tambahan. Kunjungi Toko Bekasi–Karawang!</div>`;
           } else {
             gearGrid.innerHTML = gears.map(g => {
@@ -513,6 +533,14 @@
                   ${GameState.activeOutfit === item.id ? 'Dipakai' : 'Pakai'}
                 </button>
               </div>
+            `)).concat(robots.map(item => `
+              <div class="bg-slate-900/85 border ${GameState.activeRobot === item.id ? 'border-cyan-400/50' : 'border-white/10'} rounded-2xl p-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-black text-white truncate">${GameIcons.svg('shield', 'w-4 h-4 inline-block')} ${item.name}</div>
+                  <div class="text-[11px] text-slate-400">Robot terkoleksi · Aktifkan dari tombol ROBOT (T)</div>
+                </div>
+                <button type="button" data-equip-robot="${item.id}" class="px-3 py-1.5 rounded-xl text-xs font-black ${GameState.activeRobot === item.id ? 'bg-cyan-500/25 text-cyan-200' : 'bg-amber-500 text-slate-950'}">${GameState.activeRobot === item.id ? 'Dipilih' : 'Pilih'}</button>
+              </div>
             `)).concat(tools.map(item => `
               <div class="bg-slate-900/85 border border-white/10 rounded-2xl p-3 flex items-center justify-between gap-2">
                 <div class="min-w-0">
@@ -536,6 +564,15 @@
                 const item = this.catalog.find(c => c.id === b.getAttribute('data-equip-outfit'));
                 if (!item || !this._equipOutfit(item.id)) return;
                 showToast(`${item.name} dipakai!`, 'shirt');
+                this.renderRansel();
+              });
+            });
+            gearGrid.querySelectorAll('[data-equip-robot]').forEach(b => {
+              b.addEventListener('click', () => {
+                const id = b.getAttribute('data-equip-robot');
+                if (!GameState.ownedItems.has(id)) return;
+                this.app.robot?.select(id);
+                showToast('Robot dipilih. Tekan ROBOT atau T saat bermain.', 'shield');
                 this.renderRansel();
               });
             });

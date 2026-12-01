@@ -26,12 +26,20 @@
     ['batik_royal', 'Batik Royal Ungu', 1200000, 'hair_short', 'top_batik', 'pants_jeans', '#a855f7', '#312e81', '#f5d0fe'],
     ['ksatria_samudra', 'Kesatria Samudra', 1400000, 'hair_helmet', 'top_jaket', 'pants_cargo', '#0ea5e9', '#082f49', '#a5f3fc'],
     ['legenda_pantura', 'Legenda Bekasi–Karawang', 1800000, 'hair_cap', 'top_batik', 'pants_training', '#fbbf24', '#7f1d1d', '#fef08a'],
-    ['galaksi_ungu', 'Penjelajah Galaksi', 2300000, 'hair_helmet', 'top_hoodie', 'pants_cargo', '#6d28d9', '#0f172a', '#67e8f9']
+    ['galaksi_ungu', 'Penjelajah Galaksi', 2300000, 'hair_helmet', 'top_hoodie', 'pants_cargo', '#6d28d9', '#0f172a', '#67e8f9'],
+    ['relawan_medis', 'Relawan Garis Depan', 620000, 'hair_cap', 'top_jaket', 'pants_cargo', '#f8fafc', '#0e7490', '#ef4444'],
+    ['penyelamat_oranye', 'Tim Penyelamat Karawang', 780000, 'hair_helmet', 'top_jaket', 'pants_cargo', '#f97316', '#1e293b', '#fef08a'],
+    ['ranger_hujan', 'Ranger Musim Hujan', 1120000, 'hair_helmet', 'top_hoodie', 'pants_training', '#0f766e', '#164e63', '#5eead4'],
+    ['ksatria_sekolah', 'Pendekar Generasi Pintar', 890000, 'hair_short', 'top_batik', 'pants_training', '#38bdf8', '#1e3a8a', '#f8fafc'],
+    ['pelindung_bintang', 'Pelindung Bintang', 1550000, 'hair_helmet', 'top_jaket', 'pants_cargo', '#facc15', '#334155', '#f1f5f9'],
+    ['senja_kebaikan', 'Cahaya Harapan', 1320000, 'hair_spiky', 'top_hoodie', 'pants_jeans', '#fb7185', '#7c2d12', '#fda4af'],
+    ['garuda_merdeka', 'Penjaga Merah Putih', 1950000, 'hair_helmet', 'top_batik', 'pants_cargo', '#e11d48', '#f8fafc', '#fbbf24'],
+    ['robotika_sipil', 'Insinyur Robotika', 1750000, 'hair_cap', 'top_jaket', 'pants_cargo', '#0284c7', '#374151', '#22d3ee']
   ].map(([code, name, price, hair, top, pants, shirtColor, pantsColor, shoesColor]) => ({
     id: 'skin_' + code,
     name,
     category: 'outfit',
-    price,
+    price: price * 3,
     icon: 'shirt',
     desc: 'Paket kostum lengkap: rambut/topi, baju, celana & sepatu. Bisa dipakai ulang.',
     look: { hair, top, pants, shirtColor, pantsColor, shoesColor }

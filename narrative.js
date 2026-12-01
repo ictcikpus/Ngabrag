@@ -25,7 +25,7 @@
     },
     'city-arrival': {
       title: 'Bab IV — Kota dalam Bahaya',
-      detail: 'Grakhor menerobos perbatasan hutan. Warga membutuhkan perlindungan sementara jalan dan bangunan mulai rusak.',
+      detail: 'Grakhor menerobos perbatasan hutan. Aspal retak, lampu padam, dan seorang anak kehilangan pegangan tangan ibunya dalam kepanikan. "Jangan tinggalkan kami!" teriak seorang warga. Hero menarik napas: yang terpenting bukan menang cepat, melainkan menyelamatkan mereka semua.',
       lesson: 'Saat bencana terjadi, utamakan keselamatan, evakuasi, dan kerja sama.'
     },
     'city-1': {
@@ -40,7 +40,7 @@
     },
     'city-3': {
       title: 'Bab VII — Harapan Bekasi–Karawang',
-      detail: 'Grakhor akhirnya dikalahkan. Warga bersyukur, tetapi cahaya aneh di langit menandakan ancaman terakhir.',
+      detail: 'Grakhor akhirnya mundur. Seorang anak berlari memeluk ibunya yang selamat; untuk sesaat jalan dipenuhi tangis bahagia. Tetapi cahaya aneh di langit menandakan ancaman terakhir. Hero berjanji: "Kalian tak perlu menghadapi ini sendirian."',
       lesson: 'Rayakan keberhasilan dengan rendah hati dan tetap siap menghadapi tantangan.'
     },
     'moon-arrival': {
@@ -50,12 +50,12 @@
     },
     final: {
       title: 'Bab IX — Kemenangan yang Sesungguhnya',
-      detail: 'Varkal menjadi abu dan ancaman monster berakhir. Bekasi–Karawang selamat, tetapi bangunan rusak serta warga masih perlu dibantu.',
+      detail: 'Varkal menjadi abu. Setelah hening yang panjang, terdengar tawa anak-anak dan isak lega dari para keluarga. Hero memandangi rumah yang rusak, lalu mendekati warga yang kehilangan tempat berlindung. "Pertarungan selesai," katanya, "sekarang kita bangun kembali bersama."',
       lesson: 'Pahlawan sejati tidak hanya mengalahkan musuh; ia juga membantu memulihkan kehidupan.'
     },
     'epilogue-repair': {
       title: 'Epilog I — Bekasi–Karawang Dibangun Kembali',
-      detail: 'Warga dan petugas menyelesaikan perbaikan jalan, tanah, dan fasilitas. Kota kembali dapat digunakan.',
+      detail: 'Warga, relawan, dan petugas saling mengoper batu bata dan makanan. Seorang kakek tersenyum melihat jalan ke rumahnya kembali rata. Tak ada tepuk tangan besar, tetapi setiap tangan yang membantu membuat kota terasa seperti rumah lagi.',
       lesson: 'Menjaga fasilitas umum adalah tanggung jawab bersama, bukan hanya tugas petugas.'
     },
     'epilogue-missions': {
@@ -87,6 +87,21 @@
       title: 'Kisah Warga — Kota Milik Bersama',
       detail: 'Jalan dan bangunan yang telah diperbaiki kini ramai digunakan. Warga berjanji lebih peduli terhadap lingkungan.',
       lesson: 'Merawat fasilitas publik, tertib lalu lintas, dan menjaga kebersihan adalah bentuk tanggung jawab.'
+    },
+    'robot-purchased': {
+      title: 'Bab Robot I — Janji di Tengah Puing',
+      detail: 'Di bengkel yang gelap, Hero menemukan rangka robot penjaga. Seorang teknisi teringat anaknya yang sempat menangis saat jalan menuju sekolah runtuh. "Mesin ini bukan untuk membalas dendam," katanya lirih. "Tolong jaga mereka." Hero mengangguk: kekuatan baru membawa tanggung jawab baru.',
+      lesson: 'Teknologi terbaik dipakai untuk melindungi kehidupan dan membantu sesama.'
+    },
+    'robot-activated': {
+      title: 'Bab Robot II — Harapan yang Menyala',
+      detail: 'Cahaya menyala dari dada robot. Langkah bajanya bergetar di tanah Bekasi–Karawang. Dari balik jendela, seorang anak berseru, "Ibu, penjaga kita datang!" Di tengah rasa takut, harapan kecil itu membuat Hero berani melangkah. Musuh bukan alasan untuk melukai orang yang tidak bersalah.',
+      lesson: 'Keberanian berarti menjaga orang lain meski kita sendiri takut.'
+    },
+    'robot-helped': {
+      title: 'Bab Robot III — Tangan Baja, Hati Lembut',
+      detail: 'Pertolongan selesai. Warga yang tadi cemas tersenyum lega; seorang ibu memeluk anaknya. "Terima kasih sudah kembali," ucapnya dengan suara bergetar. Hero mematikan mesin sejenak, menyadari bahwa senyum warga jauh lebih berharga daripada hadiah apa pun.',
+      lesson: 'Kebaikan tidak diukur dari kekuatan, kostum mahal, atau uang; melainkan tindakan nyata.'
     }
   });
 

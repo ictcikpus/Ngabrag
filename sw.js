@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'vector-icons-eight-lessons-20261130';
+const release = 'economy-robot-story-20261201';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -17,6 +17,8 @@ const essentials = [
   './multiplayer-world.js',
   './multiplayer-occupancy.js',
   './narrative.js',
+  './economy-balance.js',
+  './robot-system.js',
   './ui-icons.js',
   './reading.js',
   './reading.css',

@@ -105,13 +105,16 @@ async function connectFirebase() {
   return createFirebaseTransport(dbApi, dbApi.getDatabase(firebase), user.uid);
 }
 
-function encodeStyle(appearance, equipped) {
+function encodeStyle(appearance, equipped, robotForm = 0) {
   const options = Object.entries(styleGroups).map(([key, values]) => Math.max(0, values.indexOf(appearance[key]))).join('');
   const palette = Object.entries(colors).map(([key, fallback]) => {
     const color = safeColor.test(appearance[key]) ? appearance[key] : fallback;
     return color.slice(1).toLowerCase();
   }).join('');
-  const flags = equipment.reduce((bits, name, index) => bits | (equipped[name] ? 1 << index : 0), 0);
+  // Tiga bit terakhir sudah ada pada byte flag lama (nilai 32/64/128).
+  // Format 29 karakter tetap sama sehingga aturan Firebase lama tidak berubah.
+  const flags = equipment.reduce((bits, name, index) => bits | (equipped[name] ? 1 << index : 0), 0) |
+    ((Math.max(0, Math.min(7, Math.floor(Number(robotForm) || 0)))) << 5);
   return options + palette + hexByte(flags);
 }
 
@@ -121,7 +124,7 @@ function decodeStyle(style) {
   Object.keys(colors).forEach((key, index) => { appearance[key] = '#' + style.slice(3 + index * 6, 9 + index * 6); });
   const flags = parseInt(style.slice(-2), 16);
   equipment.forEach((name, index) => { equipped[name] = Boolean(flags & (1 << index)); });
-  return { appearance, equipped };
+  return { appearance, equipped, robotForm: flags >> 5 };
 }
 
 // Body shape is independent from clothes. The old protocol sent only the outfit,
@@ -686,7 +689,7 @@ export class NgabragMultiplayer {
       name, x: round(x), y: round(y), z: round(z),
       yaw: round(wrapAngle(spawn?.yaw ?? hero.yaw ?? rig.root.rotation.y)),
       area: forest.active ? 'forest' : 'city',
-      style: encodeStyle(this.state.appearance, this.state.equipped),
+      style: encodeStyle(this.state.appearance, this.state.equipped, this.state.robotForm),
       body: encodeBody(this.app.extras),
       pose: encodePose(rig, Boolean(spawn))
     };
@@ -919,6 +922,10 @@ export class NgabragMultiplayer {
         ...decodeBody(data.body), appearance
       });
       peer.body = data.body;
+    }
+    if (styleChanged) {
+      const robotForm = decodeStyle(data.style).robotForm;
+      if (typeof window !== 'undefined') window.NgabragRobot?.applyToRig(THREE, peer.rig, robotForm);
     }
 
     // Ongoing elemental power and the sword also need to appear on observers,

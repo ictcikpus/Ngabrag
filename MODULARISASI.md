@@ -1,6 +1,6 @@
 # Panduan Pengembangan Modular NGABRAG
 
-Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan + antrean alat/kendaraan multiplayer + Sekolah Edukasi + antarmuka Bekasi–Karawang + ikon vektor dan 8 pelajaran — `vector-icons-eight-lessons-20261130`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
+Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan + antrean alat/kendaraan multiplayer + Sekolah Edukasi + antarmuka Bekasi–Karawang + ikon vektor dan 8 pelajaran + ekonomi seimbang dan Robot Transformasi — `economy-robot-story-20261201`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
 
 ## Struktur aktif
 
@@ -9,6 +9,8 @@ Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan + antrean alat/kendara
 | `src/core/game-state.js` | Nilai awal state game, bentuk data Hero dan inventory | `NgabragCoreState.create(isMobileDevice)` |
 | `src/audio/sound-engine.js` | Semua efek suara, hujan, rumah sakit, suara manusia, musik suasana | `NgabragAudio.create({ GameState, Haptics, clamp })` |
 | `src/economy/shop-controller.js` | Katalog makanan, alat, Store, Ransel, pembelian, pemakaian kostum, kustomisasi | `NgabragShop.create({ GameState, GameIcons, THREE, CharacterRigFactory, GameStats, clamp, showToast, formatRupiah })` |
+| `economy-balance.js` | Batas hadiah harian berdasarkan jenis aktivitas, pembatasan uang berulang | `NgabragEconomy.earn(state, activity, nominal)`, `.dailyCaps` |
+| `robot-system.js` | Katalog tiga robot premium, armor 3D modular, transformasi, energi, dan kontrol | `NgabragRobot.forms`, `.applyToRig(THREE, rig, form)`, `.RobotController` |
 | `src/hero/rig-factory.js` | Rangka tubuh, rambut, pakaian, material, dan aksesori karakter 3D | `NgabragHeroRig.create({ GameState, THREE })` |
 | `src/hero/hero-controller.js` | Gerakan, animasi, kombo pukulan, tendangan, serta interaksi Hero | `NgabragHeroController.create({ GameState, THREE, CharacterRigFactory, GameStats, clamp, showToast, isTwoWheel, rideSeat })` |
 | `src/hero/physique-system.js` | Perubahan massa otot/lemak, visual pakaian akibat fisik, olahraga, serta area kolam dan sepeda | `NgabragPhysique.create({ GameState, THREE, CharacterRigFactory, GameStats, Haptics, clamp, showToast })` |
@@ -37,6 +39,16 @@ Penting: `CharacterRigFactory` dibuat lebih awal karena dipakai Store dan NPC. `
 5. Perubahan audio tidak boleh menghapus suara pukulan, suara kesakitan, hujan asli, sirine polisi, dan ambience rumah sakit. Perubahan Store tidak boleh memberi uang ketika warga dipukul.
 6. Jaga pilihan grafis hemat/seimbang/tinggi dan kontrol HP; modul baru tidak boleh selalu membuat efek visual berat di perangkat rendah.
 7. Identitas publik baru adalah **Jalur Bekasi–Karawang**. ID internal kostum lama seperti `pantura_senja` dan `legenda_pantura` **jangan diganti**: itu adalah kunci pembelian dan progres lama, bukan teks yang diperlihatkan ke pemain.
+
+## Rilis ekonomi, Robot Transformasi dan kisah dramatis (1 Desember 2026)
+
+- Ekonomi diberi batas pemasukan harian terpisah untuk kuis edukasi, tinju, mini-game, memancing, mengamen, koin temuan, misi, bantuan, dan monster lewat `NgabragEconomy.earn`. Ini mengurangi farming tanpa menghilangkan permainan, hadiah prestasi, atau latihan. Batas tersimpan sebagai `earningsDaily` di **save lama yang sama** `ngabrag_save_v1`. Nilai uang **yang sudah dimiliki tidak diubah dan tidak direset**.
+- Harga skin menjadi 3x sebelumnya dan ditambahkan delapan kostum baru (total 30). Harga alat, perlengkapan, motor sport, dan mobil sport meningkat; makanan dan obat tetap wajar. Barang yang telah dibeli pemain lama tetap milik mereka, tanpa penarikan biaya ulang.
+- Store sekarang memiliki tab **Robot Transformasi** untuk Robot Penjaga, Robot Badai, dan Robot Garuda, masing-masing Rp 2,8 juta / 4,9 juta / 8,3 juta. Pembelian tersimpan dalam `ownedItems`, pilihan terakhir pada `activeRobot`. Pembelian robot tidak me-reset kostum atau bentuk otot Hero.
+- Pemain yang berjalan dapat menekan tombol **ROBOT** dalam HUD atau tombol **T** di keyboard. Robot adalah armor prosedural hemat aset yang menempel pada pivot Hero, sehingga pukulan, gerak, jurus, dan gerakan multiplayer lama bekerja seperti biasa. Mode berlangsung maksimal 90 detik, mengurangi stamina ~0,42 poin/detik, serta memiliki 24 detik isi ulang. Tidak menambah damage PvP hanya karena pemain membayar lebih mahal.
+- `GameState.robotForm` adalah wujud temporer, **tidak disimpan** saat reload agar Hero kembali normal dengan aman. Multiplayer mengodekan nomor robot 0–3 ke tiga bit atas byte flag `style` yang sebelumnya kosong; string payload tetap **29 karakter** dan cocok dengan regex Firebase yang sudah ada. Tidak perlu menyentuh `database.rules.json`. Pemain dengan versi lama mungkin hanya melihat Hero biasa sampai PWA mereka diperbarui.
+- Narasi mendapat tiga bab robot yang dipicu oleh pembelian pertama, transformasi pertama, dan menyelesaikan pertolongan warga saat menjadi robot. Bab kota, kemenangan, dan pemulihan kini memiliki dialog sedih, lega, dan penuh harapan beserta pesan edukasi. Semuanya tersimpan di jurnal `storyLog` lama.
+- **QA lokal:** dari root game jalankan `node tests/qa-economy-robot.mjs` (disertakan dalam patch). Pengujian tambahan `qa-sync.mjs`, `qa-hero-body-training.mjs`, dan `qa-pwa-updates.mjs` juga lulus di workspace pengembangan. Tetap perlu tes langsung dua HP di Firebase, touchscreen, PWA offline, dan perangkat hemat karena pengujian Node tidak menggantikan browser nyata.
 
 ## Rilis Sekolah Edukasi & peta multiplayer (30 November 2026)
 

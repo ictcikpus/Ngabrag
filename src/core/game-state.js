@@ -37,6 +37,9 @@
       nitro: 100,
       cash: 300000, // Modal pemain baru; saldo pemain lama dipulihkan dari save.
       activeOutfit: null,
+      activeRobot: null, // ID robot yang dimiliki dan dipilih; boleh kosong.
+      robotForm: 0, // Wujud saat ini (0=Hero, 1..3=Robot); tidak dipulihkan saat reload.
+      earningsDaily: null, // Buku hadiah aktivitas berulang, terpisah dari saldo pemain lama.
       combatStyle: 'tinju',
       radioIndex: 0,
       ownedItems: new Set(['top_kaos']),

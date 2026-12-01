@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="vector-icons-eight-lessons-20261130">
+  <meta name="ngabrag-release" content="economy-robot-story-20261201">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -17,6 +17,8 @@
   <script src="./vendor/three-r128.min.js"></script>
   <script src="./ui-icons.js"></script>
   <script src="./narrative.js"></script>
+  <script src="./economy-balance.js"></script>
+  <script src="./robot-system.js"></script>
   <script src="./combat-elements.js"></script>
   <script src="./hero-style-catalog.js"></script>
   <script src="./src/core/game-state.js"></script>
@@ -755,6 +757,9 @@
           <button id="btn-hud-jurus" type="button" class="glass-pill rounded-xl px-2 py-1 text-[11px] font-extrabold text-cyan-200 flex items-center gap-1.5">
             <span data-icon="bolt" data-icon-class="w-3.5 h-3.5"></span><span>JURUS</span>
           </button>
+          <button id="btn-hud-robot" type="button" class="glass-pill rounded-xl px-2 py-1 text-[11px] font-extrabold text-cyan-200 flex items-center gap-1.5" title="Transformasi Robot (T)" aria-pressed="false">
+            <span data-icon="shield" data-icon-class="w-3.5 h-3.5"></span><span data-robot-label>ROBOT</span>
+          </button>
         </div>
       </div>
 
@@ -1180,7 +1185,7 @@
             <span data-icon="graduation" data-icon-class="w-5 h-5 text-sky-400"></span>
             <span>PUSAT EDUKASI & KUIS BEKASI–KARAWANG</span>
           </h2>
-          <p class="text-[11px] sm:text-xs text-slate-300">Jawab kuis wawasan Bekasi–Karawang & keselamatan berkendara untuk hadiah Rp 150.000!</p>
+          <p class="text-[11px] sm:text-xs text-slate-300">Kuis wawasan dan keselamatan: hingga Rp 15.000 per soal baru, batas hadiah Rp 45.000/hari.</p>
         </div>
         <button id="btn-close-edu" type="button" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold shrink-0 flex items-center justify-center">
           <span data-icon="close" data-icon-class="w-4 h-4"></span>
@@ -1202,7 +1207,7 @@
             <span data-icon="trophy" data-icon-class="w-5 h-5 text-rose-400"></span>
             <span>FESTIVAL LOMBA & TURNAMEN BEKASI–KARAWANG</span>
           </h2>
-          <p class="text-[11px] sm:text-xs text-slate-300">Menangkan turnamen boxing & perlombaan warga Bekasi–Karawang untuk hadiah Rupiah!</p>
+          <p class="text-[11px] sm:text-xs text-slate-300">Main sportif dan raih hadiah. Batas harian: tinju Rp 180.000, lomba lain Rp 200.000.</p>
         </div>
         <button id="btn-close-minigames" type="button" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold shrink-0 flex items-center justify-center">
           <span data-icon="close" data-icon-class="w-4 h-4"></span>
@@ -1216,42 +1221,42 @@
             <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center text-rose-400 mb-2.5" data-icon="punch" data-icon-class="w-5 h-5"></div>
             <div class="font-black text-sm text-white">Turnamen Boxing Bekasi–Karawang</div>
             <div class="text-[11px] text-slate-400 mt-0.5">Kalahkan 5 petinju juara dengan gaya bertarung berbeda!</div>
-            <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Total Hadiah: Rp 4.850.000</div>
+            <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Hadiah bertahap · maks. Rp 180.000/hari</div>
           </button>
 
           <button type="button" data-mg="motor" class="mg-select-card text-left bg-slate-900/80 hover:bg-slate-800/90 border border-white/10 hover:border-amber-400/50 rounded-2xl p-4 transition">
             <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400 mb-2.5" data-icon="bike" data-icon-class="w-5 h-5"></div>
             <div class="font-black text-sm text-white">Balap Motor 3D</div>
             <div class="text-[11px] text-slate-400 mt-0.5">Pacu Motor Sport 250RR melintasi checkpoint Bekasi–Karawang.</div>
-            <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Hadiah: Rp 1.000.000</div>
+            <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Hadiah hingga Rp 85.000</div>
           </button>
 
           <button type="button" data-mg="panco" class="mg-select-card text-left bg-slate-900/80 hover:bg-slate-800/90 border border-white/10 hover:border-amber-400/50 rounded-2xl p-4 transition">
             <div class="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-400/30 flex items-center justify-center text-orange-400 mb-2.5" data-icon="muscle" data-icon-class="w-5 h-5"></div>
             <div class="font-black text-sm text-white">Adu Panco Cikarang</div>
             <div class="text-[11px] text-slate-400 mt-0.5">Adu kekuatan lengan melawan Jawara Cikarang!</div>
-            <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Hadiah: Rp 350.000</div>
+            <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Hadiah meningkat sesuai level</div>
           </button>
 
           <button type="button" data-mg="sumo" class="mg-select-card text-left bg-slate-900/80 hover:bg-slate-800/90 border border-white/10 hover:border-amber-400/50 rounded-2xl p-4 transition">
             <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400 mb-2.5" data-icon="shield" data-icon-class="w-5 h-5"></div>
             <div class="font-black text-sm text-white">Arena Sumo Bekasi–Karawang</div>
             <div class="text-[11px] text-slate-400 mt-0.5">Dorong lawan keluar dari lingkaran Dohyo.</div>
-            <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Hadiah: Rp 500.000</div>
+            <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Hadiah meningkat sesuai level</div>
           </button>
 
           <button type="button" data-mg="shooting" class="mg-select-card text-left bg-slate-900/80 hover:bg-slate-800/90 border border-white/10 hover:border-amber-400/50 rounded-2xl p-4 transition">
             <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 mb-2.5" data-icon="target" data-icon-class="w-5 h-5"></div>
             <div class="font-black text-sm text-white">Lomba Tembak Target</div>
             <div class="text-[11px] text-slate-400 mt-0.5">Tembak sasaran bergerak sebelum waktu habis.</div>
-            <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Hadiah: Rp 450.000</div>
+            <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Hadiah hingga Rp 45.000</div>
           </button>
 
           <button type="button" data-mg="karung" class="mg-select-card text-left bg-slate-900/80 hover:bg-slate-800/90 border border-white/10 hover:border-amber-400/50 rounded-2xl p-4 transition">
             <div class="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-400/30 flex items-center justify-center text-purple-400 mb-2.5" data-icon="sprint" data-icon-class="w-5 h-5"></div>
             <div class="font-black text-sm text-white">Balap Karung 17-an</div>
             <div class="text-[11px] text-slate-400 mt-0.5">Lompat cepat menuju garis finis!</div>
-            <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Hadiah: Rp 300.000</div>
+            <div class="text-[11px] font-extrabold text-emerald-400 mt-2">Hadiah hingga Rp 35.000</div>
           </button>
         </div>
 
@@ -4870,6 +4875,8 @@
             this.cb.onCycleCamera();
           } else if (code === 'KeyR') {
             this.cb.onCycleRadio();
+          } else if (code === 'KeyT') {
+            this.cb.onRobot?.();
           } else if (code === 'KeyB') {
             this.cb.onOpenShop();
           } else if (code === 'KeyI') {
@@ -5180,7 +5187,7 @@
               <div class="flex items-center justify-between gap-2 mb-2">
                 <span class="text-xs font-black text-sky-300">SOAL #${idx + 1}</span>
                 <span class="text-[11px] font-bold ${solved ? 'text-emerald-400' : 'text-amber-300'}">
-                  ${solved ? 'Selesai (+Rp 150.000)' : 'Hadiah: Rp 150.000'}
+                  ${solved ? 'Selesai' : 'Hadiah: sampai Rp 15.000'}
                 </span>
               </div>
               <div class="text-sm font-bold text-white mb-3">${item.q}</div>
@@ -5206,10 +5213,10 @@
             if (oidx === item.answer) {
               if (!GameState.eduSolved.has(qid)) {
                 GameState.eduSolved.add(qid);
-                GameState.cash += 150000;
+                const earned = NgabragEconomy.earn(GameState, 'study', 15000);
                 this.app.sound.playMissionComplete();
                 this.app.updateHUD();
-                showToast('Jawaban Benar! Hadiah +Rp 150.000!', 'graduation');
+                showToast(earned ? `Jawaban benar! +${formatRupiah(earned)}` : 'Jawaban benar! Jatah hadiah edukasi hari ini selesai.', 'graduation');
               } else {
                 showToast('Soal ini sudah kamu selesaikan!', 'check');
               }
@@ -5359,11 +5366,11 @@
         this.app = app;
         this.activeTimer = null;
         this.boxers = [
-          { name: 'Bang Jampang Bekasi', style: 'Brawler Agresif', hp: 100, power: 10, color: '#ef4444', prize: 350000 },
-          { name: 'Kang Dedi Cikarang', style: 'Counter Boxer Cepat', hp: 125, power: 13, color: '#f59e0b', prize: 600000 },
-          { name: 'Raja Jab Karawang', style: 'Teknikal Jab & Guard', hp: 150, power: 16, color: '#3b82f6', prize: 900000 },
-          { name: 'Banteng Bekasi–Karawang', style: 'Heavy Slugger', hp: 180, power: 20, color: '#a855f7', prize: 1200000 },
-          { name: 'Juara Nasional Bekasi–Karawang', style: 'Grand Champion', hp: 220, power: 24, color: '#10b981', prize: 1800000 }
+          { name: 'Bang Jampang Bekasi', style: 'Brawler Agresif', hp: 100, power: 10, color: '#ef4444', prize: 35000 },
+          { name: 'Kang Dedi Cikarang', style: 'Counter Boxer Cepat', hp: 125, power: 13, color: '#f59e0b', prize: 55000 },
+          { name: 'Raja Jab Karawang', style: 'Teknikal Jab & Guard', hp: 150, power: 16, color: '#3b82f6', prize: 80000 },
+          { name: 'Banteng Bekasi–Karawang', style: 'Heavy Slugger', hp: 180, power: 20, color: '#a855f7', prize: 105000 },
+          { name: 'Juara Nasional Bekasi–Karawang', style: 'Grand Champion', hp: 220, power: 24, color: '#10b981', prize: 140000 }
         ];
 
         document.getElementById('btn-close-minigames')?.addEventListener('click', () => this.close());
@@ -5456,7 +5463,7 @@
                 <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden mb-1">
                   <div id="bx-opp-hp-bar" class="h-full bg-rose-500 transition-all" style="width:100%"></div>
                 </div>
-                <div class="text-[10px] text-slate-400 truncate">Gaya: ${opp.style} • Hadiah ${formatRupiah(opp.prize)}</div>
+                <div class="text-[10px] text-slate-400 truncate">Gaya: ${opp.style} • Hadiah maks. ${formatRupiah(opp.prize)}</div>
               </div>
             </div>
 
@@ -5867,6 +5874,7 @@
         const finishMatch = (won) => {
           clearInterval(this.activeTimer);
           this.activeTimer = null;
+          let prize = 0;
           ended = won ? 'win' : 'lose';
           slowmo = 1.2;
           shake = 14;
@@ -5874,7 +5882,8 @@
           flashRGB = won ? '255,230,150' : '255,60,60';
           snd.playKnockdown();
           if (won) {
-            GameState.cash += opp.prize;
+            const firstTour = GameState.boxingWins < this.boxers.length;
+            prize = NgabragEconomy.earn(GameState, 'boxing', firstTour ? opp.prize : Math.round(opp.prize * 0.35));
             GameState.boxingWins++;
             GameState.boxingStage = (GameState.boxingStage + 1) % this.boxers.length;
             this.app.updateHUD();
@@ -5891,7 +5900,7 @@
                 <div class="text-center py-6 space-y-3">
                   <div class="text-xl font-black text-emerald-400">KO! KAMU MENANG BABAK ${stageIdx + 1}!</div>
                   <p class="text-xs text-slate-300">${opp.name} berhasil ditumbangkan di ring Sasana Bekasi–Karawang!</p>
-                  <div class="text-base font-black text-amber-300">Hadiah Diterima: +${formatRupiah(opp.prize)}</div>
+                  <div class="text-base font-black text-amber-300">Hadiah Diterima: +${formatRupiah(prize)}</div>
                   <button type="button" id="bx-next-round" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-xs">
                     Lanjut Penantang Berikutnya →
                   </button>
@@ -6129,8 +6138,9 @@
 
       _mgFinish({ won, key, title, lines = [], prize = 0, retry }) {
         this._mgStop();
+        let earned = 0;
         if (won) {
-          GameState.cash += prize;
+          earned = NgabragEconomy.earn(GameState, 'minigame', prize);
           GameState.mgWins = GameState.mgWins || {};
           GameState.mgWins[key] = (GameState.mgWins[key] || 0) + 1;
           if (this.app.missions) this.app.missions.onMinigameWin(key);
@@ -6146,7 +6156,7 @@
             <div class="text-center py-3 space-y-1.5 rounded-2xl bg-slate-950/70 border ${won ? 'border-emerald-400/40' : 'border-rose-400/40'}">
               <div class="text-base sm:text-lg font-black ${won ? 'text-emerald-400' : 'text-rose-400'}">${title}</div>
               ${lines.map(l => `<div class="text-[11px] text-slate-300">${l}</div>`).join('')}
-              ${won ? `<div class="text-sm font-black text-amber-300">Hadiah: +${formatRupiah(prize)}</div>` : ''}
+              ${won ? `<div class="text-sm font-black text-amber-300">Hadiah: +${formatRupiah(earned)}</div>` : ''}
               <button type="button" id="mg-retry" class="mt-1 px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs">${won ? 'Main Lagi (lawan lebih kuat)' : 'Coba Lagi'}</button>
             </div>`;
           document.getElementById('mg-retry')?.addEventListener('click', retry);
@@ -6369,7 +6379,7 @@
         const finishRace = (won, reason) => {
           phase = 'done';
           this._mgFinish({
-            won, key: 'motor', prize: 1000000,
+            won, key: 'motor', prize: 85000,
             title: won ? 'JUARA 1! KAMU MENANG BALAPAN!' : (reason || 'KALAH! Rival lebih dulu sampai finis'),
             lines: [`Waktu: ${raceT.toFixed(2)} detik • Kecepatan tertinggi: ${Math.round(me.top * 3.6)} km/j`, `Selisih: ${Math.abs(Math.round(me.d - rv.d))} m`],
             retry: () => this._startMotorRace()
@@ -6502,7 +6512,7 @@
           phase = 'done';
           const pl = me.fin >= 0 ? me.fin + 1 : 4;
           this._mgFinish({
-            won: pl === 1, key: 'sack', prize: 300000 + (pl === 1 ? 0 : 0),
+            won: pl === 1, key: 'sack', prize: 35000,
             title: pl === 1 ? 'JUARA 1! Lompatan paling jago!' : `Finis ke-${pl} dari 4`,
             lines: [`Waktu: ${raceT.toFixed(1)} detik`, pl === 1 ? 'Ritmemu terjaga sampai garis finis.' : 'Coba lompat tepat di zona hijau & jaga keseimbangan.'],
             retry: () => this._startSackRace()
@@ -6608,7 +6618,7 @@
         const finish = (won) => {
           phase = 'done';
           this._mgFinish({
-            won, key: 'panco', prize: 350000 + lvl * 50000,
+            won, key: 'panco', prize: 35000 + lvl * 8000,
             title: won ? `LENGAN ${oppName.toUpperCase()} TERTEKAN!` : 'LENGANMU TERTEKAN MEJA!',
             lines: [won ? 'Tenagamu lebih awet — bagus mengatur lonjakan.' : 'Hemat tenaga: jangan ketuk terus, tahan saat lawan melonjak.'],
             retry: () => this._startArmWrestle()
@@ -6738,7 +6748,7 @@
         const finish = (won, how) => {
           phase = 'done';
           this._mgFinish({
-            won, key: 'sumo', prize: 500000 + lvl * 100000,
+            won, key: 'sumo', prize: 45000 + lvl * 12000,
             title: won ? 'YOKOZUNA BEKASI–KARAWANG! Lawan keluar ring!' : 'KAMU TERDORONG KELUAR RING!',
             lines: [how, won ? 'Elak di saat yang tepat memberi serangan balik besar.' : 'Gunakan ELAK saat lawan menunduk, dan hemat tenaga.'],
             retry: () => this._startSumo()
@@ -6902,7 +6912,7 @@
           phase = 'done';
           const won = score >= GOAL;
           this._mgFinish({
-            won, key: 'shooting', prize: 400000 + lvl * 80000,
+            won, key: 'shooting', prize: 45000 + lvl * 8000,
             title: won ? 'PENEMBAK JITU BEKASI–KARAWANG!' : 'SKOR BELUM CUKUP',
             lines: [`Skor ${score} / target ${GOAL} • Akurasi ${shots ? Math.round(hits / shots * 100) : 0}% • Warga tertembak: ${civ}`],
             retry: () => this._startShootingRange()
@@ -6988,15 +6998,16 @@
         const finish = (won) => {
           clearInterval(this.activeTimer);
           this.activeTimer = null;
+          let earned = 0;
           if (won) {
-            GameState.cash += prize;
+            earned = NgabragEconomy.earn(GameState, 'minigame', prize);
             this.app.sound.playMissionComplete();
             this.app.updateHUD();
           }
           body.innerHTML = `
             <div class="text-center py-6 space-y-3">
               <div class="text-lg font-black ${won ? 'text-emerald-400' : 'text-rose-400'}">${won ? 'JUARA 1! MENANG BALAPAN!' : 'KALAH TIPIS DI GARIS FINIS!'}</div>
-              ${won ? `<div class="text-sm font-black text-amber-300">Hadiah: +${formatRupiah(prize)}</div>` : ''}
+              ${won ? `<div class="text-sm font-black text-amber-300">Hadiah: +${formatRupiah(earned)}</div>` : ''}
               <button type="button" id="race-retry" class="px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs">Main Lagi</button>
             </div>
           `;
@@ -7045,15 +7056,16 @@
         const finish = (won) => {
           clearInterval(this.activeTimer);
           this.activeTimer = null;
+          let earned = 0;
           if (won) {
-            GameState.cash += prize;
+            earned = NgabragEconomy.earn(GameState, 'minigame', prize);
             this.app.sound.playMissionComplete();
             this.app.updateHUD();
           }
           body.innerHTML = `
             <div class="text-center py-6 space-y-3">
               <div class="text-lg font-black ${won ? 'text-emerald-400' : 'text-rose-400'}">${won ? 'MENANG TELAK!' : 'TERDORONG KELUAR!'}</div>
-              ${won ? `<div class="text-sm font-black text-amber-300">Hadiah: +${formatRupiah(prize)}</div>` : ''}
+              ${won ? `<div class="text-sm font-black text-amber-300">Hadiah: +${formatRupiah(earned)}</div>` : ''}
               <button type="button" id="tug-retry" class="px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs">Tanding Ulang</button>
             </div>
           `;
@@ -7111,13 +7123,13 @@
           if (score >= 10) {
             clearInterval(this.activeTimer);
             this.activeTimer = null;
-            GameState.cash += 450000;
+            const earned = NgabragEconomy.earn(GameState, 'minigame', 45000);
             this.app.sound.playMissionComplete();
             this.app.updateHUD();
             body.innerHTML = `
               <div class="text-center py-6 space-y-3">
                 <div class="text-lg font-black text-emerald-400">PENEMBAK JITU BEKASI–KARAWANG!</div>
-                <div class="text-sm font-black text-amber-300">Hadiah: +Rp 450.000</div>
+                <div class="text-sm font-black text-amber-300">Hadiah: +${formatRupiah(earned)}</div>
                 <button type="button" id="sh-retry" class="px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs">Main Lagi</button>
               </div>
             `;
@@ -9451,7 +9463,7 @@
         let r = Math.random();
         let fish = table[0];
         for (const f of table) { r -= f[2]; if (r <= 0) { fish = f; break; } }
-        GameState.cash += fish[1];
+        const fishReward = NgabragEconomy.earn(GameState, 'fishing', fish[1]);
         GameState.fishCaught = (GameState.fishCaught || 0) + 1;
         A.caught++;
         A.reps++;
@@ -9460,9 +9472,9 @@
         this.sound.playSplash(true);
         this.sound.playCoins();
         this.ripple(this.fishSpot.x, this.fishSpot.z - 3);
-        this.fx.floatText(this.hero.pos.clone().setY(this.hero.pos.y + 2.6), `${fish[0]} +${formatRupiah(fish[1])}`, '#34d399', 1.1);
+        this.fx.floatText(this.hero.pos.clone().setY(this.hero.pos.y + 2.6), `${fish[0]} +${formatRupiah(fishReward)}`, '#34d399', 1.1);
         GameStats.add('dayaTahan', 0.4);
-        showToast(`Dapat ${fish[0]}! +${formatRupiah(fish[1])}`, 'trophy');
+        showToast(`Dapat ${fish[0]}! +${formatRupiah(fishReward)}`, 'trophy');
         this.app.updateHUD();
       }
 
@@ -9582,10 +9594,10 @@
                 const near = this.citizens.findNearest(hero.pos, 14);
                 if (near) {
                   const tip = (1 + Math.floor(Math.random() * 4)) * 2500;
-                  GameState.cash += tip;
+                  const received = NgabragEconomy.earn(GameState, 'busking', tip);
                   this.sound.playCoins();
                   this.say(near, ['Mantap suaranya!', 'Nih saweran, Bang!', 'Lagi dong lagunya!'][Math.floor(Math.random() * 3)], 2.6);
-                  showToast(`Saweran dari ${near.name}: +${formatRupiah(tip)}`, 'wallet');
+                  showToast(`Saweran dari ${near.name}: +${formatRupiah(received)}`, 'wallet');
                   A.reps++;
                   this.app.updateHUD();
                 }
@@ -9999,14 +10011,14 @@
           const a = pick(origins);
           const b = pick(spots.filter(spot => Math.hypot(a.x - spot.x, a.z - spot.z) >= 45));
           const d = Math.hypot(a.x - b.x, a.z - b.z);
-          offers.push({ type: 'paket', title: 'Antar Paket Kilat', desc: `Ambil paket di ${a.name}, antar ke ${b.name}.`, a, b, time: Math.round(30 + d * 0.5), reward: Math.round((40000 + d * 900) / 1000) * 1000, xp: ['kelincahan', 1] });
+          offers.push({ type: 'paket', title: 'Antar Paket Kilat', desc: `Ambil paket di ${a.name}, antar ke ${b.name}.`, a, b, time: Math.round(30 + d * 0.5), reward: Math.round((12000 + d * 190) / 1000) * 1000, xp: ['kelincahan', 1] });
         }
         offers.push({ type: 'copet', title: 'Kembalikan Dompet Warga', desc: 'Ada copet membawa dompet warga. Hentikan dan kembalikan dompetnya (50 detik). Hadiah berupa pengalaman, bukan uang.', time: 50, reward: 0, xp: ['kelincahan', 2] });
         const strong = this.app.citizens.list.filter(c => c.tier && !c.atHome && !c.grakhorCaptured && !c.nightAnchor && ['jagoan', 'preman'].includes(c.tier));
         if (strong.length) { const t = pick(strong); offers.push({ type: 'bounty', title: 'Lindungi Kampung', desc: `Warga resah dengan ${t.name} (${CitizenManager.TIERS[t.tier].label}). Hentikan ancamannya. Hadiah pengalaman, bukan uang.`, target: t, reward: 0, xp: ['kekuatan', 2] }); }
         const games = [['motor', 'Balap Motor'], ['sack', 'Balap Karung'], ['panco', 'Adu Panco'], ['sumo', 'Sumo Bekasi–Karawang'], ['shooting', 'Lomba Tembak']];
         const g = pick(games);
-        offers.push({ type: 'lomba', title: 'Juara Lomba Kampung', desc: `Menangkan ${g[1]} di menu LOMBA.`, key: g[0], gname: g[1], reward: 100000, xp: ['dayaTahan', 1] });
+        offers.push({ type: 'lomba', title: 'Juara Lomba Kampung', desc: `Menangkan ${g[1]} di menu LOMBA.`, key: g[0], gname: g[1], reward: 18000, xp: ['dayaTahan', 1] });
         this.offers = offers.slice(0, 4);
       }
 
@@ -10105,22 +10117,23 @@
       _complete(extra = '') {
         const m = this.active;
         if (!m) return;
-        GameState.cash += m.reward;
+        const reward = NgabragEconomy.earn(GameState,
+          ['motorMogok', 'marketRain'].includes(m.event) ? 'rescue' : 'mission', m.reward);
         this.done++;
         if (m.reward > 0) this.paidJobs++;
-        this.earned += m.reward;
+        this.earned += reward;
         if (m.reward > 0 && this.app.progress) this.app.progress.bump('mission');
         if (m.xp) GameStats.add(m.xp[0], m.xp[1]);
         this.app.sound.playMissionComplete();
         this.app.sound.playCrowdCheer && this.app.sound.playCrowdCheer(0.6);
         Haptics.buzz([40, 30, 80]);
-        showToast(`MISI SELESAI! ${m.reward ? '+' + formatRupiah(m.reward) : 'Latihan ' + (m.xp?.[0] || 'fisik') + ' +' + (m.xp?.[1] || 1)}${extra}`, 'trophy');
+        showToast(`MISI SELESAI! ${m.reward ? '+' + formatRupiah(reward) : 'Latihan ' + (m.xp?.[0] || 'fisik') + ' +' + (m.xp?.[1] || 1)}${extra}`, 'trophy');
         if (this.app.fx) this.app.fx.screenFlash('250,204,21', 0.25, 500);
         if (m.reward > 0 && this.paidJobs % 3 === 0) {
-          GameState.cash += 150000;
-          this.earned += 150000;
+          const bonus = NgabragEconomy.earn(GameState, 'mission', 25000);
+          this.earned += bonus;
           GameStats.add('kekuatan', 1);
-          setTimeout(() => showToast(`Bonus beruntun ${this.paidJobs} pekerjaan! +${formatRupiah(150000)}`, 'trophy'), 1800);
+          setTimeout(() => showToast(`Bonus beruntun ${this.paidJobs} pekerjaan! +${formatRupiah(bonus)}`, 'trophy'), 1800);
         }
         if (m.thief) { m.thief.thief = false; m.thief.mission = false; m.thief.flee = 5; m.thief = null; }
         if (m.event === 'marketRain') {
@@ -10129,6 +10142,9 @@
         }
         if (m.event === 'motorMogok') this.app.roadside.onComplete();
         this._clearActive();
+        if (GameState.robotForm && (['paket', 'copet'].includes(m.type) || ['motorMogok', 'marketRain'].includes(m.event))) {
+          this.app.story?.record('robot-helped');
+        }
         this.app.story?.onMissionComplete();
         this._genOffers();
         this.app.updateHUD();
@@ -11069,6 +11085,13 @@
         try {
           const G = GameState;
           ['heroName', 'cash', 'boxingStage', 'gymPassUntil', 'fishCaught', 'boxingWins', 'timePresetIndex', 'fat', 'clock', 'bossKills'].forEach(k => { if (d[k] !== undefined) G[k] = d[k]; });
+          if (d.earningsDaily && typeof d.earningsDaily.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.earningsDaily.day) &&
+              d.earningsDaily.amounts && typeof d.earningsDaily.amounts === 'object') {
+            G.earningsDaily = { day: d.earningsDaily.day, amounts: {} };
+            for (const key of Object.keys(window.NgabragEconomy?.dailyCaps || {})) {
+              G.earningsDaily.amounts[key] = clamp(Number(d.earningsDaily.amounts[key]) || 0, 0, window.NgabragEconomy.dailyCaps[key]);
+            }
+          }
           if (d.cityDamage && typeof d.cityDamage === 'object') G.cityDamage = d.cityDamage;
           if (['forest', 'city', 'celebration', 'moon', 'defended'].includes(d.invasionChapter)) G.invasionChapter = d.invasionChapter;
           G.cityVictories = Math.floor(clamp(Number(d.cityVictories) || 0, 0, 3));
@@ -11125,6 +11148,7 @@
           if (window.NgabragHeroCatalog?.outfitById(d.activeOutfit) && G.ownedItems.has(d.activeOutfit)) {
             G.activeOutfit = d.activeOutfit;
           }
+          if (window.NgabragRobot?.byId(d.activeRobot) && G.ownedItems.has(d.activeRobot)) G.activeRobot = d.activeRobot;
           if (window.NgabragHeroCatalog?.styles.some(style => style.id === d.combatStyle)) {
             G.combatStyle = d.combatStyle;
           }
@@ -11175,7 +11199,7 @@
             fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats,
             physique: { muscleXP: clamp(Number(G.physique?.muscleXP) || 0, 0, 48) },
             ownedItems: [...G.ownedItems], eduSolved: [...G.eduSolved],
-            activeOutfit: G.activeOutfit, combatStyle: G.combatStyle,
+            activeOutfit: G.activeOutfit, activeRobot: G.activeRobot, earningsDaily: G.earningsDaily, combatStyle: G.combatStyle,
             appearance: G.appearance, equipped: G.equipped, jurus: G.jurus, hospitalPending: G.hospitalPending, mgWins: G.mgWins || {}, counters: G.counters, achievements: G.achievements, daily: G.daily, streak: G.streak, tuning: G.tuning || {},
             audioEnabled: G.audioEnabled, qualityPreference: G.qualityPreference, touchPreference: G.touchPreference,
             cameraMode: G.cameraMode, missions: { done: m ? m.done : 0, earned: m ? m.earned : 0, paidJobs: m ? m.paidJobs : 0 }
@@ -11217,7 +11241,7 @@
           let ok = false; try { ok = d.ok(); } catch (e) { ok = false; }
           if (!ok) return;
           GameState.achievements[d.id] = Date.now();
-          const prize = ['tough3', 'preman'].includes(d.id) ? 0 : 50000;
+          const prize = ['tough3', 'preman'].includes(d.id) ? 0 : 20000;
           GameState.cash += prize;
           showToast(`PRESTASI: ${d.name}!${prize ? ` +${formatRupiah(prize)}` : ' (lencana saja)'}`, 'trophy');
           this.app.sound.playLevelUp();
@@ -11264,8 +11288,8 @@
           t.n = Math.min(t.goal, t.n + n);
           if (t.n >= t.goal) {
             t.claimed = true;
-            G.cash += 80000;
-            showToast(`Tantangan harian selesai: ${t.text} (+${formatRupiah(80000)})`, 'flag');
+            G.cash += 12000;
+            showToast(`Tantangan harian selesai: ${t.text} (+${formatRupiah(12000)})`, 'flag');
             this.app.sound.playMissionComplete();
             Haptics.buzz([30, 30, 50]);
             this.app.updateHUD();
@@ -11275,7 +11299,7 @@
           G.daily.bonus = true;
           G.streak.n = G.streak.last === this._yesterday() ? G.streak.n + 1 : 1;
           G.streak.last = this._today();
-          const b = 200000 + 25000 * Math.min(G.streak.n, 7);
+          const b = 35000 + 5000 * Math.min(G.streak.n, 7);
           G.cash += b;
           setTimeout(() => showToast(`SEMUA TANTANGAN HARIAN SELESAI! Bonus ${formatRupiah(b)} • Beruntun ${G.streak.n} hari`, 'trophy'), 1700);
           this.app.updateHUD();
@@ -11355,10 +11379,10 @@
       static get PAINTS() { return [['Merah Api', 0xef4444], ['Oranye Bekasi–Karawang', 0xf97316], ['Kuning Taksi', 0xfacc15], ['Hijau Sawah', 0x22c55e], ['Biru Laut', 0x0ea5e9], ['Ungu Neon', 0xa855f7], ['Pink Karawang', 0xec4899], ['Hitam Doff', 0x1f2937], ['Putih Mutiara', 0xf1f5f9]]; }
       static get PARTS() {
         return [
-          { k: 'eng', name: 'Mesin', desc: '+6% kecepatan maksimum / level', base: 120000 },
-          { k: 'gear', name: 'Gigi & Turbo', desc: '+7% akselerasi / level', base: 100000 },
-          { k: 'tire', name: 'Ban & Suspensi', desc: '+5% kelincahan belok / level', base: 80000 },
-          { k: 'nitro', name: 'Tabung Nitro', desc: 'Nitro lebih awet & lebih kencang', base: 140000 }
+          { k: 'eng', name: 'Mesin', desc: '+6% kecepatan maksimum / level', base: 360000 },
+          { k: 'gear', name: 'Gigi & Turbo', desc: '+7% akselerasi / level', base: 300000 },
+          { k: 'tire', name: 'Ban & Suspensi', desc: '+5% kelincahan belok / level', base: 240000 },
+          { k: 'nitro', name: 'Tabung Nitro', desc: 'Nitro lebih awet & lebih kencang', base: 420000 }
         ];
       }
 
@@ -11427,7 +11451,7 @@
         const tabs = list.map((x, i) => `<button type="button" data-gv="${i}" class="shrink-0 rounded-lg px-2 py-1 text-[10px] font-extrabold border ${i === this.sel ? 'bg-orange-500 text-slate-950 border-orange-300' : 'bg-slate-800 text-slate-200 border-white/10'}">${x.name}</button>`).join('');
         const stat = (label, val, base, col) => `<div><div class="flex justify-between text-[10px] font-bold text-slate-300"><span>${label}</span><span>${val}</span></div><div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full ${col}" style="width:${Math.min(100, base)}%"></div></div></div>`;
         const stats = `<div class="rounded-xl bg-slate-900/70 border border-white/10 p-2.5 space-y-1.5">${stat('Kecepatan', Math.round(v.maxSpeed * 3.6) + ' km/j', v.maxSpeed / 45 * 100, 'bg-rose-400')}${stat('Akselerasi', v.accel.toFixed(1), v.accel / 35 * 100, 'bg-amber-400')}${stat('Kelincahan', v.turnRate.toFixed(2), v.turnRate / 4.2 * 100, 'bg-sky-400')}</div>`;
-        const repairCost = Math.ceil((v.maxIntegrity - v.integrity) * 450 / 1000) * 1000;
+        const repairCost = Math.ceil((v.maxIntegrity - v.integrity) * 850 / 1000) * 1000;
         const repairPanel = `<div class="rounded-xl bg-emerald-500/10 border border-emerald-400/30 p-2.5 flex items-center justify-between gap-2"><div><div class="text-xs font-black text-emerald-200">Perbaikan Kendaraan</div><div class="text-[10px] text-slate-300">Kondisi ${Math.round(v.integrity / v.maxIntegrity * 100)}% ${v.disabled ? '• RUSAK / MOGOK' : ''}</div></div><button type="button" data-repair="1" ${repairCost === 0 ? 'disabled' : ''} class="rounded-xl px-3 py-2 text-[11px] font-black ${repairCost ? 'bg-emerald-500 text-slate-950' : 'bg-slate-700 text-slate-400'}">${repairCost ? 'Perbaiki ' + formatRupiah(repairCost) : 'Sudah Baik'}</button></div>`;
         const parts = GarageSystem.PARTS.map(p => {
           const lvl = t[p.k] || 0; const max = lvl >= 5;
@@ -11437,8 +11461,8 @@
         const neons = GarageSystem.PAINTS.map(([n, h]) => `<button type="button" data-neon="${h}" title="${n}" class="w-7 h-7 rounded-full border-2 ${t.neon === h ? 'border-white' : 'border-white/20'}" style="background:#${h.toString(16).padStart(6, '0')}"></button>`).join('');
         document.getElementById('gg-body').innerHTML = `
           <div class="flex gap-1.5 overflow-x-auto pb-1">${tabs}</div>${stats}${repairPanel}<div class="space-y-1.5">${parts}</div>
-          <div class="rounded-xl bg-slate-900/70 border border-white/10 p-2.5"><div class="text-xs font-black text-orange-200 mb-1.5">Cat Body <span class="text-[10px] text-slate-400">Rp 40.000</span></div><div class="flex flex-wrap gap-1.5">${paints}</div></div>
-          <div class="rounded-xl bg-slate-900/70 border border-white/10 p-2.5"><div class="text-xs font-black text-orange-200 mb-1.5">Lampu Neon Kolong <span class="text-[10px] text-slate-400">Rp 150.000 • ${t.neon !== undefined ? 'sudah terpasang (ganti warna Rp 20.000)' : 'belum dipasang'}</span></div><div class="flex flex-wrap gap-1.5">${neons}</div></div>`;
+          <div class="rounded-xl bg-slate-900/70 border border-white/10 p-2.5"><div class="text-xs font-black text-orange-200 mb-1.5">Cat Body <span class="text-[10px] text-slate-400">Rp 120.000</span></div><div class="flex flex-wrap gap-1.5">${paints}</div></div>
+          <div class="rounded-xl bg-slate-900/70 border border-white/10 p-2.5"><div class="text-xs font-black text-orange-200 mb-1.5">Lampu Neon Kolong <span class="text-[10px] text-slate-400">Rp 450.000 • ${t.neon !== undefined ? 'sudah terpasang (ganti warna Rp 60.000)' : 'belum dipasang'}</span></div><div class="flex flex-wrap gap-1.5">${neons}</div></div>`;
         const body = document.getElementById('gg-body');
         body.querySelectorAll('[data-gv]').forEach(b => b.addEventListener('click', () => { this.sel = parseInt(b.dataset.gv, 10); this._render(); }));
         body.querySelector('[data-repair]')?.addEventListener('click', () => {
@@ -11451,8 +11475,8 @@
           this._render();
         });
         body.querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', () => this._buyPart(v, b.dataset.up)));
-        body.querySelectorAll('[data-paint]').forEach(b => b.addEventListener('click', () => this._buyCosmetic(v, 'paint', parseInt(b.dataset.paint, 10), 40000)));
-        body.querySelectorAll('[data-neon]').forEach(b => b.addEventListener('click', () => this._buyCosmetic(v, 'neon', parseInt(b.dataset.neon, 10), (GameState.tuning[v.name].neon !== undefined) ? 20000 : 150000)));
+        body.querySelectorAll('[data-paint]').forEach(b => b.addEventListener('click', () => this._buyCosmetic(v, 'paint', parseInt(b.dataset.paint, 10), 120000)));
+        body.querySelectorAll('[data-neon]').forEach(b => b.addEventListener('click', () => this._buyCosmetic(v, 'neon', parseInt(b.dataset.neon, 10), (GameState.tuning[v.name].neon !== undefined) ? 60000 : 450000)));
       }
 
       _pay(cost) {
@@ -12833,10 +12857,10 @@
         }
         app.story?.defeat(b, GameState);
         if (b.lunar) this._startCityRepair();
-        const reward = b.lunar ? 1250000 : GameState.invasionChapter === 'celebration' ? 750000 : first ? 500000 : 150000;
+        const nominal = b.lunar ? 350000 : GameState.invasionChapter === 'celebration' ? 230000 : first ? 150000 : 35000;
+        const reward = NgabragEconomy.earn(GameState, 'monster', nominal);
         const foundPill = !GameState.jurus.forest && GameState.jurus.pills === 0;
         if (foundPill) GameState.jurus.pills++;
-        GameState.cash += reward;
         GameState.health = Math.min(100, GameState.health + 40);
         if (this.active) this._damageArena();
         app.sound.playLevelUp(); this._roar(1.4);
@@ -13203,6 +13227,7 @@
         this.fromHp = reason === 'resume' ? 30 : Math.max(30, GameState.health);
         this.arrivalTitle = reason === 'ko' ? 'HERO K.O.' : (reason === 'critical' ? 'LUKA BERAT' : 'RUANG PEMULIHAN');
         this.fall = reason === 'ko' && !GameState.inVehicle && !GameState.vehicleTransition;
+        this.app.robot?.deactivate(true); // Perawatan menampilkan tubuh Hero asli, bukan armor robot.
         GameState.paused = true;
         sound.playHospitalTransition(reason === 'ko' || reason === 'critical' ? 'emergency' : 'enter');
 
@@ -13377,6 +13402,8 @@
         this.learningArena = window.NgabragLearningArena
           ? new window.NgabragLearningArena(this, THREE, GameState) : null;
         this.story = window.NgabragNarrative ? new window.NgabragNarrative(this, GameState) : null;
+        this.showRobotNotice = message => showToast(message, 'shield');
+        this.robot = new window.NgabragRobot.RobotController(this, THREE, GameState);
         this.hero.forest = this.forest;
         this.clock = new ClockSystem(this);
         this.recovery = new HospitalRecovery(this);
@@ -13421,6 +13448,7 @@
           },
           onCycleCamera: () => { if (!this.learningArena?.active) this.cycleCameraMode(); },
           onCycleRadio: () => { if (!this.learningArena?.active) this.cycleRadio(); },
+          onRobot: () => { if (!this.learningArena?.active) this.robot.toggle(); },
           onOpenShop: () => { if (!this.learningArena?.active) this.shopCtrl.openShop('all'); },
           onOpenRansel: () => { if (!this.learningArena?.active) this.shopCtrl.openRansel(); },
           onOpenEdu: () => { if (!this.learningArena?.active) this.eduCtrl.open(); },
@@ -13770,6 +13798,7 @@
         document.getElementById('btn-hud-edu')?.addEventListener('click', () => this.eduCtrl.open());
         document.getElementById('btn-hud-minigames')?.addEventListener('click', () => this.mgCtrl.open());
         document.getElementById('btn-hud-customize')?.addEventListener('click', () => this.shopCtrl.openCustomizer());
+        document.getElementById('btn-hud-robot')?.addEventListener('click', () => this.robot.toggle());
 
         document.getElementById('btn-hud-time')?.addEventListener('click', () => {
           if (this.multiplayer?.room?.ready) {
@@ -14064,11 +14093,11 @@
           const cp = this.world.cashPickups[i];
           if (cp.respawnTimer > 0) continue;
           if (p.distanceTo(cp.pos) < 1.8) {
-            cp.respawnTimer = 480; // Uang temuan tidak bisa difarm setiap beberapa detik.
+            cp.respawnTimer = 1800; // Pembatas tambahan selain jatah temuan harian.
             cp.mesh.visible = false;
-            GameState.cash += cp.amount;
+            const earned = NgabragEconomy.earn(GameState, 'pickup', cp.amount);
             this.sound.playPickup();
-            showToast(`Uang temuan +${formatRupiah(cp.amount)}!`, 'wallet');
+            showToast(earned ? `Uang temuan +${formatRupiah(earned)}!` : 'Uang temuan hari ini sudah terkumpul. Koin berikutnya esok hari.', 'wallet');
           }
         }
 
@@ -14223,6 +14252,7 @@
         this.life.updateRoutines(dt);
         this.marketRain.update(dt);
         this.hero.update(dt, this.input, this.camCtrl.yaw, this.citizens);
+        this.robot.update(dt);
         this.power.update(dt);
         this.vehicles.update(dt, this.input, this.citizens);
         this.citizens.update(dt, this.hero);
