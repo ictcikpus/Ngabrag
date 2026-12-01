@@ -1,6 +1,6 @@
 # Panduan Pengembangan Modular NGABRAG
 
-Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan + antrean alat/kendaraan multiplayer + Sekolah Edukasi + antarmuka Bekasi–Karawang + ikon vektor dan 8 pelajaran + ekonomi seimbang dan Robot Transformasi — `economy-robot-story-20261201`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
+Tahap 2 + PWA auto-update aman + fisik Hero hasil latihan + antrean alat/kendaraan multiplayer + Sekolah Edukasi + antarmuka Bekasi–Karawang + ikon vektor dan 8 pelajaran + ekonomi seimbang dan Robot Transformasi + HUD sentuh fleksibel — `touch-hud-drag-20261201`. Panduan ini ditujukan untuk pengembang dan AI lain yang melanjutkan game.
 
 ## Struktur aktif
 
@@ -49,6 +49,14 @@ Penting: `CharacterRigFactory` dibuat lebih awal karena dipakai Store dan NPC. `
 - `GameState.robotForm` adalah wujud temporer, **tidak disimpan** saat reload agar Hero kembali normal dengan aman. Multiplayer mengodekan nomor robot 0–3 ke tiga bit atas byte flag `style` yang sebelumnya kosong; string payload tetap **29 karakter** dan cocok dengan regex Firebase yang sudah ada. Tidak perlu menyentuh `database.rules.json`. Pemain dengan versi lama mungkin hanya melihat Hero biasa sampai PWA mereka diperbarui.
 - Narasi mendapat tiga bab robot yang dipicu oleh pembelian pertama, transformasi pertama, dan menyelesaikan pertolongan warga saat menjadi robot. Bab kota, kemenangan, dan pemulihan kini memiliki dialog sedih, lega, dan penuh harapan beserta pesan edukasi. Semuanya tersimpan di jurnal `storyLog` lama.
 - **QA lokal:** dari root game jalankan `node tests/qa-economy-robot.mjs` (disertakan dalam patch). Pengujian tambahan `qa-sync.mjs`, `qa-hero-body-training.mjs`, dan `qa-pwa-updates.mjs` juga lulus di workspace pengembangan. Tetap perlu tes langsung dua HP di Firebase, touchscreen, PWA offline, dan perangkat hemat karena pengujian Node tidak menggantikan browser nyata.
+
+## Rilis HUD mobile dan joystick geser (1 Desember 2026)
+
+- Di HP landscape dengan tinggi layar terbatas, joystick diperkecil menjadi 98px, knob 46px. Jarak knob mengikuti ukuran joystick agar gerakan tetap presisi. Tombol pukul, lompat, guling dan jurus tidak dipindahkan atau kehilangan event kontrol lamanya.
+- Pegangan **GESER** di tepi joystick dapat ditarik untuk mengubah posisi di sisi kiri layar, tanpa menyeret joystick gerak. Posisi disimpan pada kunci terpisah `ngabrag_joystick_pos_v1` (normalisasi 0–1 agar tetap cocok saat orientasi/resolusi berubah). Ketuk dua kali pegangan atau pilih **Jeda → Pengaturan → Posisi joystick → Atur Ulang** untuk kembali ke lokasi bawaan. Batas perpindahan mencegah joystick menutupi dock aksi kanan.
+- Menu fitur kini mengambang lebih kecil dan ditempatkan secara dinamis di sisi kanan joystick; tidak lagi memanjang di belakangnya. Tombol **STATUS** mengungkap ringkasan statistik hanya bila dibutuhkan. Panel mendukung scroll layar pendek, tombol fitur menutup panel setelah dipilih, dan area menu tambahan tidak tampil bersamaan.
+- Tombol **Misi Baru** dan status misi berada di sisi kanan atas, tidak lagi di tengah depan Hero. Toast tetap di samping layar. Fitur edukasi, Robot, ekonomi, narasi, fisik Hero dan multiplayer tidak berubah pada rilis UI ini.
+- Uji orientasi portrait/landscape, penggeseran joystick saat bermain, reset posisi, multi-touch bersama PUKUL, menu fitur + STATUS, serta buka/tutup PWA. Penanda rilis PWA `touch-hud-drag-20261201` **harus sama** di `index.html` dan `sw.js`.
 
 ## Rilis Sekolah Edukasi & peta multiplayer (30 November 2026)
 

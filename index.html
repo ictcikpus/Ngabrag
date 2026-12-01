@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="economy-robot-story-20261201">
+  <meta name="ngabrag-release" content="touch-hud-drag-20261201">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -106,7 +106,7 @@
     #hud-gear-pill { padding: 0.15rem 0.4rem !important; font-size: 8px !important; max-width: 110px !important; }
     #hud-gear-pill svg { width: 0.7rem !important; height: 0.7rem !important; }
     body.hud-min #hud-gear-pill { display: none !important; }
-    /* ===== HUD v2: menu lipat, tanpa tumpukan ===== */
+    /* ===== HUD v3: menu kompak menghindari area joystick & tombol aksi ===== */
     #minimap-canvas { width: 78px !important; height: 78px !important; }
     @media (min-width: 640px) { #minimap-canvas { width: 98px !important; height: 98px !important; } }
     #hud-cam-label { display: none !important; }
@@ -114,15 +114,46 @@
     .hud-pill-row { display: none !important; }
     .hud-pill-row.open {
       display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px;
-      width: min(292px, 88vw); margin-top: 4px; border-radius: 16px;
+      position: fixed !important;
+      left: var(--hud-menu-left, 136px); top: var(--hud-menu-top, 70px);
+      width: var(--hud-menu-width, min(230px, 60vw));
+      max-height: var(--hud-menu-max-height, 70dvh); overflow-y: auto; overscroll-behavior: contain;
+      margin: 0; border-radius: 14px; z-index: 65; touch-action: pan-y;
       background: rgba(2, 6, 23, 0.92); border: 1px solid rgba(255, 255, 255, 0.16);
       box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5); backdrop-filter: blur(12px);
     }
-    .hud-pill-row.open > button { flex-direction: column; justify-content: center; gap: 2px !important; padding: 7px 2px !important; font-size: 9px !important; min-height: 46px; }
+    .hud-pill-row.open > button { flex-direction: column; justify-content: center; gap: 2px !important; padding: 5px 2px !important; font-size: 8px !important; min-height: 40px; overflow-wrap: anywhere; }
     .hud-pill-row.open > button > span:nth-child(2) { display: inline !important; }
-    .hud-pill-row.open #stats-pill {
+    .hud-pill-row.open #stats-pill:not([hidden]) {
       grid-column: 1 / -1; position: static !important; display: block !important; pointer-events: none;
-      background: rgba(255, 255, 255, 0.06) !important; border-radius: 10px !important; padding: 5px 8px !important; font-size: 10px !important;
+      background: rgba(255, 255, 255, 0.06) !important; border-radius: 10px !important; padding: 5px 8px !important; font-size: 9px !important;
+    }
+    #stats-pill[hidden], .hud-pill-row.open #stats-pill[hidden] { display: none !important; }
+    #joystick-zone { touch-action: none; user-select: none; -webkit-user-select: none; will-change: transform; }
+    #joystick-move-handle {
+      position: absolute; top: -15px; right: -12px; z-index: 5;
+      display: flex; align-items: center; justify-content: center; gap: 3px;
+      width: 62px; height: 29px; border-radius: 9px;
+      color: #dbeafe; background: rgba(10, 24, 43, 0.96);
+      border: 1px solid rgba(103, 232, 249, .65);
+      font: 800 9px/1 system-ui, sans-serif; letter-spacing: .03em;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+      cursor: grab; box-shadow: 0 5px 14px #0008;
+    }
+    #joystick-move-handle:active, #joystick-move-handle.is-moving { cursor: grabbing; background: #164e63; }
+    @media (orientation: landscape) and (pointer: coarse) {
+      #joystick-zone { width: clamp(98px, 11vw, 112px) !important; height: clamp(98px, 11vw, 112px) !important; }
+      #joystick-knob { width: clamp(44px, 5.1vw, 52px) !important; height: clamp(44px, 5.1vw, 52px) !important; }
+    }
+    @media (max-height: 520px) and (orientation: landscape) {
+      #joystick-zone { width: 98px !important; height: 98px !important; }
+      #joystick-knob { width: 46px !important; height: 46px !important; }
+      #joystick-move-handle { height: 25px; top: -12px; }
+      .hud-pill-row.open { gap: 4px; padding: 6px; }
+      .hud-pill-row.open > button { min-height: 39px; font-size: 8px !important; }
+    }
+    @media (max-width: 360px) {
+      .hud-pill-row.open { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     #hud-more-panel {
       display: none; position: absolute; right: 0; top: 36px; z-index: 50; padding: 6px; border-radius: 14px;
@@ -135,7 +166,17 @@
     body.hud-min #hud-tr-row > button:not(#btn-hud-more, #btn-hud-pause) { display: none !important; }
     body.hud-min #btn-hud-menu { display: none !important; }
     #hud-tr-row { position: relative; }
-    #hud-mission-wrap { top: 4.6rem !important; }
+    /* Tawaran misi tetap terlihat, tetapi tidak melayang di depan Hero. */
+    #hud-mission-wrap {
+      left: auto !important; right: max(10px, env(safe-area-inset-right)) !important;
+      top: clamp(100px, 23vh, 130px) !important; transform: none !important;
+      align-items: flex-end !important; max-width: min(242px, 36vw);
+    }
+    #hud-new-mission { padding: 5px 9px !important; font-size: 10px !important; }
+    #hud-mission { max-width: min(242px, 36vw) !important; }
+    @media (max-width: 640px) {
+      #hud-mission-wrap, #hud-mission { max-width: min(195px, 51vw) !important; }
+    }
     #hud-gear-pill.empty { display: none !important; }
     #mp-badge[hidden], #mp-form[hidden], #mp-active[hidden] { display: none !important; }
     #mp-dialog::backdrop { background: rgba(2, 6, 23, 0.78); }
@@ -647,6 +688,10 @@
           <option value="auto">Otomatis</option><option value="on">Tampilkan</option><option value="off">Sembunyikan</option>
         </select>
       </label>
+      <div class="pause-setting">
+        <span><strong>Posisi joystick</strong><small>Tarik pegangan GESER pada joystick saat bermain.</small></span>
+        <button id="btn-reset-joystick" type="button" class="px-3 py-2 rounded-lg bg-slate-800 border border-white/20 text-xs font-bold text-cyan-200 shrink-0">Atur Ulang</button>
+      </div>
       <label class="pause-setting" for="pause-audio"><strong>Suara game</strong><input id="pause-audio" type="checkbox"></label>
       <label class="pause-setting" for="pause-vibration">
         <span><strong>Getaran</strong><small id="pause-vibration-note" hidden>Perangkat ini tidak mendukung getaran.</small></span>
@@ -727,7 +772,7 @@
               <span id="hud-cash" class="font-black text-emerald-400 truncate" style="font-size:9.5px;line-height:1.1">Rp 300.000</span>
             </div>
           </div>
-          <button id="btn-hud-menu" type="button" title="Menu: Toko, Ransel, Misi, Statistik" class="glass-pill shrink-0 flex items-center justify-center text-amber-300" style="width:1.9rem;height:1.9rem;border-radius:.65rem">
+          <button id="btn-hud-menu" type="button" aria-controls="hud-features-panel" aria-expanded="false" title="Buka menu fitur" class="glass-pill shrink-0 flex items-center justify-center text-amber-300" style="width:1.9rem;height:1.9rem;border-radius:.65rem">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
           </button>
         </div>
@@ -735,7 +780,7 @@
         <button id="mp-badge" type="button" hidden class="self-start rounded-full border border-cyan-300/50 bg-slate-950/90 px-2 py-0.5 text-[9px] font-bold text-cyan-100"></button>
 
         <!-- Primary Feature Pills -->
-        <div class="hud-pill-row flex flex-wrap items-center gap-1">
+        <div id="hud-features-panel" class="hud-pill-row flex flex-wrap items-center gap-1">
           <button id="btn-hud-shop" type="button" class="glass-pill rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] font-extrabold text-amber-300 flex items-center gap-1.5 shadow">
             <span data-icon="store" data-icon-class="w-3.5 h-3.5"></span><span>TOKO</span>
           </button>
@@ -843,6 +888,10 @@
     <div id="touch-controls" class="fixed inset-x-0 bottom-0 safe-touch-bottom flex items-end justify-between gap-2 pointer-events-none z-20">
       <!-- Left Analog Stick -->
       <div id="joystick-zone" class="pointer-events-auto relative w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-slate-900/55 border-2 border-white/20 backdrop-blur-md flex items-center justify-center shadow-xl shrink-0">
+        <button id="joystick-move-handle" type="button" aria-label="Geser posisi joystick. Atur ulang dari menu Jeda dan Pengaturan." title="Geser joystick untuk mengubah posisi" >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg>
+          <span>GESER</span>
+        </button>
         <div class="absolute inset-2.5 sm:inset-3 rounded-full border border-dashed border-white/15 pointer-events-none"></div>
         <div id="joystick-knob" class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 border-2 border-white/60 shadow-lg flex items-center justify-center text-slate-950 font-black text-xs pointer-events-none">
           <span data-icon="crosshair" data-icon-class="w-5 h-5"></span>
@@ -4836,6 +4885,7 @@
         this.keys = {};
         this.joyX = this.joyY = this.moveX = this.moveY = 0;
         this.touchSprint = this.touchBrake = this.touchDrift = this.sprint = this.crouch = false;
+        this._resetJoystick?.();
       }
 
       _bindKeyboard() {
@@ -4899,7 +4949,57 @@
         if (!zone || !knob) return;
 
         let activeId = null;
-        const maxRadius = 42;
+        const maxRadius = () => Math.max(18, Math.min(42, (zone.clientWidth - knob.clientWidth) * 0.5 - 4));
+
+        // Posisi disimpan terpisah dari progres game; fraksi tetap aman ketika
+        // HP diputar dari portrait ke landscape atau resolusi berubah.
+        const positionKey = 'ngabrag_joystick_pos_v1';
+        const limit = (value, min, max) => Math.max(min, Math.min(max, value));
+        const bounds = () => {
+          const w = window.innerWidth, h = window.innerHeight;
+          const dock = document.querySelector('.gamepad-dock');
+          const dockLeft = dock?.getBoundingClientRect().left ?? w;
+          const minX = 8;
+          const maxX = Math.max(minX, Math.min(w * 0.52, dockLeft - 10) - zone.offsetWidth);
+          const minY = Math.max(40, Math.min(86, h * 0.12));
+          const maxY = Math.max(minY, h - zone.offsetHeight - 12);
+          return { minX, maxX, minY, maxY };
+        };
+        const place = (x, y) => {
+          // Transform mempertahankan posisi awal di flex, sehingga dock aksi
+          // tetap di kanan walaupun joystick dipindah ke tempat lain.
+          zone.style.transform = '';
+          const base = zone.getBoundingClientRect();
+          const b = bounds();
+          const left = limit(x, b.minX, b.maxX);
+          const top = limit(y, b.minY, b.maxY);
+          zone.style.transform = `translate(${Math.round(left - base.left)}px, ${Math.round(top - base.top)}px)`;
+          return { left, top, b };
+        };
+        const restorePosition = () => {
+          let saved = null;
+          try { saved = JSON.parse(localStorage.getItem(positionKey) || 'null'); } catch (_) { /* abaikan */ }
+          if (!saved || !Number.isFinite(saved.x) || !Number.isFinite(saved.y) ||
+              saved.x < 0 || saved.x > 1 || saved.y < 0 || saved.y > 1) {
+            zone.style.transform = '';
+            return;
+          }
+          const b = bounds();
+          place(b.minX + saved.x * (b.maxX - b.minX), b.minY + saved.y * (b.maxY - b.minY));
+        };
+        const savePosition = () => {
+          const b = bounds();
+          const rect = zone.getBoundingClientRect();
+          const x = b.maxX === b.minX ? 0 : limit((rect.left - b.minX) / (b.maxX - b.minX), 0, 1);
+          const y = b.maxY === b.minY ? 0 : limit((rect.top - b.minY) / (b.maxY - b.minY), 0, 1);
+          try { localStorage.setItem(positionKey, JSON.stringify({ x, y })); } catch (_) { /* abaikan */ }
+        };
+        this.resetJoystickPosition = () => {
+          try { localStorage.removeItem(positionKey); } catch (_) { /* abaikan */ }
+          zone.style.transform = '';
+          window.ngabragApp?._positionHudMenu?.();
+        };
+        this.syncJoystickPosition = restorePosition;
 
         const updateStick = (clientX, clientY) => {
           const rect = zone.getBoundingClientRect();
@@ -4908,13 +5008,14 @@
           let dx = clientX - cx;
           let dy = clientY - cy;
           const dist = Math.hypot(dx, dy);
-          if (dist > maxRadius) {
-            dx = (dx / dist) * maxRadius;
-            dy = (dy / dist) * maxRadius;
+          const radius = maxRadius();
+          if (dist > radius) {
+            dx = (dx / dist) * radius;
+            dy = (dy / dist) * radius;
           }
           knob.style.transform = `translate(${dx}px, ${dy}px)`;
-          this.joyX = dx / maxRadius;
-          this.joyY = dy / maxRadius;
+          this.joyX = dx / radius;
+          this.joyY = dy / radius;
         };
 
         const resetStick = () => {
@@ -4923,11 +5024,13 @@
           this.joyY = 0;
           knob.style.transform = 'translate(0px, 0px)';
         };
+        this._resetJoystick = resetStick;
 
         zone.addEventListener('pointerdown', (e) => {
+          if (e.target.closest?.('#joystick-move-handle') || activeId !== null) return;
           e.stopPropagation();
           activeId = e.pointerId;
-          zone.setPointerCapture(e.pointerId);
+          try { zone.setPointerCapture(e.pointerId); } catch (_) { /* browser lama */ }
           updateStick(e.clientX, e.clientY);
         });
 
@@ -4942,6 +5045,50 @@
         zone.addEventListener('pointercancel', (e) => {
           if (e.pointerId === activeId) resetStick();
         });
+
+        const handle = document.getElementById('joystick-move-handle');
+        if (handle) {
+          let drag = null, previousTap = 0;
+          handle.addEventListener('pointerdown', e => {
+            e.stopPropagation();
+            e.preventDefault();
+            if (activeId !== null || drag || (e.button != null && e.button !== 0)) return;
+            const r = zone.getBoundingClientRect();
+            drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
+            handle.classList.add('is-moving');
+            try { handle.setPointerCapture(e.pointerId); } catch (_) { /* browser lama */ }
+          });
+          handle.addEventListener('pointermove', e => {
+            if (!drag || e.pointerId !== drag.id) return;
+            e.preventDefault();
+            const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+            if (Math.hypot(dx, dy) > 4) drag.moved = true;
+            if (!drag.moved) return;
+            place(drag.left + dx, drag.top + dy);
+            window.ngabragApp?._positionHudMenu?.();
+          });
+          const endDrag = e => {
+            if (!drag || e.pointerId !== drag.id) return;
+            e.stopPropagation();
+            const moved = drag.moved;
+            drag = null;
+            handle.classList.remove('is-moving');
+            if (moved) {
+              savePosition();
+              previousTap = 0;
+            } else if (e.type === 'pointerup') {
+              const now = Date.now();
+              if (now - previousTap < 370) {
+                this.resetJoystickPosition();
+                previousTap = 0;
+              } else previousTap = now;
+            }
+          };
+          handle.addEventListener('pointerup', endDrag);
+          handle.addEventListener('pointercancel', endDrag);
+        }
+        restorePosition();
+        window.addEventListener('resize', () => { resetStick(); restorePosition(); });
       }
 
       _bindDockButtons() {
@@ -13579,6 +13726,10 @@
           this._resetRenderQuality();
           this.progress.save();
         });
+        byId('btn-reset-joystick').addEventListener('click', () => {
+          this.input.resetJoystickPosition?.();
+          showToast('Posisi joystick kembali ke kiri bawah.', 'gamepad');
+        });
         camera.addEventListener('change', () => {
           GameState.cameraMode = Number(camera.value);
           this.updateHUD();
@@ -13745,6 +13896,7 @@
           document.getElementById('start-screen')?.classList.add('hidden');
           this.lastTime = performance.now();
           document.getElementById('hud-root')?.classList.remove('hidden');
+          this.input.syncJoystickPosition?.();
           this.updateHUD();
           if (learning) this.learningArena.enter(true);
           else if (GameState.hospitalPending) this.recovery.begin('resume');
@@ -13947,9 +14099,13 @@
         const tc = document.getElementById('touch-controls');
         const bCenter = document.getElementById('bottom-center-hud');
         if (tc) tc.classList.toggle('hidden', !GameState.touchUIEnabled);
+        if (GameState.touchUIEnabled && !document.getElementById('hud-root')?.classList.contains('hidden')) {
+          this.input?.syncJoystickPosition?.();
+        }
         if (bCenter) {
           bCenter.style.bottom = GameState.touchUIEnabled ? '' : '1.25rem';
         }
+        this._positionHudMenu?.();
       }
 
       cycleCameraMode() {
@@ -14047,9 +14203,49 @@
         const tr = document.getElementById('hud-tr-row');
         const moreBtn = document.getElementById('btn-hud-more');
         if (!row || !menuBtn || !tr || !moreBtn) return;
-        // pil statistik masuk ke menu
+        // Statistik tidak memakan satu baris menu hingga pemain memintanya.
         const sp = document.getElementById('stats-pill');
-        if (sp && sp.parentElement !== row) row.insertBefore(sp, row.firstChild);
+        const statsButton = document.createElement('button');
+        statsButton.id = 'btn-hud-stats';
+        statsButton.type = 'button';
+        statsButton.className = 'glass-pill text-lime-300 flex items-center gap-1.5';
+        statsButton.setAttribute('aria-expanded', 'false');
+        statsButton.innerHTML = `<span>${GameIcons.svg('muscle', 'w-4 h-4')}</span><span>STATUS</span>`;
+        row.appendChild(statsButton);
+        if (sp) { row.appendChild(sp); sp.hidden = true; }
+        statsButton.addEventListener('click', event => {
+          event.stopPropagation();
+          if (!sp) return;
+          sp.hidden = !sp.hidden;
+          row.classList.toggle('show-stats', !sp.hidden);
+          statsButton.setAttribute('aria-expanded', String(!sp.hidden));
+        });
+
+        const placeMenu = () => {
+          const w = window.innerWidth, h = window.innerHeight;
+          const zone = document.getElementById('joystick-zone');
+          const touch = document.getElementById('touch-controls');
+          const rect = GameState.touchUIEnabled && zone && !touch?.classList.contains('hidden')
+            ? zone.getBoundingClientRect() : null;
+          // Pada layar lebar panel bersebelahan dengan joystick. Pada HP
+          // portrait tetap cukup ruang untuk tombol aksi kanan di bawah.
+          let left = Math.round(rect ? rect.right + 12 : Math.min(Math.max(168, w * 0.2), w - 170));
+          let width = Math.min(h < 520 ? 204 : 232, w - left - 8);
+          let top = Math.round(h < 520 ? 48 : w < 640 ? 94 : 72);
+          if (width < 164) {
+            left = 8;
+            width = Math.min(220, w - 16);
+            if (rect && rect.top < h * 0.48) top = Math.max(40, Math.min(h - 135, Math.ceil(rect.bottom + 10)));
+          }
+          row.style.setProperty('--hud-menu-left', `${left}px`);
+          row.style.setProperty('--hud-menu-top', `${top}px`);
+          row.style.setProperty('--hud-menu-width', `${width}px`);
+          row.style.setProperty('--hud-menu-max-height', `${Math.max(125, h - top - 12)}px`);
+        };
+        this._positionHudMenu = placeMenu;
+        placeMenu();
+        window.addEventListener('resize', placeMenu);
+
         // tombol pengaturan masuk panel "lainnya"
         let panel = document.getElementById('hud-more-panel');
         if (!panel) { panel = document.createElement('div'); panel.id = 'hud-more-panel'; tr.appendChild(panel); }
@@ -14057,11 +14253,31 @@
           const b = document.getElementById(id); if (b && b.parentElement !== panel) panel.appendChild(b);
         });
         moreBtn.style.display = 'flex';
-        const closeAll = () => { row.classList.remove('open'); panel.classList.remove('open'); };
-        menuBtn.addEventListener('click', (e) => { e.stopPropagation(); panel.classList.remove('open'); row.classList.toggle('open'); });
-        moreBtn.addEventListener('click', (e) => { e.stopPropagation(); row.classList.remove('open'); panel.classList.toggle('open'); });
-        row.addEventListener('click', (e) => { if (e.target.closest('button')) setTimeout(closeAll, 0); });
+        const closeAll = () => {
+          row.classList.remove('open', 'show-stats');
+          panel.classList.remove('open');
+          menuBtn.setAttribute('aria-expanded', 'false');
+          moreBtn.setAttribute('aria-expanded', 'false');
+          statsButton.setAttribute('aria-expanded', 'false');
+          if (sp) sp.hidden = true;
+        };
+        menuBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          const opening = !row.classList.contains('open');
+          closeAll();
+          if (opening) { placeMenu(); row.classList.add('open'); menuBtn.setAttribute('aria-expanded', 'true'); }
+        });
+        moreBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          const opening = !panel.classList.contains('open');
+          closeAll();
+          if (opening) { panel.classList.add('open'); moreBtn.setAttribute('aria-expanded', 'true'); }
+        });
+        row.addEventListener('click', e => {
+          if (e.target.closest('button') && !e.target.closest('#btn-hud-stats')) setTimeout(closeAll, 0);
+        });
         document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.hud-pill-row, #hud-more-panel, #btn-hud-menu, #btn-hud-more')) closeAll(); });
+        window.addEventListener('keydown', e => { if (e.code === 'Escape') closeAll(); });
         this.updateGearBadge();
       }
 
