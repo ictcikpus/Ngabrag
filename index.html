@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="combat-pvp-vehicle-healing-20261201">
+  <meta name="ngabrag-release" content="flight-3-active-days-20261201">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -11302,7 +11302,7 @@
               ? d.jurus.element : 'listrik';
             G.jurus.playedDays = Number.isInteger(d.jurus.playedDays) ? clamp(d.jurus.playedDays, 0, 7) : 0;
             G.jurus.lastPlayDay = Number.isInteger(d.jurus.lastPlayDay) ? d.jurus.lastPlayDay : null;
-            G.jurus.flightEarned = d.jurus.flightEarned === true || G.jurus.playedDays >= 7;
+            G.jurus.flightEarned = d.jurus.flightEarned === true || G.jurus.playedDays >= 3;
           } else if (G.bossKills > 0) {
             G.jurus.pills = 1;
           }

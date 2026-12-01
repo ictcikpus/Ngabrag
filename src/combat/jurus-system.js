@@ -170,10 +170,10 @@
           ? `Mode ${this.elemental?.current.name || 'Listrik'} siap: V atau tahan JONGKOK. Aktif 18 detik.`
           : 'Mode elemen terbuka setelah 3 sesi ibadah dan 3 sesi doa, atau dengan Pil Kuat.';
         const today = this._playDate();
-        const streak = state.flightEarned ? 7 : (state.lastPlayDay >= today - 1 ? state.playedDays : 0);
+        const streak = state.flightEarned ? 3 : (state.lastPlayDay >= today - 1 ? Math.min(3, state.playedDays) : 0);
         document.getElementById('jurus-flight-info').textContent = this.flightUnlocked
           ? 'Terbang [Y] · Naik [Spasi] · Turun [Z] · Boost [Shift]'
-          : `Terbang Super memerlukan Pil Kuat dan 7 hari bermain berturut-turut (${streak}/7 hari).`;
+          : `Terbang Super memerlukan Pil Kuat dan 3 hari aktif bermain berturut-turut (${streak}/3 hari). Hari dihitung saat Hero aktif bergerak (waktu WIB).`;
       }
 
       setGuide(id) {
@@ -319,9 +319,9 @@
         const today = this._playDate(now);
         const last = state.lastPlayDay;
         if (state.flightEarned || (last !== null && today <= last)) return;
-        state.playedDays = last === today - 1 ? Math.min(7, state.playedDays + 1) : 1;
+        state.playedDays = last === today - 1 ? Math.min(3, state.playedDays + 1) : 1;
         state.lastPlayDay = today;
-        if (state.playedDays >= 7) {
+        if (state.playedDays >= 3) {
           state.flightEarned = true;
           if (this.flightUnlocked) showToast('Terbang Super terbuka! Tekan Y atau tombol Terbang.', 'bolt');
         }
