@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="touch-hud-drag-20261201">
+  <meta name="ngabrag-release" content="combat-pvp-vehicle-healing-20261201">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -3080,7 +3080,8 @@
           metalness: 0.65,
           roughness: 0.15,
           transparent: true,
-          opacity: 0.62
+          opacity: 0.26,
+          depthWrite: false
         });
         const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
         const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7, roughness: 0.25 });
@@ -3131,7 +3132,12 @@
           cabin.position.set(0, 0.36 + bodyH + cabinH * 0.46, -0.15);
           root.add(cabin);
 
-          const roofCap = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.84, 0.08, bodyL * 0.54), bodyMat);
+          // Atap tembus pandang sebagian agar Hero tetap terlihat dari kamera tinggi.
+          const roofMat = bodyMat.clone();
+          roofMat.transparent = true;
+          roofMat.opacity = 0.64;
+          roofMat.depthWrite = false;
+          const roofCap = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.84, 0.08, bodyL * 0.54), roofMat);
           roofCap.position.set(0, 0.36 + bodyH + cabinH * 0.94, -0.15);
           root.add(roofCap);
 
@@ -4910,8 +4916,7 @@
           } else if (code === 'KeyY') {
             this.cb.onFlight();
           } else if (code === 'KeyQ') {
-            if (GameState.inVehicle) this.cb.onVehicleToggle();
-            else this.cb.onRoll();
+            if (!GameState.inVehicle) this.cb.onRoll();
           } else if (code === 'KeyZ') {
             if (!GameState.inVehicle) this.cb.onCrouch();
           } else if (code === 'KeyE') {
@@ -5136,15 +5141,17 @@
           btn.addEventListener('pointerleave', e => end(e));
         };
 
-        // Ketuk: guling. Tahan 520 ms: jurus. Kendaraan tetap keluar dengan satu ketukan.
+        // Ketuk untuk guling; saat berkendara harus TAHAN tombol untuk turun.
         bindHoldOrTap('touch-btn-slot-top1', {
           onTap: () => {
-            if (GameState.inVehicle) this.cb.onVehicleToggle();
-            else this.cb.onRoll();
+            if (!GameState.inVehicle) this.cb.onRoll();
           },
-          canLongPress: () => !GameState.inVehicle && !window.ngabragApp?.learningArena?.active &&
-            Boolean(window.ngabragApp?.power?.selected) && !window.ngabragApp?.power?.flying,
-          onLongPress: () => this.cb.onTechnique()
+          canLongPress: () => GameState.inVehicle || (!window.ngabragApp?.learningArena?.active &&
+            Boolean(window.ngabragApp?.power?.selected) && !window.ngabragApp?.power?.flying),
+          onLongPress: () => {
+            if (GameState.inVehicle) this.cb.onVehicleToggle();
+            else this.cb.onTechnique();
+          }
         });
 
         // Ketuk: jongkok. Tahan: Petir. Saat berkendara, tahan tetap mengerem.
@@ -5228,13 +5235,23 @@
         };
 
         if (GameState.inVehicle) {
-          setSlot('top1', 'G', 'exit', 'KELUAR');
+          setSlot('top1', 'G', 'exit', 'TURUN');
+          const exitButton = document.getElementById('touch-btn-slot-top1');
+          if (exitButton) {
+            exitButton.title = 'Tahan 0,5 detik untuk turun dari kendaraan';
+            exitButton.setAttribute('aria-label', exitButton.title);
+          }
           setSlot('top2', 'S', 'brake', 'REM');
           setSlot('top3', 'H', 'horn', 'KLAKSON');
           setSlot('bot1', '⇧', 'nitro', 'NITRO');
           setSlot('bot2', 'Z', 'drift', 'DRIFT');
           setSlot('bot3', 'R', 'radio', 'RADIO');
         } else {
+          const exitButton = document.getElementById('touch-btn-slot-top1');
+          if (exitButton) {
+            exitButton.title = 'Ketuk: Guling | Tahan: Jurus';
+            exitButton.setAttribute('aria-label', 'Guling; tahan untuk Jurus jika sudah terbuka');
+          }
           const nearVeh = Boolean(GameState.nearestVehicle);
           const nearDoor = Boolean(GameState.nearestDoor);
           const nearZone = Boolean(GameState.nearestServiceZone);
@@ -5257,6 +5274,8 @@
             setSlot('bot2', '⇧', 'bolt', 'BOOST');
           }
         }
+        const exitHint = document.getElementById('slot-top1-hold');
+        if (exitHint) { exitHint.hidden = !GameState.inVehicle; exitHint.textContent = 'TAHAN'; }
       }
 
       poll() {
@@ -9341,8 +9360,16 @@
         this._updatePanel();
         this._updateStatsPill();
         this._updateEdges(dt);
-        // Luka pulih perlahan ketika aman; makanan dan obat menjadi sumber pemulihan utama.
-        if (GameState.health < 100 && !(this.app.missions && this.app.missions.stars > 0) && !this.citizens.list.some(c => c.hostile > 0)) GameState.health = Math.min(100, GameState.health + 0.12 * dt);
+        // Diam dan beristirahat memulihkan HP lebih cepat; tidak berlaku saat dikejar/bertarung.
+        const safe = !(this.app.missions && this.app.missions.stars > 0) &&
+          !this.citizens.list.some(c => c.hostile > 0 && !c.atHome &&
+            c.pos.distanceTo(this.hero.pos) < 23) && !this.app.forest?.isBossActive();
+        if (GameState.health < 100 && safe && !this.app.recovery.active) {
+          const movement = Math.hypot(this.app.input.moveX, this.app.input.moveY);
+          const resting = !GameState.inVehicle && !GameState.vehicleTransition &&
+            !this.heroAct && movement < 0.12 && !this.app.power?.flying;
+          GameState.health = Math.min(100, GameState.health + (resting ? 0.55 : 0.12) * dt);
+        }
       }
 
       _updateLine(tip, bob) {
@@ -9482,6 +9509,7 @@
         if (!best) { showToast('Bangku sudah penuh, cari yang lain!', 'bolt'); return; }
         best.taken = true;
         this._begin({ type: 'sit', bench, slot: best, playing: false, pluckT: 0, tipT: 5, note: 3 });
+        showToast('Hero beristirahat: HP +2,5 per detik dan stamina pulih. Gerak untuk berdiri.', 'heart');
       }
 
       async startGym(kind, zone) {
@@ -10315,6 +10343,9 @@
         }
         if (c.mission) return;
         if (m && m.type === 'bounty' && c === m.target) return;
+        // Melawan preman yang mengancam Hero bukan kejahatan. Menabrak/menyerang
+        // preman yang sudah damai tetap dapat membuat polisi turun tangan.
+        if (c.tier === 'preman' && !fromVehicle && (c.hostile > 0 || c.atk)) return;
         if (c.enforcer || c.tier === 'satpol' || c.tier === 'polisi') {
           this.addHeat(fromVehicle ? 26 : 20);
         } else if (c.tier && c.tier !== 'biasa') {
@@ -14467,10 +14498,11 @@
         this.clock.update(dt);
         this.life.updateRoutines(dt);
         this.marketRain.update(dt);
+        // Posisikan kendaraan lebih dulu supaya Hero tidak tertinggal satu frame.
+        this.vehicles.update(dt, this.input, this.citizens);
         this.hero.update(dt, this.input, this.camCtrl.yaw, this.citizens);
         this.robot.update(dt);
         this.power.update(dt);
-        this.vehicles.update(dt, this.input, this.citizens);
         this.citizens.update(dt, this.hero);
         if (this.recovery.active) return;
         this.life.update(dt);

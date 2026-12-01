@@ -74,7 +74,9 @@
         const durations = [0, 0.30, 0.34, 0.42, 0.56];
         const lunges = [0, 2.6, 3.4, 2.8, 4.0];
         const style = window.NgabragHeroCatalog?.styleById(GameState.combatStyle) || { speed: 1, lunge: 1 };
-        this.attackDuration = durations[this.attackCombo] / style.speed;
+        this.currentMove = window.NgabragHeroCatalog?.moveByStyle(GameState.combatStyle, this.attackCombo) || null;
+        const isLegStrike = this.currentMove?.kind === 'kick' || this.currentMove?.kind === 'knee';
+        this.attackDuration = durations[this.attackCombo] / style.speed * (isLegStrike ? 1.13 : 1);
         this.attackTimer = this.attackDuration;
         this.lungeVel = lunges[this.attackCombo] * style.lunge;
         this.guardTimer = 1.4;
@@ -85,8 +87,23 @@
 
         let fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
 
-        // Soft aim-assist: snap facing toward the closest fighter in front
-        const assist = citizens.findInCone(this.pos, fwd, 3.4, 0.15);
+        // Bantuan bidik mencakup Hero multiplayer, bukan hanya NPC.
+        let assist = citizens.findInCone(this.pos, fwd, 3.4, 0.15);
+        let closest = assist ? Math.hypot(assist.pos.x - this.pos.x, assist.pos.z - this.pos.z) : 3.5;
+        const mp = this.life?.app?.multiplayer;
+        if (mp?.room?.ready && mp.room.pvpEnabled) {
+          const area = this.forest?.active ? 'forest' : 'city';
+          for (const peer of mp.peers.values()) {
+            if (peer.data?.area !== area || peer.data.vehicle || peer.data.hp <= 0) continue;
+            const targetPos = peer.rig?.root?.position || peer.data;
+            const dx = targetPos.x - this.pos.x, dz = targetPos.z - this.pos.z;
+            const d = Math.hypot(dx, dz);
+            if (d < 0.1 || d >= closest || d > 3.5) continue;
+            if ((dx * fwd.x + dz * fwd.z) / d < 0.15) continue;
+            assist = { pos: targetPos };
+            closest = d;
+          }
+        }
         if (assist) {
           const want = Math.atan2(assist.pos.x - this.pos.x, assist.pos.z - this.pos.z);
           let d = want - this.yaw;
@@ -120,7 +137,7 @@
         }
 
         // Punch connects at the animation's impact frame (not instantly) for realistic timing
-        const impactAt = [0, 0.40, 0.42, 0.44, 0.50][this.attackCombo];
+        const impactAt = isLegStrike ? 0.52 : [0, 0.40, 0.42, 0.44, 0.50][this.attackCombo];
         this.pendingHit = { t: this.attackDuration * impactAt, combo: this.attackCombo };
       }
 
@@ -130,6 +147,7 @@
         GameState.heroStance = 0;
         this.emoteTimer = 0;
         this.attackTechnique = move;
+        this.currentMove = null;
         this.attackTimer = this.attackDuration = move.duration;
         this.guardTimer = 1.45;
         this.lungeVel = move.lunge;
@@ -168,19 +186,21 @@
 
       _resolveHit(citizens, combo, technique) {
         const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+        const move = technique ? null : (this.currentMove || window.NgabragHeroCatalog?.moveByStyle(GameState.combatStyle, combo));
         // Network combat uses this exact animation impact frame. Local NPC and
         // monster hits continue independently; players never award money.
-        this.life?.app?.multiplayer?.recordStrike(this, combo, technique ? 'skill' : 'punch');
+        const heavyStyle = move?.kind === 'kick' || move?.kind === 'knee';
+        this.life?.app?.multiplayer?.recordStrike(this, combo, technique || heavyStyle ? 'skill' : 'punch');
         if (technique) { this._resolveTechnique(citizens, technique, fwd); return; }
         const style = window.NgabragHeroCatalog?.styleById(GameState.combatStyle) || { reach: 0, damage: 1 };
-        const reach = (GameState.equipped.gloves ? 2.6 : 2.15) + 0.3 + style.reach;
+        const reach = (GameState.equipped.gloves ? 2.6 : 2.15) + 0.3 + style.reach + (move?.reach || 0);
         if (this.forest && this.forest.bossMelee(this, fwd, reach, combo)) return;
         const target = citizens.findInCone(this.pos, fwd, reach, 0.4);
         if (!target) { if (this.life) this.life.tryHitBag(this, combo); return; }
 
         const baseDmg = (GameState.equipped.gloves ? 28 : 18) * GameStats.dmgMult();
         const comboMult = [0, 1.0, 1.2, 1.45, 1.8][combo];
-        const dmg = Math.round(baseDmg * comboMult * style.damage * (this.power?.damageFactor || 1));
+        const dmg = Math.round(baseDmg * comboMult * style.damage * (move?.power || 1) * (this.power?.damageFactor || 1));
         const heavy = combo >= 3 || this.power?.surge > 0;
         const finisher = combo === 4;
 
@@ -198,7 +218,7 @@
           this.fx.impactBurst(hp, fwd, 0.55 + combo * 0.3);
           const labels = ['', 'JAB!', 'CROSS!', 'HOOK!', 'UPPERCUT!'];
           const colors = ['', '#fde047', '#fdba74', '#fb7185', '#f472b6'];
-          this.fx.floatText(hp.clone().setY(hp.y + 0.45), labels[combo], colors[combo], 0.8 + combo * 0.12);
+          this.fx.floatText(hp.clone().setY(hp.y + 0.45), move?.label || labels[combo], colors[combo], 0.8 + combo * 0.12);
           this.fx.floatText(hp.clone().add(new THREE.Vector3(0.4, 0.05, 0)), `-${dmg}`, '#ffffff', 0.7);
           this.fx.hitStop(0.035 + combo * 0.018);
           if (finisher) this.fx.screenFlash('255,230,150', 0.4, 380);
@@ -298,15 +318,19 @@
         );
       }
 
+      _vehicleSeatLocal(vehicle, seatRole = 'driver') {
+        if (isTwoWheel(vehicle.type)) return rideSeat(vehicle.type);
+        // Kursi depan harus sejajar dengan setir/pintu, bukan tengah kabin.
+        return new THREE.Vector3(seatRole === 'passenger' ? 0.42 : -0.42,
+          vehicle.type === 'suv' ? 0.22 : 0.14, 0.58);
+      }
+
       startVehicleTransition(vehicle, entering, seatRole = 'driver') {
         if ((entering && vehicle.disabled) || GameState.vehicleTransition || GameState.roomTransition) return;
         const isBike = isTwoWheel(vehicle.type);
         if (isBike) seatRole = 'driver';
         if (!entering) seatRole = GameState.vehicleRole || 'driver';
-        const seatLocal = isBike
-          ? rideSeat(vehicle.type)
-          : new THREE.Vector3(seatRole === 'passenger' ? 0.42 : -0.42,
-            vehicle.type === 'suv' ? 0.22 : 0.14, 0.12);
+        const seatLocal = this._vehicleSeatLocal(vehicle, seatRole);
 
         const leftStandLocal = isBike
           ? new THREE.Vector3(-1.25, 0, -0.05)
@@ -405,10 +429,7 @@
 
       _updateDrivingPose(vehicle, steerInput = 0) {
         const isBike = isTwoWheel(vehicle.type);
-        const localSeat = isBike
-          ? rideSeat(vehicle.type)
-          : new THREE.Vector3(GameState.vehicleRole === 'passenger' ? 0.42 : -0.42,
-            vehicle.type === 'suv' ? 0.22 : 0.14, 0.12);
+        const localSeat = this._vehicleSeatLocal(vehicle, GameState.vehicleRole);
 
         this.pos.copy(this._getVehicleLocalPoint(vehicle, localSeat));
         this.yaw = vehicle.yaw;
@@ -424,11 +445,25 @@
         this.rig.leftKneePivot.rotation.set(1.35, 0, 0);
         this.rig.rightKneePivot.rotation.set(1.35, 0, 0);
 
-        const steerAngle = steerInput * 0.28;
-        this.rig.leftShoulderPivot.rotation.set(-1.15 + steerAngle, 0.2, 0.15);
-        this.rig.rightShoulderPivot.rotation.set(-1.15 - steerAngle, -0.2, -0.15);
-        this.rig.leftElbowPivot.rotation.set(-0.45, 0, 0);
-        this.rig.rightElbowPivot.rotation.set(-0.45, 0, 0);
+        const steerAngle = steerInput * 0.2;
+        if (isBike) {
+          // Kedua tangan memegang setang dan kaki menekuk mengikuti motor.
+          this.rig.leftShoulderPivot.rotation.set(-1.25 + steerAngle, 0.18, 0.18);
+          this.rig.rightShoulderPivot.rotation.set(-1.25 - steerAngle, -0.18, -0.18);
+          this.rig.leftElbowPivot.rotation.set(-0.25, 0, 0);
+          this.rig.rightElbowPivot.rotation.set(-0.25, 0, 0);
+        } else if (GameState.vehicleRole === 'passenger') {
+          // Penumpang duduk santai; jangan tampak ikut memegang setir.
+          this.rig.leftShoulderPivot.rotation.set(-0.32, 0.08, 0.08);
+          this.rig.rightShoulderPivot.rotation.set(-0.32, -0.08, -0.08);
+          this.rig.leftElbowPivot.rotation.set(-0.75, 0, 0);
+          this.rig.rightElbowPivot.rotation.set(-0.75, 0, 0);
+        } else {
+          this.rig.leftShoulderPivot.rotation.set(-1.08 + steerAngle, 0.22, 0.14);
+          this.rig.rightShoulderPivot.rotation.set(-1.08 - steerAngle, -0.22, -0.14);
+          this.rig.leftElbowPivot.rotation.set(-0.48, 0, 0);
+          this.rig.rightElbowPivot.rotation.set(-0.48, 0, 0);
+        }
         if (vehicle.type === 'horse' || vehicle.type === 'bicycle') this._ridePose(vehicle, steerInput);
       }
 
@@ -840,6 +875,21 @@
         zL += cb * 0.12;
         zR -= cb * 0.14;
 
+        // Kuda-kuda tiap bela diri punya tumpuan yang berbeda dari tinju.
+        if (GameState.combatStyle === 'silat') {
+          hipL -= cb * 0.13; kneeL += cb * 0.20; zL += cb * 0.32;
+          hipR += cb * 0.12; zR -= cb * 0.18;
+        } else if (GameState.combatStyle === 'karate') {
+          hipL -= cb * 0.24; hipR += cb * 0.24;
+          kneeL += cb * 0.14; kneeR += cb * 0.08;
+        } else if (GameState.combatStyle === 'taekwondo') {
+          hipL -= cb * 0.13; kneeL += cb * 0.26;
+          hipR += cb * 0.22; zR -= cb * 0.20;
+        } else if (GameState.combatStyle === 'muaythai') {
+          kneeL += cb * 0.20; kneeR += cb * 0.18;
+          zL += cb * 0.12; zR -= cb * 0.12;
+        }
+
         // Airborne tuck / reach
         if (air > 0.02) {
           const rising = this.velY > 0 ? 1 : 0;
@@ -876,6 +926,7 @@
           const guardRight = [-0.98, -0.25, -0.14];
           lsX = guardLeft[0]; lsY = guardLeft[1]; lsZ = guardLeft[2]; leX = -1.85;
           rsX = guardRight[0]; rsY = guardRight[1]; rsZ = guardRight[2]; reX = -1.85;
+          const move = this.attackTechnique ? null : this.currentMove;
 
           if (this.attackTechnique?.id === 'telapak') {
             lsX = rsX = -0.94 - 0.68 * ext;
@@ -904,32 +955,69 @@
             pelvisDrop += 0.15 * ext;
             kneeL += 0.26 * ext;
             kneeR += 0.3 * ext;
-          } else if (GameState.combatStyle === 'taekwondo' && this.attackCombo % 2 === 0) {
-            // Tendangan berputar dari kaki belakang pada pukulan ke-2/ke-4.
-            const kick = Math.sin(p * Math.PI);
-            torsoYaw += 1.13 * kick;
-            hipR -= 1.45 * kick;
-            kneeR += 0.7 * wn;
-            zR -= 0.55 * kick;
-            lsX = -0.85; rsX = -0.72;
-            lsZ = 0.32 * kick; rsZ = -0.42 * kick;
-            leX = reX = -1.5;
-          } else if (GameState.combatStyle === 'silat' && this.attackCombo === 3) {
-            // Sapuan tangan bergantian dengan rotasi pinggang khas silat.
-            torsoYaw -= 0.95 * ext;
-            torsoPitch += 0.2 * ext;
-            lsX = -1.18 - 0.44 * ext;
-            lsY = 0.35 - 0.55 * ext;
-            leX = -1.45 + 1.1 * ext;
-            hipL -= 0.55 * ext;
-            kneeR += 0.35 * ext;
-          } else if (GameState.combatStyle === 'muaythai' && this.attackCombo === 3) {
-            // Serangan siku dekat tubuh.
-            torsoYaw += 0.65 * ext;
-            rsX = -1.55 + 0.35 * ext;
-            rsY = -0.25 + 0.8 * ext;
-            reX = -1.9 + 0.3 * ext;
-            hipR -= 0.2 * ext;
+          } else if (move?.kind === 'kick') {
+            const kick = Math.sin(clamp(p, 0, 1) * Math.PI);
+            const right = this.attackCombo % 2 === 0 || ['round', 'spin'].includes(move.variant);
+            const turn = move.variant === 'spin' ? 1.85
+              : move.variant === 'round' ? 1.1 : move.variant === 'side' ? 0.7 : 0.22;
+            torsoYaw += (right ? 1 : -1) * turn * kick;
+            torsoPitch += (move.variant === 'sweep' ? 0.55 : -0.12) * kick;
+            pelvisDrop += (move.variant === 'sweep' ? 0.2 : 0.045) * kick;
+            if (right) {
+              hipR -= (move.variant === 'sweep' ? 1.12 : 1.67) * kick;
+              kneeR += 0.85 * wn + (move.variant === 'sweep' ? 0.28 : 0.12) * kick;
+              zR -= (move.variant === 'side' ? 0.88 : 0.44) * kick;
+              kneeL += 0.28 * kick;
+            } else {
+              hipL -= (move.variant === 'sweep' ? 1.1 : 1.64) * kick;
+              kneeL += 0.85 * wn + 0.14 * kick;
+              zL += (move.variant === 'sweep' ? 0.92 : 0.42) * kick;
+              kneeR += 0.22 * kick;
+            }
+            // Lengan melindungi wajah saat menendang, bukan melakukan jab.
+            lsX = -0.88 - 0.12 * kick; rsX = -0.85 - 0.12 * kick;
+            lsY = 0.38; rsY = -0.38;
+            leX = reX = -1.54;
+          } else if (move?.kind === 'knee') {
+            const strike = Math.sin(p * Math.PI);
+            hipR -= 1.42 * strike;
+            kneeR += 1.72 * strike;
+            kneeL += 0.18 * strike;
+            torsoPitch += 0.28 * strike;
+            lsX = rsX = -1.32;
+            lsY = 0.38; rsY = -0.38;
+            leX = reX = -1.8;
+          } else if (move?.kind === 'palm') {
+            const left = this.attackCombo % 2 === 1;
+            torsoYaw += (left ? -0.68 : 0.68) * ext;
+            torsoPitch += 0.24 * ext;
+            if (left) {
+              lsX -= 0.72 * ext; lsY -= 0.4 * ext; leX += 1.65 * ext;
+              hipL -= 0.44 * ext; kneeR += 0.32 * ext;
+            } else {
+              rsX -= 0.72 * ext; rsY += 0.4 * ext; reX += 1.65 * ext;
+              hipR -= 0.44 * ext; kneeL += 0.32 * ext;
+            }
+          } else if (move?.kind === 'karate') {
+            const left = this.attackCombo === 1;
+            torsoYaw += (left ? -0.57 : 0.57) * ext;
+            hipL -= 0.2 * ext; kneeR += 0.2 * ext;
+            if (left) {
+              lsX = -1.05 - 0.72 * ext; leX = -1.46 + 1.44 * ext;
+              rsX = -0.32; reX = -1.28;
+            } else {
+              rsX = -1.05 - 0.72 * ext; reX = -1.46 + 1.44 * ext;
+              lsX = -0.32; leX = -1.28;
+            }
+          } else if (move?.kind === 'elbow') {
+            const strike = Math.sin(p * Math.PI);
+            torsoYaw += (move.variant === 'spin' ? -1.4 : 0.75) * strike;
+            rsX = -1.62 + 0.24 * strike;
+            rsY = -0.18 + 0.92 * strike;
+            rsZ = -0.38 - 0.42 * strike;
+            reX = -1.95;
+            lsX = -1.12; leX = -1.78;
+            kneeL += 0.3 * strike;
           } else if (this.attackCombo === 1) {
             // Lead Jab: quick straight left, lead foot slides in
             torsoYaw = -ext * 0.24 + wn * 0.1;
@@ -981,11 +1069,27 @@
             lsX = -1.05; lsY = 0.3; leX = -1.9;
           }
         } else if (this.guardTimer > 0) {
-          // Boxing Guard Stance (gloves up, shoulders rock gently with the bounce)
+          // Sikap siaga menyesuaikan gaya, bukan semua meniru boxing.
           const bob = Math.sin(this.walkCycle * 1.6) * 0.06;
           lsX = -0.92 + bob; lsY = 0.25; lsZ = 0.14; leX = -1.85;
           rsX = -0.95 - bob; rsY = -0.25; rsZ = -0.14; reX = -1.85;
           torsoYaw = Math.sin(this.walkCycle * 0.8) * 0.06;
+          if (GameState.combatStyle === 'silat') {
+            lsX = -1.46; lsY = 0.48; leX = -0.92;
+            rsX = -0.65; rsY = -0.38; reX = -0.82;
+            torsoYaw = -0.16;
+          } else if (GameState.combatStyle === 'karate') {
+            lsX = -0.8; lsY = 0.28; leX = -0.92;
+            rsX = -0.36; rsY = -0.14; reX = -1.28;
+            torsoYaw = -0.24;
+          } else if (GameState.combatStyle === 'taekwondo') {
+            lsX = -0.65; lsY = 0.28; leX = -1.05;
+            rsX = -0.63; rsY = -0.25; reX = -1.05;
+            torsoYaw = 0.19;
+          } else if (GameState.combatStyle === 'muaythai') {
+            lsX = -1.28; lsY = 0.22; leX = -1.72;
+            rsX = -1.28; rsY = -0.22; reX = -1.72;
+          }
         } else if (this.emoteTimer > 0) {
           const t = (1.65 - this.emoteTimer) * 7.5;
           if (this.emoteIndex === 1) {
@@ -1059,12 +1163,15 @@
         this.rig.leftKneePivot.rotation.set(kneeL, 0, 0);
         this.rig.rightKneePivot.rotation.set(kneeR, 0, 0);
 
-        // Punch motion trail from the active glove
+        // Jejak serangan mengikuti tangan atau kaki sesuai aliran bela diri.
         if (this.fx && this.attackTimer > 0 && p > 0.2 && p < 0.62 && !GameState.equipped.blaster) {
           const useLeft = this.attackTechnique?.id === 'telapak' || (!this.attackTechnique && (this.attackCombo === 1 || this.attackCombo === 3));
-          const elbow = useLeft ? this.rig.leftElbowPivot : this.rig.rightElbowPivot;
-          this._tmpV.set(0, -0.32, 0);
-          elbow.localToWorld(this._tmpV);
+          const isLegStrike = !this.attackTechnique && ['kick', 'knee'].includes(this.currentMove?.kind);
+          const joint = isLegStrike
+            ? (useLeft ? this.rig.leftKneePivot : this.rig.rightKneePivot)
+            : (useLeft ? this.rig.leftElbowPivot : this.rig.rightElbowPivot);
+          this._tmpV.set(0, isLegStrike ? -0.45 : -0.32, 0);
+          joint.localToWorld(this._tmpV);
           const color = this.power?.surge > 0 ? 0x67e8f9
             : (this.attackTechnique ? parseInt(this.attackTechnique.color.slice(1), 16) : (this.attackCombo >= 3 ? 0xffb0c0 : 0xffe9a0));
           this.fx.trail(this._tmpV, color, 0.3 + ext * 0.12);

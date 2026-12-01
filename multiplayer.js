@@ -374,13 +374,17 @@ export class NgabragMultiplayer {
     if (this.room !== room || !room.connected || !room.mine) return;
     const version = room.connectionVersion;
     try {
-      // Probe optional new fields without blocking older Firebase rules.
-      // The initial slot uses legacy fields, so movement still works before
-      // database.rules.json is published to Firebase.
+      // Cek BOTH hp dan strike; aturan lama kadang mengizinkan HP tetapi
+      // menolak pukulan, sehingga sesi terputus tepat saat pemain berkelahi.
+      // Proba ditempatkan jauh di luar arena agar tidak melukai pemain.
+      const safeProbe = { seq: 1, combo: 1, mode: 'punch', x: 1024, y: 100, z: 1024, yaw: 0 };
       await withTimeout(this.backend.write(room.mine + '/state', {
-        ...this.snapshot(), hp: Math.round(this.state.health), seen: this.backend.timestamp()
+        ...this.snapshot(), hp: Math.round(this.state.health), strike: safeProbe, seen: this.backend.timestamp()
       }), 5000);
       if (this.room !== room || !room.connected || room.connectionVersion !== version) return;
+      // Sequence 1 khusus proba. Serangan sungguhan mulai dari 2 agar
+      // pengamat tidak salah menandai pukulan pertama sebagai duplikat.
+      this.attackSeq = Math.max(this.attackSeq, 1);
       room.pvpEnabled = true;
       room.signature = '';
       this.status.textContent = 'Multiplayer aktif: posisi real-time & pukulan antar-Hero siap.';
@@ -565,7 +569,8 @@ export class NgabragMultiplayer {
         if (this.claims.get(key) !== item) return;
         if (!ok) { this.claims.delete(key); this.lostResource(key); }
       }).catch(() => {
-        if (this.claims.get(key) === item) { this.claims.delete(key); this.lostResource(key); }
+        // Timeout jaringan bukan bukti kursi direbut orang lain; coba refresh lagi.
+        if (this.claims.get(key) === item) item.next = nowFromServer(this.backend) + 1200;
       }).finally(() => { item.refreshing = false; });
     }
   }
@@ -616,7 +621,12 @@ export class NgabragMultiplayer {
     const version = ++room.connectionVersion;
     if (!connected) {
       room.syncing = true;
-      for (const key of [...this.claims.keys()]) { this.claims.delete(key); this.lostResource(key); }
+      for (const key of [...this.claims.keys()]) {
+        this.claims.delete(key);
+        // Putus internet sesaat tidak boleh dianggap tombol KELUAR.
+        // Saat tersambung lagi, hak kursi diverifikasi dengan transaksi server.
+        if (!key.startsWith('vehicle_')) this.lostResource(key);
+      }
       this.clearPeers();
       this.status.textContent = 'Koneksi terputus. Mencoba menyambung kembali…';
       this.updateBadge();
@@ -629,6 +639,24 @@ export class NgabragMultiplayer {
       room.signature = '';
       this.status.textContent = 'Tersambung kembali ke ruang.';
       this.updateBadge();
+      const boarding = this.state.vehicleTransition?.entering && this.state.vehicleTransition;
+      const vehicle = this.state.inVehicle ? this.state.activeVehicle : boarding?.vehicle;
+      if (room.ready && vehicle?.sharedId) {
+        const seatRole = boarding?.seatRole || this.state.vehicleRole || 'driver';
+        const resource = `vehicle_${vehicle.sharedId}_${seatRole}`;
+        const retained = await this.reserveResource(resource);
+        if (this.room !== room || room.connectionVersion !== version) return;
+        if (!retained) {
+          if (this.state.inVehicle && this.state.activeVehicle === vehicle) this.app.hero.startVehicleTransition(vehicle, false);
+          else if (this.state.vehicleTransition?.entering && this.state.vehicleTransition.vehicle === vehicle) {
+            const start = this.state.vehicleTransition.startPos;
+            this.state.vehicleTransition = null;
+            this.app.hero.pos.copy(start);
+            this.app.hero.rig.root.position.copy(start);
+          }
+          this.status.textContent = 'Kursi dipakai pemain lain saat koneksi terputus.';
+        }
+      }
       await this.enablePvp(room);
       await this.enableSharedWorld(room);
     } catch (error) {
@@ -795,21 +823,36 @@ export class NgabragMultiplayer {
       this.state.vehicleTransition || this.state.roomTransition ||
       this.state.health <= 0 || this.app.learningArena?.active || this.app.recovery?.active) return;
     if (peer.data.area !== (this.app.forest.active ? 'forest' : 'city') || peer.data.vehicle || peer.data.hp <= 0 ||
-      nowFromServer(this.backend) - peer.data.seen > 1600) return;
+      nowFromServer(this.backend) - peer.data.seen > 2500) return;
     if (!strikeHitsHero(strike, peer.data, this.app.hero.pos)) return;
     const now = performance.now();
     if (now - this.lastPvpHitAt < 190) return;
     this.lastPvpHitAt = now;
-    const damage = strike.mode === 'skill' ? 15 : 6 + strike.combo * 2;
+    const hero = this.app.hero;
+    const hit = hero.pos.clone();
+    hit.y += 1.3;
+    if (hero.rollTimer > 0) {
+      this.app.fx?.floatText(hit, 'DIHINDARI!', '#67e8f9', 0.85);
+      return;
+    }
+    const guarded = hero.guardTimer > 0;
+    const baseDamage = strike.mode === 'skill' ? 15 : 6 + strike.combo * 2;
+    const damage = Math.max(1, Math.round(baseDamage * (guarded ? 0.35 : 1)));
     this.state.health = Math.max(0, this.state.health - damage);
     room.nextSend = 0;
-    const hit = this.app.hero.pos.clone();
-    hit.y += 1.3;
     const direction = new this.THREE.Vector3(Math.sin(strike.yaw), 0, Math.cos(strike.yaw));
-    this.app.sound?.playHitImpact(strike.combo >= 3, strike.combo === 4);
-    this.app.sound?.playHeroHurt();
+    if (guarded) this.app.sound?.playBlock();
+    else {
+      this.app.sound?.playHitImpact(strike.combo >= 3, strike.combo === 4);
+      this.app.sound?.playHeroHurt();
+    }
     this.app.fx?.impactBurst(hit, direction, 0.65 + strike.combo * 0.12);
     this.app.fx?.floatText(hit.clone().add(new this.THREE.Vector3(0, 0.4, 0)), '-' + damage + ' HP', '#fb7185', 0.8);
+    if (guarded) this.app.fx?.floatText(hit.clone().add(new this.THREE.Vector3(0, 0.75, 0)), 'TANGKIS!', '#7dd3fc', 0.75);
+    // Dorongan kecil meniru pukulan preman tanpa membuat korban terlempar jauh.
+    hero.pos.addScaledVector(direction, Math.min(0.35, 0.12 + strike.combo * 0.045));
+    hero.world?.resolveCircleCollision(hero.pos, 0.58);
+    hero.rig?.root?.position.copy(hero.pos);
     this.app.camCtrl?.addShake(0.14, 0.2);
     this.app.updateHUD();
     this.app.recovery?.checkDamage();
@@ -853,7 +896,7 @@ export class NgabragMultiplayer {
       if (this.remoteVehicle(this.state.activeVehicle)) room.driverMissingAt = 0;
       else {
         room.driverMissingAt ||= serverNow;
-        if (serverNow - room.driverMissingAt > 3500 && !this.state.vehicleTransition) {
+        if (serverNow - room.driverMissingAt > 12000 && !this.state.vehicleTransition) {
           this.app.hero.startVehicleTransition(this.state.activeVehicle, false);
           room.driverMissingAt = 0;
           this.status.textContent = 'Pengemudi sudah keluar. Penumpang turun dari mobil.';

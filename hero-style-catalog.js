@@ -53,6 +53,37 @@
     { id: 'muaythai', name: 'Muay Thai', icon: 'muscle', note: 'Serangan dekat bertenaga, butuh tempo sedikit lebih lama.', speed: 0.95, reach: 0.04, damage: 1.09, lunge: 1.03 }
   ];
 
+  // Tiap aliran memakai empat gerakan, bukan sekadar mengubah damage animasi tinju.
+  // Format: [jenis gerak, nama, tambahan jangkauan, pengali kekuatan, variasi].
+  const styleMoves = {
+    tinju: [
+      ['punch', 'JAB!', 0, 1, 'jab'], ['punch', 'CROSS!', 0, 1, 'cross'],
+      ['punch', 'HOOK!', 0, 1, 'hook'], ['punch', 'UPPERCUT!', 0, 1, 'uppercut']
+    ],
+    silat: [
+      ['palm', 'TEPAK SILAT!', 0.05, 0.94, 'straight'], ['palm', 'TEPIS BALIK!', 0.10, 0.97, 'reverse'],
+      ['kick', 'SAPUAN KAKI!', 0.24, 0.92, 'sweep'], ['elbow', 'SIKUT SILAT!', 0, 1.13, 'spin']
+    ],
+    karate: [
+      ['karate', 'OI-ZUKI!', 0.05, 0.98, 'straight'], ['karate', 'GYAKU-ZUKI!', 0.08, 1.04, 'reverse'],
+      ['kick', 'MAE-GERI!', 0.28, 1.08, 'front'], ['kick', 'MAWASHI-GERI!', 0.3, 1.15, 'round']
+    ],
+    taekwondo: [
+      ['kick', 'AP-CHAGI!', 0.27, 0.94, 'front'], ['kick', 'DOLLYO-CHAGI!', 0.36, 1.04, 'round'],
+      ['kick', 'YEOP-CHAGI!', 0.44, 1.08, 'side'], ['kick', 'DWIT-CHAGI!', 0.46, 1.15, 'spin']
+    ],
+    muaythai: [
+      ['kick', 'TEEP!', 0.23, 0.92, 'front'], ['elbow', 'SIKUT!', -0.14, 1.2, 'reverse'],
+      ['knee', 'LUTUT!', -0.05, 1.17, 'straight'], ['kick', 'ROUND KICK!', 0.27, 1.14, 'round']
+    ]
+  };
+
+  function moveByStyle(styleId, combo = 1) {
+    const moves = styleMoves[styleId] || styleMoves.tinju;
+    const [kind, label, reach, power, variant] = moves[Math.max(0, Math.min(3, Math.floor(combo) - 1))];
+    return { kind, label, reach, power, variant };
+  }
+
   function outfitById(id) { return outfits.find(item => item.id === id) || null; }
   function styleById(id) { return styles.find(style => style.id === id) || styles[0]; }
 
@@ -76,5 +107,5 @@
     return true;
   }
 
-  root.NgabragHeroCatalog = Object.freeze({ outfits, styles, outfitById, styleById, buyOutfit, equipOutfit });
+  root.NgabragHeroCatalog = Object.freeze({ outfits, styles, moveByStyle, outfitById, styleById, buyOutfit, equipOutfit });
 })(typeof window !== 'undefined' ? window : globalThis);
