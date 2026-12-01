@@ -65,7 +65,9 @@ export function mergeWorldChange(snapshot, change) {
       if (state.scars.length > 12) state.scars.shift();
     }
   } else if (change.kind === 'landmark' && Number.isInteger(change.index) &&
-    change.index >= 0 && change.index < state.landmarks.length && validNumber(change.damage)) {
+    change.index >= 0 && change.index < 80 && validNumber(change.damage)) {
+    // Append newly added map landmarks to rooms started on older versions.
+    while (state.landmarks.length <= change.index) state.landmarks.push(0);
     state.landmarks[change.index] = Math.round(clamp(change.damage, 0, 100));
   } else if (change.kind === 'weather' && weatherStates.has(change.state)) {
     state.weather = change.state;

@@ -62,7 +62,7 @@
       }
 
       triggerAttack(citizens) {
-        if (GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition || this.power?.flying) return;
+        if (GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition || this.sky?.carrying) return;
         if (this.attackTimer > 0.14) return;
 
         this.isCrouching = false;
@@ -98,12 +98,14 @@
             const targetPos = peer.rig?.root?.position || peer.data;
             const dx = targetPos.x - this.pos.x, dz = targetPos.z - this.pos.z;
             const d = Math.hypot(dx, dz);
-            if (d < 0.1 || d >= closest || d > 3.5) continue;
+            if (d < 0.1 || d >= closest || d > 3.5 || Math.abs(targetPos.y - this.pos.y) > 2.1) continue;
             if ((dx * fwd.x + dz * fwd.z) / d < 0.15) continue;
             assist = { pos: targetPos };
             closest = d;
           }
         }
+        const skyTarget = this.sky?.aim(this.pos, fwd, GameState.equipped.blaster ? 12 : 5.2);
+        if (skyTarget) assist = { pos: skyTarget };
         if (assist) {
           const want = Math.atan2(assist.pos.x - this.pos.x, assist.pos.z - this.pos.z);
           let d = want - this.yaw;
@@ -121,7 +123,8 @@
             muzzle.y += 1.25;
             this.fx.muzzleFlash(muzzle);
           }
-          if (this.forest && this.forest.bossShot(this, fwd)) return;
+          if (this.sky?.hitFrom(this.pos, fwd, 12, 27)) return;
+          if (this.forest && this.pos.y < 16 && this.forest.bossShot(this, fwd)) return;
           const hitCitizen = citizens.findInCone(this.pos, fwd, 11.0, 0.75);
           if (hitCitizen) {
             this.sound.playHitImpact(true);
@@ -157,7 +160,9 @@
       }
 
       _resolveTechnique(citizens, move, fwd) {
-        if (this.forest?.bossMelee(this, fwd, move.reach, move.combo, move) && !move.splash) return;
+        const damage = Math.round((GameState.equipped.gloves ? 28 : 18) * GameStats.dmgMult() * move.damage * (this.power?.damageFactor || 1));
+        if (this.sky?.hitFrom(this.pos, fwd, move.reach + 1.25, damage)) return;
+        if (this.pos.y < 16 && this.forest?.bossMelee(this, fwd, move.reach, move.combo, move) && !move.splash) return;
         const targets = move.splash
           ? citizens.list.filter(c => {
             if (c.atHome || c.offShift || c.grakhorCaptured || c.downTimer > 0 || Math.abs(c.pos.y - this.pos.y) > 1.35) return false;
@@ -194,13 +199,13 @@
         if (technique) { this._resolveTechnique(citizens, technique, fwd); return; }
         const style = window.NgabragHeroCatalog?.styleById(GameState.combatStyle) || { reach: 0, damage: 1 };
         const reach = (GameState.equipped.gloves ? 2.6 : 2.15) + 0.3 + style.reach + (move?.reach || 0);
-        if (this.forest && this.forest.bossMelee(this, fwd, reach, combo)) return;
-        const target = citizens.findInCone(this.pos, fwd, reach, 0.4);
-        if (!target) { if (this.life) this.life.tryHitBag(this, combo); return; }
-
         const baseDmg = (GameState.equipped.gloves ? 28 : 18) * GameStats.dmgMult();
         const comboMult = [0, 1.0, 1.2, 1.45, 1.8][combo];
         const dmg = Math.round(baseDmg * comboMult * style.damage * (move?.power || 1) * (this.power?.damageFactor || 1));
+        if (this.sky?.hitFrom(this.pos, fwd, reach + 1.20, dmg)) return;
+        if (this.forest && this.pos.y < 16 && this.forest.bossMelee(this, fwd, reach, combo)) return;
+        const target = citizens.findInCone(this.pos, fwd, reach, 0.4);
+        if (!target) { if (this.life) this.life.tryHitBag(this, combo); return; }
         const heavy = combo >= 3 || this.power?.surge > 0;
         const finisher = combo === 4;
 
@@ -726,12 +731,17 @@
           if (lp >= 0.5 || this.attackTimer <= 0) this.lungeVel = 0;
         }
 
-        // Collision with buildings & closed doors first so ground query uses resolved coordinates
-        this.world.resolveCircleCollision(this.pos, 0.58);
-        GameState.currentBuilding = this.world.getBuildingAt(this.pos.x, this.pos.z);
-
-        // Gravity, Jump & Exact Ground Surface Tracking
-        const groundFloorY = this.world.getGroundHeight(this.pos.x, this.pos.z);
+        // Resolve walls at the Hero's height, then look for support below the feet.
+        this.world.resolveCircleCollision(this.pos, 0.58, true);
+        const { x, y, z } = this.pos;
+        const building = this.world.getBuildingAt(x, z);
+        GameState.currentBuilding = building && y < building.h - 0.04 ? building : null;
+        const terrainY = this.world.getGroundHeight(x, z);
+        const stepHeight = this.isGrounded ? 0.28 : 0.035;
+        const surfaceY = this.world.getLandingSurface?.(x, z, y + stepHeight) ?? null;
+        const groundFloorY = Math.max(terrainY, surfaceY ?? terrainY);
+        const walkingOnSurface = surfaceY != null && this.isGrounded && Math.abs(y - surfaceY) <= stepHeight;
+        if (walkingOnSurface) this.pos.y = surfaceY;
         if (!this.isGrounded || this.pos.y > groundFloorY + 0.06) {
           this.velY -= 22 * dt;
           this.pos.y += this.velY * dt;

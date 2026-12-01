@@ -851,7 +851,7 @@ export class NgabragMultiplayer {
     if (guarded) this.app.fx?.floatText(hit.clone().add(new this.THREE.Vector3(0, 0.75, 0)), 'TANGKIS!', '#7dd3fc', 0.75);
     // Dorongan kecil meniru pukulan preman tanpa membuat korban terlempar jauh.
     hero.pos.addScaledVector(direction, Math.min(0.35, 0.12 + strike.combo * 0.045));
-    hero.world?.resolveCircleCollision(hero.pos, 0.58);
+    hero.world?.resolveCircleCollision(hero.pos, 0.58, true);
     hero.rig?.root?.position.copy(hero.pos);
     this.app.camCtrl?.addShake(0.14, 0.2);
     this.app.updateHUD();

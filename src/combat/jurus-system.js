@@ -171,8 +171,10 @@
           : 'Mode elemen terbuka setelah 3 sesi ibadah dan 3 sesi doa, atau dengan Pil Kuat.';
         const today = this._playDate();
         const streak = state.flightEarned ? 3 : (state.lastPlayDay >= today - 1 ? Math.min(3, state.playedDays) : 0);
+        const skyInfo = document.getElementById('jurus-sky-info');
+        if (skyInfo) skyInfo.hidden = !this.flightUnlocked || GameState.skyDefeated === true;
         document.getElementById('jurus-flight-info').textContent = this.flightUnlocked
-          ? 'Terbang [Y] · Naik [Spasi] · Turun [Z] · Boost [Shift]'
+          ? 'Terbang/Mendarat [Y] · Naik [Spasi] · Turun [Z] · Boost [Shift]. Arahkan Hero ke atas atap untuk mendarat.'
           : `Terbang Super memerlukan Pil Kuat dan 3 hari aktif bermain berturut-turut (${streak}/3 hari). Hari dihitung saat Hero aktif bergerak (waktu WIB).`;
       }
 
@@ -275,7 +277,7 @@
       canUse() {
         return GameState.started && !GameState.paused && !GameState.inVehicle
           && !GameState.vehicleTransition && !GameState.roomTransition && !this.app.life.busy
-          && this.hero.rollTimer <= 0 && !(this.hero.consumeTimer > 0) && !this.flying;
+          && this.hero.rollTimer <= 0 && !(this.hero.consumeTimer > 0) && !this.app.sky?.carrying;
       }
 
       useTechnique({ auto = false } = {}) {
@@ -329,11 +331,14 @@
       }
 
       toggleFlight() {
-        if (!GameState.started || GameState.paused) return;
+        if (!GameState.started || GameState.paused || this.app.sky?.carrying) return;
         if (this.flying) {
           const p = this.hero.pos;
-          if (this.app.world.isCircleBlocked(p.x, p.z, 0.58)) {
-            showToast('Cari tempat terbuka untuk mendarat.', 'bolt');
+          const { world } = this.app;
+          const floor = world.getGroundHeight(p.x, p.z);
+          const surface = world.getLandingSurface(p.x, p.z, p.y + 0.035);
+          if (world.isCircleBlocked(p.x, p.z, 0.58, Math.max(floor, surface ?? floor))) {
+            showToast('Geser ke atas permukaan yang bisa dipijak untuk mendarat.', 'bolt');
             return;
           }
           this.stopFlight();
@@ -343,11 +348,17 @@
         if (!this.canUse()) return;
         if (!this.flightUnlocked) { this.open(); return; }
         const { hero, world, forest } = this.app;
-        if (forest.active || world.getBuildingAt(hero.pos.x, hero.pos.z)) {
-          showToast('Terbang Super tersedia di area terbuka Bekasi–Karawang.', 'bolt');
+        const { x, y, z } = hero.pos;
+        const overhead = world.getLandingSurface(x, z);
+        if (forest.active || (overhead != null && overhead > y + 0.15)) {
+          showToast('Geser ke tempat terbuka untuk lepas landas.', 'bolt');
           return;
         }
         this.flying = true;
+        if (!this.flightTipShown && !GameState.skyDefeated && !this.app.multiplayer?.room?.ready) {
+          this.flightTipShown = true;
+          showToast('Ada pusaran di atas Alun-Alun. Naik melewati cincin awan untuk menyelidikinya.', 'bolt');
+        }
         const ground = world.getGroundHeight(hero.pos.x, hero.pos.z);
         this.flightHeight = clamp(Math.max(8, hero.pos.y - ground), 6, 28);
         hero.pendingHit = null;
@@ -362,10 +373,14 @@
       }
 
       adjustFlight(amount) {
-        this.flightHeight = clamp(this.flightHeight + amount, 6, 28);
+        if (this.app.sky?.carrying) return;
+        this.flightHeight = this.app.sky?.inArena
+          ? clamp(this.flightHeight + amount, 43, 64)
+          : clamp(this.flightHeight + amount, 6, 28);
       }
 
       stopFlight() {
+        this.app.sky?.leave();
         this.flying = false;
         const hero = this.hero;
         hero.rig.root.rotation.set(0, hero.yaw, 0);
@@ -378,15 +393,20 @@
         const hero = this.hero;
         const { world, fx } = this.app;
         const length = Math.hypot(dx, dz) || 1;
-        const distance = dt * (boost ? 44 : 26) * inputMag;
+        const inArena = this.app.sky?.inArena;
+        const attacking = hero.attackTimer > 0;
+        const speed = inArena ? (boost ? 31 : 18) : (boost ? 44 : 26);
+        const distance = dt * speed * inputMag * (attacking ? 0.68 : 1);
         const limit = world.worldLimit - 0.65;
         hero.pos.x = clamp(hero.pos.x + dx / length * distance, -limit, limit);
         hero.pos.z = clamp(hero.pos.z + dz / length * distance, -limit, limit);
-        if (hero.pos.y < 14) world.resolveCircleCollision(hero.pos, 0.58);
-        const elevation = world.getGroundHeight(hero.pos.x, hero.pos.z);
-        const overBuilding = world.getBuildingAt(hero.pos.x, hero.pos.z);
-        const altitude = overBuilding ? Math.max(14.5, this.flightHeight) : this.flightHeight;
-        hero.pos.y += clamp(altitude + elevation - hero.pos.y, -12 * dt, 13 * dt);
+        if (inArena) this.app.sky.clampHero(hero.pos);
+        world.resolveCircleCollision(hero.pos, 0.58, true);
+        const { x, y, z } = hero.pos;
+        const elevation = world.getGroundHeight(x, z);
+        const surface = world.getLandingSurface(x, z, y + 0.035);
+        const targetY = Math.max(this.flightHeight + elevation, (surface ?? elevation) + 0.75);
+        hero.pos.y += clamp(targetY - y, -12 * dt, 13 * dt);
         if (inputMag > 0.08) {
           const offset = Math.atan2(dx, dz) - hero.yaw;
           hero.yaw += Math.atan2(Math.sin(offset), Math.cos(offset)) * Math.min(1, dt * 11);
@@ -394,11 +414,39 @@
         GameState.currentBuilding = null;
         hero.rig.root.position.copy(hero.pos);
         hero.rig.root.rotation.set(inputMag * (boost ? 0.84 : 0.57), hero.yaw, 0);
-        LifePoses.apply(hero.rig, {
-          ls: [-1.95, 0.12, 0.21], rs: [-2.12, -0.13, -0.19], le: -0.22, re: -0.16,
-          hl: [0.14, 0, 0.06], hr: [0.04, 0, -0.06], kl: 0.12, kr: 0.10, head: [-0.18, 0, 0],
-        });
+        this._poseFlight(hero, attacking);
         if (boost && inputMag > 0.1 && this.sparkTime <= 0) fx.trail(hero.pos.clone().add(new THREE.Vector3(0, 0.72, 0)), 0x38bdf8, 0.8);
+      }
+
+      _poseFlight(hero, attacking) {
+        if (!attacking) {
+          LifePoses.apply(hero.rig, {
+            ls: [-1.95, 0.12, 0.21], rs: [-2.12, -0.13, -0.19], le: -0.22, re: -0.16,
+            hl: [0.14, 0, 0.06], hr: [0.04, 0, -0.06], kl: 0.12, kr: 0.10, head: [-0.18, 0, 0],
+          });
+          return;
+        }
+        const phase = clamp(1 - hero.attackTimer / hero.attackDuration, 0, 1);
+        const swing = Math.sin(phase * Math.PI);
+        const left = hero.attackCombo % 2 === 1;
+        const kind = hero.currentMove?.kind;
+        const leg = kind === 'kick' || kind === 'knee';
+        const both = Boolean(hero.attackTechnique);
+        const leftStrike = !leg && (left || both);
+        const rightStrike = !leg && (!left || both);
+        const kick = kind === 'knee' ? 1.45 : 2.05;
+        hero.rig.root.rotation.x *= 0.32;
+        LifePoses.apply(hero.rig, {
+          ls: [-1.13 - (leftStrike ? swing * 0.94 : 0), (leftStrike ? -swing * 0.3 : 0.12), 0.23],
+          rs: [-1.13 - (rightStrike ? swing * 0.94 : 0), (rightStrike ? swing * 0.3 : -0.12), -0.23],
+          le: leftStrike ? -1.4 + swing * 1.2 : -1.4,
+          re: rightStrike ? -1.4 + swing * 1.2 : -1.4,
+          hl: [leg && left ? -swing * kick : 0.24, 0.08, 0.14],
+          hr: [leg && !left ? -swing * kick : 0.24, -0.08, -0.14],
+          kl: leg && left && kind === 'kick' ? 0.8 - swing * 0.65 : 0.72,
+          kr: leg && !left && kind === 'kick' ? 0.8 - swing * 0.65 : 0.72,
+          torso: [0.04, (left ? -1 : 1) * swing * 0.48, 0],
+        });
       }
 
       scorch(target) {
@@ -494,11 +542,14 @@
         this.surgeCooldown = Math.max(0, this.surgeCooldown - dt);
         this.sparkTime -= dt;
         this._updateScorched(dt);
-        this.playCheck -= dt;
-        if (this.playCheck <= 0) {
-          this.playCheck = 2;
-          const input = this.app.input;
-          if (input && Math.hypot(input.moveX, input.moveY) > 0.1) this.recordPlayDay();
+        const input = this.app.input;
+        if (GameState.started && !GameState.paused && !GameState.jurus.flightEarned &&
+            input && Math.hypot(input.moveX, input.moveY) > 0.1) {
+          this.playCheck -= dt;
+          if (this.playCheck <= 0) {
+            this.playCheck = 2;
+            this.recordPlayDay();
+          }
         }
         this.elemental?.update(dt, this);
         const charged = ((this.surge > 0 && (!this.elemental || this.elemental.current.id === 'listrik')) || this.flying) && !GameState.inVehicle;
@@ -506,8 +557,8 @@
         if (charged && this.sparkTime <= 0) { this._scatterArcs(); this.sparkTime = 0.085; }
         const show = Boolean(this.selected) && !GameState.inVehicle && !this.app.life.busy && !GameState.touchUIEnabled;
         this.actions.classList.toggle('hidden', !show);
-        this.moveButton.classList.toggle('hidden', this.flying);
-        this.surgeButton.classList.toggle('hidden', !this.surgeUnlocked || this.flying);
+        this.moveButton.classList.toggle('hidden', !this.selected);
+        this.surgeButton.classList.toggle('hidden', !this.surgeUnlocked);
         this.flightButton.classList.toggle('hidden', !this.flightUnlocked);
         const flightLabel = this.flying ? 'Mendarat [Y]' : 'Terbang [Y]';
         if (this.flightButton.textContent !== flightLabel) this.flightButton.textContent = flightLabel;
@@ -520,14 +571,14 @@
         if (this.surgeButton.textContent !== labels[1]) this.surgeButton.textContent = labels[1];
         const comboLabel = document.getElementById('slot-bot1-combo');
         if (comboLabel) {
-          comboLabel.hidden = !this.selected || GameState.inVehicle || this.flying;
+          comboLabel.hidden = !this.selected || GameState.inVehicle;
           const count = this.hero.comboResetTimer > 0 ? Math.min(3, this.hero.attackCombo) : 0;
           const value = count + '/3';
           if (comboLabel.textContent !== value) comboLabel.textContent = value;
         }
         const holdHints = [
           ['slot-top1-hold', Boolean(this.selected) && !GameState.inVehicle && !this.flying],
-          ['slot-top2-hold', this.surgeUnlocked && !GameState.inVehicle && !this.flying],
+          ['slot-top2-hold', this.surgeUnlocked && !GameState.inVehicle],
           ['slot-top3-hold', this.flightUnlocked && !GameState.inVehicle]
         ];
         for (const [id, enabled] of holdHints) {

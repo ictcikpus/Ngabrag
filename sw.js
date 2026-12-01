@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'flight-3-active-days-20261201';
+const release = 'awanraga-rooftop-world-20261201';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -33,6 +33,8 @@ const essentials = [
   './src/hero/hero-controller.js',
   './src/hero/physique-system.js',
   './src/combat/jurus-system.js',
+  './src/combat/aerial-encounter.js',
+  './src/combat/throwables.js',
   './firebase-config.js',
   './manifest.webmanifest',
   './vendor/three-r128.min.js',

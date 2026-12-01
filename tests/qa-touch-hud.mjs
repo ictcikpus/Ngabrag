@@ -12,9 +12,11 @@ assert.ok(inline);
 new vm.Script(inline);
 assert.equal(html.match(/name="ngabrag-release" content="([^"]+)"/)?.[1],
   sw.match(/const release = '([^']+)'/)?.[1]);
-for (const id of ['joystick-zone', 'joystick-move-handle', 'btn-reset-joystick', 'hud-features-panel']) {
+for (const id of ['joystick-zone', 'joystick-knob', 'hud-features-panel']) {
   assert.ok(html.includes(`id="${id}"`), id + ' is required');
 }
+assert.doesNotMatch(html, /joystick-move-handle|btn-reset-joystick|ngabrag_joystick_pos_v1/);
+assert.match(html, /#joystick-zone[^}]*rgba\(15, 23, 42, 0\.35\)/);
 assert.match(html, /#hud-mission-wrap\s*\{[\s\S]*?left: auto !important/);
 assert.match(html, /#stats-pill\[hidden\][^{]*\{ display: none !important/);
 
@@ -61,55 +63,30 @@ class Element {
   }
 }
 
-const zone = new Element(12, 230, 98, 98);
-const knob = new Element(0, 0, 46, 46);
-const grip = new Element();
-const dock = new Element(575, 225, 180, 108);
-const store = new Map();
-const storage = {
-  getItem: key => store.get(key) ?? null,
-  setItem: (key, val) => store.set(key, val),
-  removeItem: key => store.delete(key)
-};
+const zone = new Element(12, 218, 116, 116);
+const knob = new Element(0, 0, 50, 50);
 const windowMock = { innerWidth: 768, innerHeight: 346, events: {}, ngabragApp: {},
   addEventListener(name, fn) { this.events[name] = fn; } };
-const documentMock = { getElementById: id => ({ 'joystick-zone': zone,
-  'joystick-knob': knob, 'joystick-move-handle': grip })[id] || null,
-  querySelector: sel => sel === '.gamepad-dock' ? dock : null };
-const ctx = { window: windowMock, document: documentMock, localStorage: storage };
+const documentMock = { getElementById: id => ({ 'joystick-zone': zone, 'joystick-knob': knob })[id] || null };
+const ctx = { window: windowMock, document: documentMock };
 vm.runInNewContext(`class JoystickHarness { ${method('_bindJoystick', '_bindDockButtons')} }; globalThis.JoystickHarness = JoystickHarness;`, ctx);
 const joystick = new ctx.JoystickHarness();
 joystick._bindJoystick();
-const center = zone.getBoundingClientRect();
-zone.fire('pointerdown', { clientX: center.left + 74, clientY: center.top + 49,
-  target: { closest: () => false } });
-assert.ok(joystick.joyX > 0.9, 'analog still reaches full right');
-zone.fire('pointerup');
-assert.equal(joystick.joyX, 0, 'release stops movement');
-
-const before = zone.getBoundingClientRect();
-grip.fire('pointerdown', { clientX: 90, clientY: 225 });
-grip.fire('pointermove', { clientX: 168, clientY: 163 });
-grip.fire('pointerup', { clientX: 168, clientY: 163 });
-const after = zone.getBoundingClientRect();
-assert.ok(after.left > before.left + 10 && after.top < before.top - 10, 'grip moves joystick');
-assert.equal(joystick.joyX, 0, 'moving grip never moves player');
-const saved = JSON.parse(store.get('ngabrag_joystick_pos_v1'));
-assert.ok(saved.x >= 0 && saved.x <= 1 && saved.y >= 0 && saved.y <= 1);
-
-// Rotation modifies flex geometry and should restore the same normalized position.
+const base = zone.getBoundingClientRect();
+zone.fire('pointerdown', { clientX: base.left + base.width / 2, clientY: base.top + base.height / 2 });
+zone.fire('pointermove', { clientX: base.right + 55, clientY: base.top + base.height / 2 });
+assert.equal(joystick.joyX, 1, 'knob still reaches full right');
+assert.notEqual(knob.style.transform, '', 'knob moves');
+assert.equal(zone.style.transform, '', 'base stays fixed even when dragging outside');
+zone.fire('lostpointercapture');
+assert.equal(joystick.joyX, 0, 'interrupted touch stops movement');
+zone.fire('pointerdown', { clientX: base.right, clientY: base.top });
+assert.ok(joystick.joyY < 0);
 windowMock.innerWidth = 390; windowMock.innerHeight = 840;
-zone.left = 12; zone.top = 710; zone.clientWidth = zone.offsetWidth = 112;
-knob.clientWidth = knob.offsetWidth = 48;
-dock.left = 205;
+zone.top = 694; zone.clientWidth = zone.offsetWidth = 134;
 windowMock.events.resize();
-const rotated = zone.getBoundingClientRect();
-assert.ok(rotated.left >= 8 && rotated.right <= dock.left - 8, 'joystick does not cover action dock');
-assert.ok(rotated.top >= 40 && rotated.bottom < 840, 'joystick stays inside screen');
-assert.equal(JSON.parse(store.get('ngabrag_joystick_pos_v1')).x, saved.x, 'rotation preserves saved preference');
-joystick.resetJoystickPosition();
-assert.equal(zone.style.transform, '', 'reset returns joystick to flex default');
-assert.equal(store.has('ngabrag_joystick_pos_v1'), false);
+assert.equal(joystick.joyY, 0, 'rotation releases active movement');
+assert.equal(zone.style.transform, '', 'rotation leaves positioning to layout');
 
 // Feature panel must dynamically open beside joystick, with optional statistics.
 const row = new Element(), menu = new Element(), tr = new Element(), more = new Element(), stats = new Element();
@@ -141,4 +118,4 @@ assert.equal(stats.hidden, false);
 menu.fire('click');
 assert.equal(stats.hidden, true, 'stats close with menu');
 assert.equal(menu['aria-expanded'], 'false');
-console.log('PASS: HUD syntax, PWA version, adaptive popover, stats toggle, analog input, draggable joystick, orientation, reset and dock avoidance');
+console.log('PASS: HUD syntax, PWA version, fixed translucent joystick, pointer capture, orientation, adaptive menu and stats toggle');
