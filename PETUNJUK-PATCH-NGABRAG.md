@@ -1,7 +1,9 @@
-# NGABRAG — Efek pukulan multiplayer, chat, dan cuaca
+# NGABRAG — Petunjuk pemulihan di HUD
 
 Ekstrak ZIP, lalu salin seluruh isinya ke folder utama repositori NGABRAG. Timpa file yang namanya sama dan pertahankan susunan folder `src` dan `tests`. Gunakan repositori yang sudah berisi aset dan modul game dari rilis sebelumnya. Setelah perubahan muncul di server, buka ulang game dan terapkan pembaruan jika muncul pemberitahuan PWA. Progres tetap menggunakan penyimpanan game yang sama.
 
+
+Petunjuk singkat di pojok kiri atas muncul sekitar lima detik, satu per satu. Saat Hero baru terkena pukulan, cari tempat aman sebelum memulihkan HP. Saat aman, petunjuk mengikuti kondisi Hero: gunakan obat atau santap bekal dari Ransel, duduk di bangku, atau pergi ke RS Bekasi Sehat bila HP kritis tanpa bekal. PC memakai **I** untuk membuka Ransel, sedangkan HP memakai **Menu → Ransel**. Petunjuk juga memberi tahu saat stamina menipis, kendaraan rusak berat, atau HP pulih setelah menghabiskan bekal. Petunjuk tidak menerima sentuhan dan tersembunyi saat chat, menu, atau perawatan rumah sakit terbuka.
 
 Saat Hero terkena pukulan pemain lain, badan tersentak, tepi layar memerah, kamera bergoyang, dan angka kehilangan HP muncul. Tangkisan memberi kilatan biru, bunyi tangkis, dan reaksi yang lebih ringan. Penyerang melihat efek saat pembaruan HP lawan diterima. Besaran damage dan aturan database tetap sama seperti patch motor, gym, cuaca, dan chat. Kedua pemain perlu memuat ulang game untuk mendapatkan semua efek baru di perangkat masing-masing.
 

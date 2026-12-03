@@ -448,7 +448,11 @@
         }
         this.app.hero.startConsumeAnimation(item.consumeType);
         if (item.statBoost) Object.keys(item.statBoost).forEach(k => GameStats.add(k, item.statBoost[k] * 2));
-        showToast(`${item.category === 'medicine' ? 'Menggunakan' : 'Menikmati'} ${item.name}! Darah +${Math.round(GameState.health - before)}%`, item.icon);
+        const restored = Math.round(GameState.health - before);
+        if (restored > 0 && this.app.playerHints) this.app.playerHints.noteHeal(restored);
+        else if (!this.app.playerHints) {
+          showToast(`${item.category === 'medicine' ? 'Menggunakan' : 'Menikmati'} ${item.name}! Darah +${restored}%`, item.icon);
+        }
       }
 
       openRansel() {

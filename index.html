@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="pvp-impact-feedback-20261203">
+  <meta name="ngabrag-release" content="player-hints-hud-20261203">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -30,6 +30,7 @@
   <script src="./src/combat/jurus-system.js"></script>
   <script src="./src/combat/aerial-encounter.js"></script>
   <script src="./src/combat/throwables.js"></script>
+  <script src="./src/ui/player-hints.js"></script>
   <script src="./learning-arena.js"></script>
   <script defer src="./reading.js"></script>
   <style>
@@ -178,7 +179,22 @@
     #mp-dialog input { user-select: text; }
     #mp-dialog button:disabled { opacity: .5; cursor: wait; }
     #mp-chat-toggle { min-height: 28px; padding: 2px 8px; white-space: nowrap; }
-    #mp-chat-toggle[hidden], #mp-chat-panel[hidden] { display: none !important; }
+    #mp-chat-toggle[hidden], #mp-chat-panel[hidden], #hud-player-hint[hidden] { display: none !important; }
+    #hud-player-hint {
+      width: max-content; max-width: min(100%, 224px); margin: 0; padding: 4px 8px;
+      border: 1px solid rgba(251, 191, 36, .38); border-radius: 8px;
+      background: rgba(6, 14, 28, .87); color: #e2e8f0;
+      font: 500 11px/1.22 system-ui, sans-serif; pointer-events: none;
+    }
+    #hud-player-hint strong { color: #fde68a; font-weight: 800; }
+    #hud-player-hint span { display: block; }
+    #hud-player-hint[data-tone="critical"] { border-color: rgba(251, 113, 133, .62); }
+    #hud-player-hint[data-tone="critical"] strong { color: #fecdd3; }
+    #hud-player-hint[data-tone="success"] { border-color: rgba(52, 211, 153, .50); }
+    #hud-player-hint[data-tone="success"] strong { color: #a7f3d0; }
+    @media (max-height: 460px) and (orientation: landscape) {
+      #hud-player-hint { max-width: min(100%, 196px); padding: 3px 7px; }
+    }
     #mp-chat-panel {
       position: fixed; z-index: 55; left: max(10px, env(safe-area-inset-left));
       top: clamp(99px, 23vh, 140px); width: min(342px, 78vw); max-height: 54dvh;
@@ -814,6 +830,8 @@
           <button id="mp-badge" type="button" hidden class="self-start rounded-full border border-cyan-300/50 bg-slate-950/90 px-2 py-0.5 text-[9px] font-bold text-cyan-100"></button>
           <button id="mp-chat-toggle" type="button" hidden aria-controls="mp-chat-panel" aria-expanded="false" class="rounded-full border border-cyan-300/50 bg-slate-950/90 text-[10px] font-black text-cyan-100">Chat</button>
         </div>
+
+        <p id="hud-player-hint" hidden role="status" aria-live="polite" aria-atomic="true"><strong></strong><span></span></p>
 
         <!-- Primary Feature Pills -->
         <div id="hud-features-panel" class="hud-pill-row flex flex-wrap items-center gap-1">
@@ -13778,6 +13796,7 @@
         this.sky = new window.NgabragAerialEncounter(this, THREE, GameState, showToast, LifePoses);
         this.throwables = new window.NgabragThrowables(this, THREE, GameState, showToast);
         this.hero.sky = this.sky;
+        this.playerHints = new window.NgabragPlayerHints(this, GameState, document.getElementById('hud-player-hint'));
         this.localLights = [];
         this.scene.traverse(obj => { if (obj.isPointLight) this.localLights.push(obj); });
         this._refreshLocalLights();
@@ -14800,6 +14819,7 @@
         const dt = Math.min(0.125, frameTime);
         this.sound.setDucked(!GameState.audioEnabled || this.manualPause ||
           (GameState.paused && !this.recovery.active) || !GameState.started);
+        this.playerHints.update(now);
         if (this.manualPause) {
           this.multiplayer?.update(dt, now);
           return;

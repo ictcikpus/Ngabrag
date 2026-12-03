@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'pvp-impact-feedback-20261203';
+const release = 'player-hints-hud-20261203';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -36,6 +36,7 @@ const essentials = [
   './src/combat/jurus-system.js',
   './src/combat/aerial-encounter.js',
   './src/combat/throwables.js',
+  './src/ui/player-hints.js',
   './firebase-config.js',
   './manifest.webmanifest',
   './vendor/three-r128.min.js',

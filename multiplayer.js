@@ -911,6 +911,7 @@ export class NgabragMultiplayer {
     const before = this.state.health;
     this.state.health = Math.max(0, before - Math.max(1, Math.round(baseDamage * (guarded ? 0.35 : 1))));
     const hpLost = Math.ceil(before - this.state.health);
+    this.app.playerHints?.notePvpHit(guarded, now);
     room.nextSend = 0;
     // Play the visual response even when device audio is unavailable.
     const direction = new this.THREE.Vector3(Math.sin(strike.yaw), 0, Math.cos(strike.yaw));
