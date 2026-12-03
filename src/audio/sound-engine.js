@@ -14,6 +14,8 @@
         this.hospitalSound = { beepIn: 0, roomIn: 0 };
         this._lastNpcHurt = -Infinity;
         this._lastHeroGrunt = -Infinity;
+        this._lastPvpGrunt = -Infinity;
+        this._lastRemotePvpGrunt = -Infinity;
         this._lastHeroAttackVoice = -Infinity;
         this._lastNpcFear = -Infinity;
         this._lastDestruction = -Infinity;
@@ -52,8 +54,10 @@
             this._loadRain();
           }
         };
-        window.addEventListener('pointerdown', unlock, { passive: true });
-        window.addEventListener('keydown', unlock, { passive: true });
+        const options = { capture: true, passive: true };
+        window.addEventListener('pointerdown', unlock, options);
+        window.addEventListener('pointerup', unlock, options);
+        window.addEventListener('keydown', unlock, options);
       }
 
       _createNoiseBuffer() {
@@ -889,13 +893,17 @@
         });
       }
 
-      playHeroHurt() {
-        Haptics.buzz([70, 35, 90]);
+      playHeroHurt({ pvp = false, heavy = false, remote = false, guarded = false } = {}) {
+        if (!remote && !guarded) Haptics.buzz(heavy ? [55, 25, 75] : [45, 20, 48]);
         const now = performance.now();
-        if (now - this._lastHeroGrunt < 1100 || Math.random() > 0.42) return;
-        this._lastHeroGrunt = now;
-        if (!this._playHumanVoice('hurt', false, 0.85)) {
-          this.playVowelCry(Math.random() > 0.45 ? 'ah' : 'uh', false, 0.70);
+        const lastVoice = pvp ? (remote ? '_lastRemotePvpGrunt' : '_lastPvpGrunt') : '_lastHeroGrunt';
+        const interval = pvp ? (remote ? 410 : 235) : 1100;
+        if (now - this[lastVoice] < interval || (!pvp && Math.random() > 0.42)) return;
+        this[lastVoice] = now;
+        const strength = !pvp ? 0.85 : guarded ? 0.54 : remote ? 0.70 : heavy ? 1.44 : 1.20;
+        if (!this._playHumanVoice('hurt', false, strength)) {
+          const cry = pvp ? (heavy ? 'ah' : 'uh') : (Math.random() > 0.45 ? 'ah' : 'uh');
+          this.playVowelCry(cry, false, strength * 0.82);
         }
       }
 

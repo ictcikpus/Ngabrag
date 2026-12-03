@@ -1,7 +1,9 @@
-# NGABRAG — Chat room, cuaca, kendaraan, dan gym
+# NGABRAG — Efek pukulan multiplayer, chat, dan cuaca
 
 Ekstrak ZIP, lalu salin seluruh isinya ke folder utama repositori NGABRAG. Timpa file yang namanya sama dan pertahankan susunan folder `src` dan `tests`. Gunakan repositori yang sudah berisi aset dan modul game dari rilis sebelumnya. Setelah perubahan muncul di server, buka ulang game dan terapkan pembaruan jika muncul pemberitahuan PWA. Progres tetap menggunakan penyimpanan game yang sama.
 
+
+Saat Hero terkena pukulan pemain lain, badan tersentak, tepi layar memerah, kamera bergoyang, dan angka kehilangan HP muncul. Tangkisan memberi kilatan biru, bunyi tangkis, dan reaksi yang lebih ringan. Penyerang melihat efek saat pembaruan HP lawan diterima. Besaran damage dan aturan database tetap sama seperti patch motor, gym, cuaca, dan chat. Kedua pemain perlu memuat ulang game untuk mendapatkan semua efek baru di perangkat masing-masing.
 
 Untuk mengaktifkan chat, buka **Firebase Console → Realtime Database → Rules** pada proyek NGABRAG, terapkan bagian `ngabragMultiplayerV1` dari `database.rules.json`, lalu klik **Publish**. Jika database yang sama dipakai aplikasi lain, pertahankan aturan untuk jalur aplikasi tersebut. Minta semua pemain memuat ulang versi game terbaru sebelum bergabung lagi.
 

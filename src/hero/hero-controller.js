@@ -24,6 +24,7 @@
         this.attackCombo = 0;
         this.comboResetTimer = 0;
         this.guardTimer = 0;
+        this.pvpReaction = null;
         this.lungeVel = 0;
         this.pendingHit = null;
         this.combatBlend = 0;
@@ -47,6 +48,35 @@
 
         this.rig.root.position.copy(this.pos);
         this.scene.add(this.rig.root);
+      }
+
+      reactToPvp(direction, guarded, heavy) {
+        const duration = guarded ? 0.23 : heavy ? 0.39 : 0.31;
+        this.pvpReaction = { direction, duration, remaining: duration, guarded, heavy };
+      }
+
+      applyPvpReaction(dt) {
+        const reaction = this.pvpReaction;
+        if (!reaction) return;
+        reaction.remaining -= dt;
+        if (reaction.remaining <= 0 || GameState.health <= 0 || GameState.inVehicle || GameState.vehicleTransition) {
+          this.pvpReaction = null;
+          return;
+        }
+        // Apply after the regular pose, so walking and flight both show the same flinch.
+        const phase = 1 - reaction.remaining / reaction.duration;
+        const weight = Math.min(1, phase / 0.14) * (1 - phase) ** 1.6;
+        const scale = weight * (reaction.guarded ? 0.53 : reaction.heavy ? 1.28 : 1);
+        const yawSin = Math.sin(this.yaw), yawCos = Math.cos(this.yaw);
+        const forward = reaction.direction.x * yawSin + reaction.direction.z * yawCos;
+        const side = reaction.direction.x * yawCos - reaction.direction.z * yawSin;
+        const { torso, head, leftElbowPivot, rightElbowPivot } = this.rig;
+        torso.rotation.x += forward * 0.37 * scale;
+        torso.rotation.z -= side * 0.33 * scale;
+        head.rotation.x += forward * 0.30 * scale;
+        head.rotation.y += side * 0.19 * scale;
+        leftElbowPivot.rotation.x -= 0.40 * scale;
+        rightElbowPivot.rotation.x -= 0.40 * scale;
       }
 
       triggerJump() {

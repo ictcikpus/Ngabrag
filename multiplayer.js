@@ -13,6 +13,7 @@ const maxPlayers = 8;
 const sendInterval = 85; // ~12 Hz; each slot has its own listener (no full-room snapshots).
 const heartbeatInterval = 3500;
 const presenceTimeout = 18000;
+const strikeFeedbackWindow = 1350;
 const spawnPoints = [[-5, 14], [-2, 14], [2, 14], [5, 14], [-5, 17], [-2, 17], [2, 17], [5, 17]];
 const joints = [
   'pelvis', 'torso', 'head', 'leftShoulderPivot', 'rightShoulderPivot', 'leftElbowPivot',
@@ -797,15 +798,12 @@ export class NgabragMultiplayer {
     this.strike = strike;
     room.nextSend = 0; // Prioritize the next available network tick after impact.
     const area = this.app.forest.active ? 'forest' : 'city';
+    const now = performance.now();
     for (const peer of this.peers.values()) {
-      if (peer.data?.area !== area || peer.data.vehicle || peer.data.hp <= 0) continue;
-      const target = peer.rig?.root.position || peer.data;
-      if (!strikeHitsHero(strike, strike, target)) continue;
-      const pos = new this.THREE.Vector3(target.x, target.y + 1.25, target.z);
-      const direction = new this.THREE.Vector3(Math.sin(strike.yaw), 0, Math.cos(strike.yaw));
-      this.app.fx?.impactBurst(pos, direction, mode === 'skill' ? 1.35 : 0.8);
-      this.app.fx?.floatText(pos.clone().add(new this.THREE.Vector3(0, 0.55, 0)), 'HIT HERO!', '#fda4af', 0.8);
-      this.app.sound?.playHitImpact(true, combo >= 3);
+      if (peer.data?.area !== area || peer.data.vehicle || !Number.isFinite(peer.data.hp) || peer.data.hp <= 0) continue;
+      const rendered = peer.rig?.root.position;
+      if (!strikeHitsHero(strike, strike, peer.data) && (!rendered || !strikeHitsHero(strike, strike, rendered))) continue;
+      peer.pendingImpact = { until: now + strikeFeedbackWindow, strike };
     }
     return true;
   }
@@ -835,6 +833,7 @@ export class NgabragMultiplayer {
           const velocity = estimatePeerVelocity(peer.data, data);
           if (velocity) peer.velocity = velocity;
           else if (data.seen !== peer.data.seen) peer.velocity = null;
+          this.confirmPeerImpact(peer, data);
           peer.data = data;
           peer.seat = seat;
           const seq = data.strike?.seq;
@@ -862,10 +861,35 @@ export class NgabragMultiplayer {
     if (refreshBadge) this.updateBadge();
   }
 
+  confirmPeerImpact(peer, data) {
+    const previous = peer.data;
+    const pending = peer.pendingImpact;
+    if (!pending) return;
+    if (pending.until < performance.now()) {
+      peer.pendingImpact = null;
+      return;
+    }
+    if (!Number.isFinite(previous.hp) || !Number.isFinite(data.hp) || data.hp >= previous.hp) return;
+    peer.pendingImpact = null;
+    const hero = this.app.hero;
+    const area = this.app.forest.active ? 'forest' : 'city';
+    if (this.state.paused || this.app.manualPause || this.app.recovery?.active || data.area !== area ||
+        hero.pos.distanceToSquared(data) > 64) return;
+    const rendered = peer.rig?.root.position;
+    const target = rendered && rendered.distanceToSquared(data) < 9 ? rendered : data;
+    const hit = new this.THREE.Vector3(target.x, target.y + 1.32, target.z);
+    const { strike } = pending;
+    const direction = new this.THREE.Vector3(Math.sin(strike.yaw), 0, Math.cos(strike.yaw));
+    const heavy = strike.mode === 'skill' || strike.combo >= 3;
+    this.app.fx?.impactBurst(hit, direction, heavy ? 1.45 : 1.1);
+    this.app.fx?.floatText(hit.clone().setY(hit.y + 0.82), `−${previous.hp - data.hp} HP`, '#fda4af', 1);
+    this.playPvpImpactAudio(heavy, strike.combo === 4, false, true);
+  }
+
   receiveStrike(peer, strike) {
     const room = this.room;
     if (!room?.ready || !room.connected || !room.pvpEnabled || room.syncing ||
-      !this.state.started || this.state.paused || this.state.inVehicle ||
+      !this.state.started || this.state.paused || this.app.manualPause || this.state.inVehicle ||
       this.state.vehicleTransition || this.state.roomTransition ||
       this.state.health <= 0 || this.app.learningArena?.active || this.app.recovery?.active) return;
     if (peer.data.area !== (this.app.forest.active ? 'forest' : 'city') || peer.data.vehicle || peer.data.hp <= 0 ||
@@ -882,26 +906,42 @@ export class NgabragMultiplayer {
       return;
     }
     const guarded = hero.guardTimer > 0;
+    const heavy = strike.mode === 'skill' || strike.combo >= 3;
     const baseDamage = strike.mode === 'skill' ? 15 : 6 + strike.combo * 2;
-    const damage = Math.max(1, Math.round(baseDamage * (guarded ? 0.35 : 1)));
-    this.state.health = Math.max(0, this.state.health - damage);
+    const before = this.state.health;
+    this.state.health = Math.max(0, before - Math.max(1, Math.round(baseDamage * (guarded ? 0.35 : 1))));
+    const hpLost = Math.ceil(before - this.state.health);
     room.nextSend = 0;
+    // Play the visual response even when device audio is unavailable.
     const direction = new this.THREE.Vector3(Math.sin(strike.yaw), 0, Math.cos(strike.yaw));
-    if (guarded) this.app.sound?.playBlock();
-    else {
-      this.app.sound?.playHitImpact(strike.combo >= 3, strike.combo === 4);
-      this.app.sound?.playHeroHurt();
-    }
-    this.app.fx?.impactBurst(hit, direction, 0.65 + strike.combo * 0.12);
-    this.app.fx?.floatText(hit.clone().add(new this.THREE.Vector3(0, 0.4, 0)), '-' + damage + ' HP', '#fb7185', 0.8);
-    if (guarded) this.app.fx?.floatText(hit.clone().add(new this.THREE.Vector3(0, 0.75, 0)), 'TANGKIS!', '#7dd3fc', 0.75);
-    // Dorongan kecil meniru pukulan preman tanpa membuat korban terlempar jauh.
+    hero.reactToPvp?.(direction, guarded, heavy);
+    const { fx, camCtrl } = this.app;
+    fx?.impactBurst(hit, direction, guarded ? 0.55 : heavy ? 1.55 : 1.13);
+    fx?.floatText(hit.clone().setY(hit.y + 0.64), guarded ? `TANGKIS · −${hpLost} HP` : `−${hpLost} HP`,
+      guarded ? '#7dd3fc' : '#fb7185', 1.06);
+    fx?.screenFlash?.(guarded ? '87,198,254' : '239,55,81', guarded ? 0.38 : heavy ? 0.73 : 0.59, heavy ? 355 : 290);
+    fx?.pulsePvpHealth?.(guarded);
     hero.pos.addScaledVector(direction, Math.min(0.35, 0.12 + strike.combo * 0.045));
     hero.world?.resolveCircleCollision(hero.pos, 0.58, true);
     hero.rig?.root?.position.copy(hero.pos);
-    this.app.camCtrl?.addShake(0.14, 0.2);
+    camCtrl?.addShake(heavy ? 0.24 : 0.16, guarded ? 0.14 : heavy ? 0.42 : 0.28);
+    if (!guarded) camCtrl?.kickFov?.(heavy ? 2.8 : 1.45);
+    this.playPvpImpactAudio(heavy, strike.combo === 4, guarded);
     this.app.updateHUD();
     this.app.recovery?.checkDamage();
+  }
+
+  playPvpImpactAudio(heavy, finisher, guarded, remote = false) {
+    const { sound } = this.app;
+    try {
+      if (guarded) {
+        sound?.playBlock();
+        sound?.playHeroHurt({ pvp: true, guarded: true });
+      } else {
+        sound?.playHitImpact(heavy, finisher);
+        sound?.playHeroHurt({ pvp: true, heavy, remote });
+      }
+    } catch (error) { /* Audio can be suspended while a device switches apps. */ }
   }
 
   updateBadge() {

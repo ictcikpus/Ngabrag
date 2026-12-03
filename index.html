@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="room-chat-stability-20261203">
+  <meta name="ngabrag-release" content="pvp-impact-feedback-20261203">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -2882,6 +2882,15 @@
         if (!el || !el.animate) return;
         el.style.background = `radial-gradient(ellipse at center, rgba(${rgb},0) 35%, rgba(${rgb},${alpha}) 100%)`;
         el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
+      }
+
+      pulsePvpHealth(guarded) {
+        const label = document.getElementById('hud-health-text');
+        this.pvpPulse?.cancel();
+        this.pvpPulse = label?.animate?.([
+          { color: guarded ? '#bae6fd' : '#fecdd3', backgroundColor: guarded ? '#0369a1' : '#9f1239' },
+          { color: '#fecdd3', backgroundColor: 'transparent' }
+        ], { duration: 480, easing: 'ease-out' });
       }
 
       _spawn(tex, pos, o = {}) {
@@ -14688,6 +14697,7 @@
         // Posisikan kendaraan lebih dulu supaya Hero tidak tertinggal satu frame.
         this.vehicles.update(dt, this.input, this.citizens);
         this.hero.update(dt, this.input, this.camCtrl.yaw, this.citizens);
+        this.hero.applyPvpReaction(dt);
         this.robot.update(dt);
         this.power.update(dt);
         this.sky.update(dt);
