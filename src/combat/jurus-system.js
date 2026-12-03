@@ -338,7 +338,8 @@
           const floor = world.getGroundHeight(p.x, p.z);
           const surface = world.getLandingSurface(p.x, p.z, p.y + 0.035);
           if (world.isCircleBlocked(p.x, p.z, 0.58, Math.max(floor, surface ?? floor))) {
-            showToast('Geser ke atas permukaan yang bisa dipijak untuk mendarat.', 'bolt');
+            if (this.app.playerHints) this.app.playerHints.noteObstacle('landing', 0.25);
+            else showToast('Geser ke atas permukaan yang bisa dipijak untuk mendarat.', 'bolt');
             return;
           }
           this.stopFlight();
@@ -398,13 +399,19 @@
         const speed = inArena ? (boost ? 31 : 18) : (boost ? 44 : 26);
         const distance = dt * speed * inputMag * (attacking ? 0.68 : 1);
         const limit = world.worldLimit - 0.65;
-        hero.pos.x = clamp(hero.pos.x + dx / length * distance, -limit, limit);
-        hero.pos.z = clamp(hero.pos.z + dz / length * distance, -limit, limit);
+        const nextX = hero.pos.x + dx / length * distance;
+        const nextZ = hero.pos.z + dz / length * distance;
+        hero.pos.x = clamp(nextX, -limit, limit);
+        hero.pos.z = clamp(nextZ, -limit, limit);
         if (inArena) this.app.sky.clampHero(hero.pos);
-        world.resolveCircleCollision(hero.pos, 0.58, true);
+        const contact = inputMag > 0.08 ? (this.flightContact ??= { kind: null }) : null;
+        if (contact) contact.kind = Math.hypot(hero.pos.x - nextX, hero.pos.z - nextZ) > 0.005 ? 'boundary' : null;
+        world.resolveCircleCollision(hero.pos, 0.58, true, contact);
+        if (contact?.kind) this.app.playerHints?.noteObstacle(contact.kind, dt);
         const { x, y, z } = hero.pos;
         const elevation = world.getGroundHeight(x, z);
         const surface = world.getLandingSurface(x, z, y + 0.035);
+        this.landingSurfaceY = surface != null && surface > elevation + 0.35 ? surface : null;
         const targetY = Math.max(this.flightHeight + elevation, (surface ?? elevation) + 0.75);
         hero.pos.y += clamp(targetY - y, -12 * dt, 13 * dt);
         if (inputMag > 0.08) {

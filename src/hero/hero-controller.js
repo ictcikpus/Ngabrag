@@ -763,7 +763,14 @@
         }
 
         // Resolve walls at the Hero's height, then look for support below the feet.
-        this.world.resolveCircleCollision(this.pos, 0.58, true);
+        const tryMoving = inputMag > 0.08;
+        const contact = tryMoving ? (this.moveContact ??= { kind: null }) : null;
+        if (contact) contact.kind = null;
+        const attemptedX = this.pos.x, attemptedZ = this.pos.z;
+        this.world.resolveCircleCollision(this.pos, 0.58, true, contact);
+        if (contact?.kind && (attemptedX - this.pos.x) * worldX + (attemptedZ - this.pos.z) * worldZ > 0.003 * inputMag) {
+          this.life?.app?.playerHints?.noteObstacle(contact.kind, dt);
+        }
         const { x, y, z } = this.pos;
         const building = this.world.getBuildingAt(x, z);
         GameState.currentBuilding = building && y < building.h - 0.04 ? building : null;

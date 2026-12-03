@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="player-hints-hud-20261203">
+  <meta name="ngabrag-release" content="navigation-hints-hud-20261203">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -371,6 +371,9 @@
       transform: none !important; box-shadow: 0 4px 14px #0005;
     }
     #context-prompt-text { line-height: 1.3; }
+    #context-prompt.is-access { min-height: 36px; padding: 5px 8px; }
+    #context-prompt.is-access #context-prompt-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    #context-prompt:disabled { cursor: default; pointer-events: none; }
     #hud-throw-item { bottom: max(132px, calc(118px + env(safe-area-inset-bottom))); }
     #hud-sky-boss { top: max(63px, calc(49px + env(safe-area-inset-top))); width: min(280px, 52vw); }
     #hud-sky-boss-health { width: 100%; height: 5px; accent-color: #67e8f9; }
@@ -1714,7 +1717,7 @@
         fragments.instanceMatrix.needsUpdate = true;
         crater.add(fragments);
         this.scene.add(crater);
-        const collider = this.addBoxCollider(x, z, axis === 'x' ? 7.9 : 13.4, axis === 'x' ? 13.4 : 7.9);
+        const collider = this.addBoxCollider(x, z, axis === 'x' ? 7.9 : 13.4, axis === 'x' ? 13.4 : 7.9, undefined, 'road');
         this.brokenRoads.push({ x, z, axis, group: crater, collider });
         this.onSharedChange?.({ kind: 'road', pos: [x, z, axis], active: true });
         return true;
@@ -1744,13 +1747,13 @@
         return true;
       }
 
-      addBoxCollider(x, z, w, d, topY) {
+      addBoxCollider(x, z, w, d, topY, obstacleKind) {
         const collider = {
           minX: x - w * 0.5,
           maxX: x + w * 0.5,
           minZ: z - d * 0.5,
           maxZ: z + d * 0.5,
-          topY
+          topY, obstacleKind
         };
         this.colliders.push(collider);
         return collider;
@@ -1783,7 +1786,7 @@
         return top;
       }
 
-      resolveCircleCollision(pos, radius = 0.58, respectHeight = false) {
+      resolveCircleCollision(pos, radius = 0.58, respectHeight = false, contact = null) {
         let hit = false;
 
         // World perimeter: sekolah edukasi dan hutan memiliki batas arena terpisah.
@@ -1798,6 +1801,8 @@
           if (pos.z > this.worldLimit - radius) { pos.z = this.worldLimit - radius; hit = true; }
         }
 
+        if (hit && contact) contact.kind = 'boundary';
+
         // Static wall colliders
         for (let i = 0; i < this.colliders.length; i++) {
           const b = this.colliders[i];
@@ -1811,6 +1816,7 @@
           const distSq = dx * dx + dz * dz;
           if (distSq < radius * radius) {
             hit = true;
+            if (contact && !contact.kind) contact.kind = b.obstacleKind || 'obstacle';
             const dist = Math.sqrt(distSq);
             if (dist > 0.0001) {
               const overlap = radius - dist;
@@ -1842,6 +1848,7 @@
             const distSq = dx * dx + dz * dz;
             if (distSq < radius * radius) {
               hit = true;
+              if (contact && contact.kind !== 'boundary') contact.kind = 'door';
               const dist = Math.sqrt(distSq);
               if (dist > 0.0001) {
                 const overlap = radius - dist;
@@ -2138,7 +2145,7 @@
             box.castShadow = true;
             box.receiveShadow = true;
             this.scene.add(box);
-            const buildingCollider = this.addBoxCollider(lm.x, lm.z, lm.w, lm.d, lm.h);
+            const buildingCollider = this.addBoxCollider(lm.x, lm.z, lm.w, lm.d, lm.h, 'sealed-building');
 
             const signTex = TextureFactory.createSignTexture(lm.title, lm.subtitle, '#0f172a', lm.accent);
             const signMat = new THREE.MeshStandardMaterial({
@@ -2339,20 +2346,20 @@
         northWall.position.set(lm.x, lm.h * 0.5, lm.z - lm.d * 0.5);
         northWall.castShadow = true;
         this.scene.add(northWall);
-        this.addBoxCollider(lm.x, lm.z - lm.d * 0.5, lm.w, wallThick, lm.h);
+        this.addBoxCollider(lm.x, lm.z - lm.d * 0.5, lm.w, wallThick, lm.h, 'wall');
 
         // West & East walls (solid)
         const westWall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, lm.h, lm.d), wallMat);
         westWall.position.set(lm.x - lm.w * 0.5, lm.h * 0.5, lm.z);
         westWall.castShadow = true;
         this.scene.add(westWall);
-        this.addBoxCollider(lm.x - lm.w * 0.5, lm.z, wallThick, lm.d, lm.h);
+        this.addBoxCollider(lm.x - lm.w * 0.5, lm.z, wallThick, lm.d, lm.h, 'wall');
 
         const eastWall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, lm.h, lm.d), wallMat);
         eastWall.position.set(lm.x + lm.w * 0.5, lm.h * 0.5, lm.z);
         eastWall.castShadow = true;
         this.scene.add(eastWall);
-        this.addBoxCollider(lm.x + lm.w * 0.5, lm.z, wallThick, lm.d, lm.h);
+        this.addBoxCollider(lm.x + lm.w * 0.5, lm.z, wallThick, lm.d, lm.h, 'wall');
 
         // South front wall with central doorway opening
         const sideSegW = (lm.w - doorW) * 0.5;
@@ -2362,13 +2369,13 @@
         southLeft.position.set(lm.x - (doorW * 0.5 + sideSegW * 0.5), lm.h * 0.5, southZ);
         southLeft.castShadow = true;
         this.scene.add(southLeft);
-        this.addBoxCollider(lm.x - (doorW * 0.5 + sideSegW * 0.5), southZ, sideSegW, wallThick, lm.h);
+        this.addBoxCollider(lm.x - (doorW * 0.5 + sideSegW * 0.5), southZ, sideSegW, wallThick, lm.h, 'wall');
 
         const southRight = new THREE.Mesh(new THREE.BoxGeometry(sideSegW, lm.h, wallThick), wallMat);
         southRight.position.set(lm.x + (doorW * 0.5 + sideSegW * 0.5), lm.h * 0.5, southZ);
         southRight.castShadow = true;
         this.scene.add(southRight);
-        this.addBoxCollider(lm.x + (doorW * 0.5 + sideSegW * 0.5), southZ, sideSegW, wallThick, lm.h);
+        this.addBoxCollider(lm.x + (doorW * 0.5 + sideSegW * 0.5), southZ, sideSegW, wallThick, lm.h, 'wall');
 
         // Header above doorway
         const headerH = lm.h - doorH;
@@ -3678,7 +3685,10 @@
               ? this.world.stallImpact(v.pos, radius) : null;
             const collapsedStall = stall && this._hitWarung(v, stall, speed);
             if (collapsedStall && !v.disabled) v.speed *= 0.29;
-            if (this.world.resolveCircleCollision(v.pos, radius) || hitTraffic) {
+            const contact = this.moveContact ??= { kind: null };
+            contact.kind = null;
+            if (this.world.resolveCircleCollision(v.pos, radius, false, contact) || hitTraffic) {
+              if (speed > 2.2) window.ngabragApp?.playerHints?.noteObstacle(hitTraffic ? 'traffic' : contact.kind, 0.25);
               if (Math.abs(v.speed) > 10 && v.impactCooldown <= 0 && v.boardGrace <= 0 && v.contactHold <= 0) {
                 this.damageVehicle(v, Math.min(37, Math.abs(v.speed) * 1.4));
                 v.impactCooldown = 0.65;
@@ -8703,7 +8713,7 @@
             this._box(house, 0.99, 0.75, 0.08, windowGlow, wx, 1.62, 2.8);
           }
           this._box(house, 2.0, 0.18, 1.5, this._mat(0xc5b6a0), 0, 0.09, 3.08, false);
-          this.world.addBoxCollider(x, z, 6.7, 5.4, 2.8);
+          this.world.addBoxCollider(x, z, 6.7, 5.4, 2.8, 'sealed-building');
           this.homes.push({ x, z: z + 3.55, door, windowGlow, residents: 0, arrived: 0, doorT: 0 });
         });
       }
@@ -11039,7 +11049,7 @@
         const cx = bx + dx * len * 0.5; const cz = bz + dz * len * 0.5;
         const horiz = Math.abs(dx) > Math.abs(dz);
         const w = horiz ? len : 1.7; const d = horiz ? 1.7 : len;
-        tr.log = { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 };
+        tr.log = { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, obstacleKind: 'tree' };
         app.world.colliders.push(tr.log);
         if (!remote && (!app.multiplayer?.room?.ready || app.multiplayer.isWorldHost())) {
           app.multiplayer?.publishWorldChange({ kind: 'tree', index: app.world.trees.indexOf(tr), state: 'down', angle: tr.ang });
@@ -14371,7 +14381,7 @@
         } else if (GameState.nearestVehicle) {
           void this.boardVehicle(GameState.nearestVehicle);
         } else {
-          showToast('Dekati mobil atau motor untuk naik!', 'car');
+          this.playerHints.noteObstacle('no-ride', 0.25);
         }
       }
 
@@ -14384,7 +14394,7 @@
           seat = this.multiplayer?.room?.ready ? await this.multiplayer.reserveVehicle(vehicle) : 'driver';
         } finally { this._vehicleClaiming = false; }
         if (!seat) {
-          showToast('Kendaraan penuh atau sedang digunakan. Cari kendaraan lain!', 'alert');
+          this.playerHints.noteObstacle('ride-unavailable', 0.25);
           return;
         }
         if (vehicle.disabled || GameState.inVehicle || GameState.vehicleTransition ||
@@ -14633,20 +14643,31 @@
         const promptIcon = document.getElementById('context-prompt-icon');
         const promptText = document.getElementById('context-prompt-text');
         if (promptEl && promptText) {
-          const setPrompt = (icon, label) => {
+          const setPrompt = (icon, label, access = false, unavailable = false) => {
             promptEl.classList.remove('hidden');
+            promptEl.classList.toggle('is-access', access);
+            promptEl.disabled = unavailable;
             if (promptIcon && promptIcon.dataset.iconType !== icon) {
               promptIcon.dataset.iconType = icon;
               promptIcon.innerHTML = GameIcons.svg(icon, 'w-4 h-4');
             }
             if (promptText.textContent !== label) promptText.textContent = label;
           };
-          if (GameState.inVehicle || (this.life && this.life.busy)) {
+          if (GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition || this.life?.busy ||
+              this.power.flying || this.multiplayer?.chat?.panel?.hidden === false) {
             promptEl.classList.add('hidden');
           } else if (GameState.nearestVehicle) {
-            setPrompt(isTwoWheel(GameState.nearestVehicle.type) ? 'bike' : 'car', `Naik ${GameState.nearestVehicle.name} [E / G]`);
+            const vehicle = GameState.nearestVehicle;
+            const singleSeat = isTwoWheel(vehicle.type);
+            const vehicleType = ({ motorbike: 'Motor', bicycle: 'Sepeda', horse: 'Kuda' })[vehicle.type] || 'Mobil';
+            const hasDriver = Boolean(this.multiplayer?.remoteVehicle(vehicle));
+            const label = hasDriver && singleSeat ? `${vehicleType} sedang dipakai. Cari yang lain.` :
+              `${hasDriver ? 'Menumpang mobil' : `Naik ${vehicleType.toLowerCase()}`} · ${GameState.touchUIEnabled ? 'Ketuk di sini' : 'E / G'}`;
+            setPrompt(singleSeat ? 'bike' : 'car', label, true, hasDriver && singleSeat);
           } else if (GameState.nearestDoor) {
-            setPrompt('door', `${GameState.currentBuilding ? 'Keluar' : 'Masuk'} Pintu ${GameState.nearestDoor.buildingTitle} [E]`);
+            const door = GameState.nearestDoor;
+            const action = door.isOpen ? (GameState.currentBuilding ? 'Keluar' : 'Masuk') : 'Buka pintu';
+            setPrompt('door', `${action} · ${GameState.touchUIEnabled ? 'Ketuk di sini' : 'E'}`, true);
           } else if (GameState.nearestServiceZone) {
             setPrompt('store', GameState.nearestServiceZone.label);
           } else if (GameState.nearestCitizen) {

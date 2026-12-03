@@ -4,6 +4,18 @@
   const displayTime = 5400;
   const checkInterval = 250;
   const recentDamage = 4700;
+  const obstacles = {
+    boundary: ['Batas area', 'Putar balik ke jalur yang tersedia.'],
+    road: ['Jalan rusak', 'Cari jalur memutar.'],
+    tree: ['Pohon tumbang', 'Ambil jalur lain.'],
+    obstacle: ['Jalur terhalang', 'Belok atau mundur sedikit.'],
+    wall: ['Terhalang dinding', 'Cari pintu masuk atau jalur lain.'],
+    'sealed-building': ['Bangunan tidak bisa dimasuki', 'Lewati dari sisi luar.'],
+    traffic: ['Ada kendaraan di depan', 'Pelankan laju dan beri jarak.'],
+    landing: ['Belum bisa mendarat', 'Geser ke atap atau tanah terbuka.'],
+    'no-ride': ['Belum dekat kendaraan', 'Dekati kendaraan yang bisa dinaiki.'],
+    'ride-unavailable': ['Belum bisa naik', 'Coba kendaraan lain atau tunggu.']
+  };
   const hint = (key, title, action, priority, cooldown = 22000) => ({ key, title, action, priority, cooldown });
 
   root.NgabragPlayerHints = class {
@@ -31,6 +43,37 @@
       if (amount <= 0) return;
       this.healing = { amount, until: now + displayTime };
       this.nextCheck = 0;
+    }
+
+    noteObstacle(kind, dt, now = performance.now()) {
+      if (!kind) return;
+      const previous = this.contact;
+      const duration = previous?.kind === kind && now - previous.at <= 180 ? previous.duration + dt : dt;
+      this.contact = { kind, at: now, duration };
+      if (duration < 0.22) return;
+      this.obstacle = { kind, until: now + 2850 };
+    }
+
+    _navigation(now) {
+      const { app, state } = this;
+      if (state.vehicleTransition || state.roomTransition || app.life?.busy) return null;
+      const kind = this.obstacle?.until > now && this.obstacle.kind;
+      if (kind === 'door' && !state.nearestDoor) {
+        return hint('obstacle-door', 'Pintu tertutup', 'Dekati bagian depan pintu untuk membukanya.', 2, 10000);
+      }
+      if (kind && kind !== 'door') {
+        const [title, action] = obstacles[kind] || obstacles.obstacle;
+        return hint(`obstacle-${kind}`, title, action, 2, 10000);
+      }
+      const surface = app.power?.landingSurfaceY;
+      if (app.power?.flying && Number.isFinite(surface) && !app.sky?.inArena) {
+        const { x, z } = app.hero.pos;
+        if (!app.world.isCircleBlocked(x, z, 0.58, surface)) {
+          return hint('roof-landing', 'Bisa mendarat di sini',
+            state.touchUIEnabled ? 'Tahan MENDARAT untuk turun.' : 'Tekan Y untuk mendarat.', 1, 12500);
+        }
+      }
+      return null;
     }
 
     _pick(now) {
@@ -80,6 +123,8 @@
       if (state.inVehicle && state.activeVehicle && state.activeVehicle.integrity < state.activeVehicle.maxIntegrity * 0.34 && !state.activeVehicle.noEngine) {
         return hint('vehicle-damage', 'Kendaraan rusak', 'Pelankan laju. Perbaiki di bengkel.', 2);
       }
+      const navigation = this._navigation(now);
+      if (navigation) return navigation;
       if (state.nitro <= 14) {
         const action = app.life?.gymActivity?.resting ? 'Tunggu stamina pulih.' :
           state.inVehicle ? 'Lepas NITRO sebentar.' : 'Lepas LARI sebentar.';
