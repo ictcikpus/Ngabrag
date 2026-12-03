@@ -143,7 +143,7 @@ const inputState = { started: true, paused: false, inVehicle: true };
 const keyHandlers = {};
 const touchContext = { GameState: inputState, Haptics: { buzz() {} },
   window: { ngabragApp: { manualPause: false, forest: {} }, addEventListener(name, fn) { keyHandlers[name] = fn; } },
-  document: { getElementById: element },
+  document: { getElementById: element, addEventListener() {} },
   setTimeout(fn) { const timer = { fn, cancelled: false }; timers.push(timer); return timer; },
   clearTimeout(timer) { if (timer) timer.cancelled = true; }
 };
@@ -166,6 +166,14 @@ touch('pointerdown');
 timers.filter(t => !t.cancelled).forEach(t => t.fn());
 touch('pointerup');
 assert.equal(exits, 1, 'long touch explicitly exits vehicle');
+inputState.activeVehicle = { name: 'Motor A' };
+touch('pointerdown');
+inputState.activeVehicle = { name: 'Motor B' };
+timers.filter(t => !t.cancelled).forEach(t => t.fn());
+touch('pointerup');
+assert.equal(exits, 1, 'press and hold from a different seat cannot eject the current rider');
+keyHandlers.keydown({ code: 'KeyG', repeat: true });
+assert.equal(exits, 1, 'keyboard auto-repeat is ignored');
 keyHandlers.keydown({ code: 'KeyQ', target: { tagName: 'DIV' }, preventDefault() {} });
 assert.equal(exits, 1, 'Q cannot accidentally exit car');
 keyHandlers.keydown({ code: 'KeyG', target: { tagName: 'DIV' }, preventDefault() {} });
@@ -175,13 +183,15 @@ assert.equal(exits, 2, 'G deliberately exits car');
 let timeoutMode = true;
 const mpContext = {
   nowFromServer: () => 4000, leaseRefresh: 3000,
+  ownedBy: (lease, uid, token) => lease?.owner === uid && lease?.token === token,
   withTimeout: p => p,
   refreshLease: async () => { if (timeoutMode) throw new Error('network timeout'); return false; }
 };
 const MP = harness(between(mpCode, '  maintainClaims() {', '  publishWorldChange(change) {'), mpContext);
 const mp = new MP();
 mp.room = { connected: true, syncing: false };
-mp.backend = { uid: 'tester' };
+let readValue = null;
+mp.backend = { uid: 'tester', read: async () => readValue };
 mp.claims = new Map();
 let forced = 0;
 mp.lostResource = () => forced++;
@@ -192,6 +202,11 @@ await claim.refreshPromise;
 assert.equal(forced, 0, 'one network timeout cannot eject player');
 assert.equal(mp.claims.size, 1, 'seat claim retained after temporary timeout');
 timeoutMode = false;
+claim.next = 0;
+mp.maintainClaims();
+await claim.refreshPromise;
+assert.equal(forced, 0, 'an empty lease only schedules another attempt');
+readValue = { owner: 'other', token: 'session', until: 9000 };
 claim.next = 0;
 mp.maintainClaims();
 await claim.refreshPromise;

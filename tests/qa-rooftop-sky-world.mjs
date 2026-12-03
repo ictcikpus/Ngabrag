@@ -80,6 +80,22 @@ app.power.recordPlayDay(new Date(+now + 2 * 86400000));
 assert.equal(app.power.flightUnlocked, true);
 input.moveX = 0;
 
+// Exercise real gym controls with stale directional input and low stamina.
+app.life._pass = () => true;
+for (const [action, kind] of [['gym_bench', 'bench'], ['gym_treadmill', 'treadmill'], ['gym_rope', 'rope']]) {
+  const zone = world.serviceZones.find(candidate => candidate.action === action);
+  hero.pos.copy(zone.pos);
+  await app.life.startGym(kind, zone);
+  input.moveX = 1;
+  state.nitro = 0;
+  for (let i = 0; i < 30; i++) app.life.heroUpdate(0.04, input);
+  assert.equal(app.life.gymActivity?.type, kind, 'gym activity requires deliberate exit');
+  app.life.pressAction('e');
+  assert.equal(app.life.gymActivity, null);
+}
+input.moveX = 0;
+state.nitro = 100;
+
 // Use actual map geometry and the standard Hero movement step.
 const house = app.life.homes.find(h => h.x === -29) || app.life.homes[0];
 assert.ok(house);

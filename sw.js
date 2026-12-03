@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'awanraga-rooftop-world-20261201';
+const release = 'room-chat-stability-20261203';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -15,6 +15,7 @@ const essentials = [
   './multiplayer.js',
   './multiplayer-combat.js',
   './multiplayer-world.js',
+  './multiplayer-chat.js',
   './multiplayer-occupancy.js',
   './narrative.js',
   './economy-balance.js',

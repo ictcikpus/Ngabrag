@@ -1,6 +1,14 @@
-# NGABRAG — Awanraga, atap, dan kontrol HP
+# NGABRAG — Chat room, cuaca, kendaraan, dan gym
 
 Ekstrak ZIP, lalu salin seluruh isinya ke folder utama repositori NGABRAG. Timpa file yang namanya sama dan pertahankan susunan folder `src` dan `tests`. Gunakan repositori yang sudah berisi aset dan modul game dari rilis sebelumnya. Setelah perubahan muncul di server, buka ulang game dan terapkan pembaruan jika muncul pemberitahuan PWA. Progres tetap menggunakan penyimpanan game yang sama.
+
+
+Untuk mengaktifkan chat, buka **Firebase Console → Realtime Database → Rules** pada proyek NGABRAG, terapkan bagian `ngabragMultiplayerV1` dari `database.rules.json`, lalu klik **Publish**. Jika database yang sama dipakai aplikasi lain, pertahankan aturan untuk jalur aplikasi tersebut. Minta semua pemain memuat ulang versi game terbaru sebelum bergabung lagi.
+
+- **Motor dan mobil.** PC memakai **G** untuk naik atau turun. HP tetap harus menahan **TURUN**. Melepas jari sebelum waktunya, pindah tab, atau koneksi putus sesaat tidak dianggap sebagai perintah turun. Kendaraan yang rusak total dan penindakan petugas ketika Hero berstatus buronan masih dapat memaksa Hero turun.
+- **Alat gym.** Bench press, treadmill, dan lompat tali berhenti ketika menekan **E** di PC atau **SELESAI** di HP. Stamina yang habis membuat Hero beristirahat di tempat. Saat tersambung lagi, game mencoba memperbarui hak pakai dan hanya mengakhiri sesi jika tempat itu benar-benar sudah ditempati pemain lain.
+- **Cuaca.** Saat sinkronisasi dunia aktif, semua pemain mengikuti cuaca room. Host dapat menggunakan tombol cuaca. Jika backend belum memberi akses sinkronisasi dunia, pemain dengan patch ini memakai jadwal cuaca yang sama berdasarkan waktu room.
+- **Chat teks.** Buka **Chat** di HUD atau tekan **Enter** di PC setelah masuk room. Pesan dapat dibaca pemain dalam room yang sama tanpa syarat jarak antar Hero. Panjang pesan maksimal 160 karakter. Chat menampilkan hingga 48 pesan terbaru, dan panel dapat ditutup kembali saat bermain.
 
 | Aksi | PC | HP |
 | --- | --- | --- |

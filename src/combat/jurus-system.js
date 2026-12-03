@@ -577,13 +577,18 @@
           if (comboLabel.textContent !== value) comboLabel.textContent = value;
         }
         const holdHints = [
-          ['slot-top1-hold', Boolean(this.selected) && !GameState.inVehicle && !this.flying],
+          ['slot-top1-hold', GameState.inVehicle || (Boolean(this.selected) && !this.flying)],
           ['slot-top2-hold', this.surgeUnlocked && !GameState.inVehicle],
           ['slot-top3-hold', this.flightUnlocked && !GameState.inVehicle]
         ];
         for (const [id, enabled] of holdHints) {
           const hint = document.getElementById(id);
-          if (hint) hint.hidden = !enabled;
+          if (!hint) continue;
+          hint.hidden = !enabled;
+          if (id === 'slot-top1-hold') {
+            const text = GameState.inVehicle ? 'TAHAN' : 'TAHAN X';
+            if (hint.textContent !== text) hint.textContent = text;
+          }
         }
         this.moveButton.disabled = this.cooldown > 0;
         this.surgeButton.disabled = this.surgeCooldown > 0;

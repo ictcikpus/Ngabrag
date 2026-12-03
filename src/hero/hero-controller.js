@@ -505,7 +505,7 @@
 
       update(dt, input, cameraYaw, citizens) {
         // Stamina passive regeneration
-        if (!input.sprint && this.rollTimer <= 0) {
+        if ((!input.sprint || this.life?.gymActivity) && this.rollTimer <= 0) {
           GameState.nitro = Math.min(100, GameState.nitro + 12 * dt * GameStats.staMult());
         }
 
@@ -576,6 +576,7 @@
               GameState.inVehicle = true;
               GameState.activeVehicle = tr.vehicle;
               GameState.vehicleRole = tr.seatRole;
+              if (tr.seatRole === 'driver') tr.vehicle.boardGrace = 0.95;
               this.sound.syncRadio(!tr.vehicle.noEngine && tr.seatRole === 'driver');
               showToast(`${tr.seatRole === 'passenger' ? 'Menumpang' : 'Mengendarai'} ${tr.vehicle.name}`, isBike ? 'bike' : 'car');
             } else {

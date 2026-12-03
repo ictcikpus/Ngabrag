@@ -1,7 +1,8 @@
 import { firebaseConfig } from './firebase-config.js';
 import { createStrike, strikeHitsHero, estimatePeerVelocity, predictedPeerPosition } from './multiplayer-combat.js';
-import { captureRoomWorld, applyRoomWorld, mergeWorldChange, createRoomEffect, playRoomEffect } from './multiplayer-world.js';
-import { leasePath, claimLease, refreshLease, releaseLease, leaseRefresh } from './multiplayer-occupancy.js';
+import { captureRoomWorld, applyRoomWorld, mergeWorldChange, createRoomEffect, playRoomEffect, weatherForRoom } from './multiplayer-world.js';
+import { leasePath, claimLease, refreshLease, releaseLease, leaseRefresh, ownedBy } from './multiplayer-occupancy.js';
+import { NgabragRoomChat } from './multiplayer-chat.js';
 
 const sdkBase = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const namespace = 'ngabragMultiplayerV1';
@@ -202,6 +203,7 @@ export class NgabragMultiplayer {
     this.status = document.getElementById('mp-status');
     this.badge = document.getElementById('mp-badge');
     this.link = document.getElementById('mp-link');
+    this.chat = new NgabragRoomChat(this);
     this.codeInput.value = normalizeCode(new URL(location.href).searchParams.get('room'));
     this.form.addEventListener('submit', event => { event.preventDefault(); void this.enter(false); });
     document.getElementById('mp-create').addEventListener('click', () => { void this.enter(true); });
@@ -214,8 +216,8 @@ export class NgabragMultiplayer {
   }
 
   open() {
-    this.app.input.keys = {};
-    this.app.input.joyX = this.app.input.joyY = 0;
+    this.app.input.resetMovement();
+    this.chat.close();
     if (!this.dialog.open) this.dialog.showModal();
   }
 
@@ -273,7 +275,7 @@ export class NgabragMultiplayer {
       const room = this.room = {
         code, token, roomPath, startedAt: meta.startedAt, connected: true, connectionVersion: 0,
         soloHour: this.state.clock, soloWorld: captureRoomWorld(this.app),
-        soloWeatherMode: this.app.weather.mode, pvpEnabled: false, worldEnabled: false
+        soloWeatherMode: this.app.weather.mode, pvpEnabled: false, worldEnabled: false, effectsEnabled: false
       };
       this.attackSeq = 0;
       this.claims.clear();
@@ -285,6 +287,9 @@ export class NgabragMultiplayer {
       const spawn = await this.claimSeat(room, true);
       room.ready = true;
       room.lastSent = 0;
+      this.app.weather.mode = 'auto';
+      this.app.weather.timer = 70;
+      this.chat.attach(room);
       if (!this.state.started) this.startGame();
       if (spawn && !this.app.recovery.active) this.placeHero(spawn);
 
@@ -402,45 +407,57 @@ export class NgabragMultiplayer {
   async enableSharedWorld(room) {
     if (this.room !== room || !room.connected || !room.mine) return;
     const version = room.connectionVersion;
+    const currentRoom = () => this.room === room && room.connected && room.connectionVersion === version;
     const path = room.roomPath + '/shared/world';
+    room.worldEnabled = false;
+    room.effectsEnabled = false;
+    room.unsubWorld?.();
     try {
-      // Probe the effect field before ever sending a real cast. Older rules
-      // retain the working legacy multiplayer without sudden permission errors.
-      const sample = this.snapshot();
-      const ready = createRoomEffect('ready', 'none', this.app.hero.pos, 1);
-      await withTimeout(this.backend.write(room.mine + '/state', {
-        ...sample, element: this.state.jurus?.element || 'listrik',
-        surge: Boolean(this.app.power?.surge > 0),
-        effect: ready, seen: this.backend.timestamp()
-      }), 5000);
-      await withTimeout(this.backend.transaction(path, current => current || captureRoomWorld(this.app)), 7000);
-      if (this.room !== room || !room.connected || room.connectionVersion !== version) return;
-      room.unsubWorld?.();
+      const result = await withTimeout(this.backend.transaction(path, current => current || captureRoomWorld(this.app)), 7000);
+      if (!currentRoom()) return;
       room.worldEnabled = true;
       room.worldEverEnabled = true;
-      room.signature = '';
-      room.unsubWorld = this.backend.watch(path, data => this.receiveWorld(room, data), error => {
-        if (this.room !== room) return;
+      this.receiveWorld(room, result.snapshot?.val?.());
+      room.unsubWorld = this.backend.watch(path, data => this.receiveWorld(room, data), () => {
+        if (!currentRoom()) return;
         room.worldEnabled = false;
-        this.status.textContent = 'Sinkronisasi dunia terputus. Periksa Rules Firebase dan koneksi.';
-        room.unsubWorld?.();
-        room.unsubWorld = null;
+        room.weatherReady = false;
+        this.status.textContent = 'Cuaca memakai jadwal room. Sinkronisasi objek kota belum tersedia.';
       });
-      this.status.textContent = 'Ruang tersinkron: Hero, kerusakan kota, cuaca dan efek jurus bersama.';
+      this.status.textContent = 'Ruang tersinkron. Cuaca dan kondisi kota mengikuti room.';
     } catch (error) {
-      if (this.room !== room || room.connectionVersion !== version) return;
+      if (!currentRoom()) return;
       room.worldEnabled = false;
-      this.status.textContent = isDenied(error)
-        ? 'Hero online aktif. Perbarui Rules Firebase agar kerusakan dunia & efek jurus sama.'
-        : 'Hero online aktif. Sinkronisasi dunia belum siap; coba masuk ulang saat koneksi stabil.';
+      room.weatherReady = false;
+      this.status.textContent = 'Cuaca memakai jadwal room. Sinkronisasi objek kota perlu koneksi dan Rules Firebase.';
     }
+    if (!currentRoom()) return;
+    // Efek jurus punya dukungan Rules sendiri. Cuaca tetap sinkron bila proba efek ditolak.
+    try {
+      const ready = createRoomEffect('ready', 'none', this.app.hero.pos, 1);
+      await withTimeout(this.backend.write(room.mine + '/state', {
+        ...this.snapshot(), element: this.state.jurus?.element || 'listrik',
+        surge: Boolean(this.app.power?.surge > 0), effect: ready, seen: this.backend.timestamp()
+      }), 5000);
+      if (!currentRoom()) return;
+      room.effectsEnabled = true;
+      room.signature = '';
+    } catch (error) { /* Posisi, cuaca, dan chat tetap berjalan. */ }
   }
 
   receiveWorld(room, data) {
-    if (this.room !== room || !room.connected || !room.worldEnabled || !data) return;
+    if (this.room !== room || !room.connected || !room.worldEnabled || data?.version !== 1) return;
     this.worldApplying = true;
-    try { applyRoomWorld(this.app, this.state, data); }
-    finally { this.worldApplying = false; }
+    try {
+      const changed = applyRoomWorld(this.app, this.state, data, { immediateWeather: !room.weatherReady });
+      if (changed) room.weatherReady = true;
+    } finally { this.worldApplying = false; }
+  }
+
+  fallbackWeather() {
+    const room = this.room;
+    if (!room?.ready || !room.connected || room.worldEnabled || room.weatherReady) return null;
+    return weatherForRoom(room.startedAt, nowFromServer(this.backend));
   }
 
   // All multiplayer clients compete for the same Firebase key. A losing
@@ -451,12 +468,14 @@ export class NgabragMultiplayer {
     if (!room.connected || room.syncing || this.pendingClaims.has(resource)) return false;
     if (this.claims.has(resource)) return true;
     this.pendingClaims.add(resource);
+    const version = room.connectionVersion;
+    const clock = () => nowFromServer(this.backend);
     try {
       if (this.pendingReleases.has(resource)) await this.pendingReleases.get(resource);
       const path = leasePath(room.roomPath, resource);
-      const granted = await withTimeout(claimLease(this.backend, path, room.token, nowFromServer(this.backend)), 6500);
-      if (this.room !== room || !room.connected || room.syncing) {
-        if (granted) void releaseLease(this.backend, path, room.token).catch(() => {});
+      const granted = await withTimeout(claimLease(this.backend, path, room.token, clock), 6500);
+      if (this.room !== room || !room.connected || room.syncing || room.connectionVersion !== version) {
+        if (granted && this.room !== room) void releaseLease(this.backend, path, room.token).catch(() => {});
         return false;
       }
       if (granted) this.claims.set(resource, { path, room, next: nowFromServer(this.backend) + leaseRefresh });
@@ -543,49 +562,64 @@ export class NgabragMultiplayer {
 
   lostResource(resource) {
     const act = this.app.life?.heroAct;
-    if (act && (resource === `gym_${act.type}_${act.st?.sharedIndex ?? 0}` &&
-      ['bench', 'treadmill', 'rope'].includes(act.type))) {
+    if (act?.resource === resource) {
       this.app.life.endHeroActivity();
-      this.status.textContent = 'Hak pakai alat latihan berakhir. Coba lagi.';
+      this.status.textContent = 'Alat latihan sudah ditempati pemain lain.';
+      this.app.showMultiplayerNotice?.(this.status.textContent);
     }
-    const vehicle = this.state.activeVehicle || this.state.vehicleTransition?.vehicle;
-    const role = this.state.vehicleTransition?.seatRole || this.state.vehicleRole || 'driver';
+    const boarding = this.state.vehicleTransition?.entering && this.state.vehicleTransition;
+    const vehicle = this.state.activeVehicle || boarding?.vehicle;
+    const role = boarding?.seatRole || this.state.vehicleRole || 'driver';
     if (vehicle && resource === `vehicle_${vehicle.sharedId}_${role}`) {
-      if (this.state.vehicleTransition?.entering) this.state.vehicleTransition = null;
+      if (boarding) {
+        this.state.vehicleTransition = null;
+        if (vehicle.doorPivot) vehicle.doorPivot.rotation.y = 0;
+        this.app.hero.pos.copy(boarding.startPos);
+        this.app.hero.rig.root.position.copy(boarding.startPos);
+      }
       if (this.state.inVehicle) this.app.hero.startVehicleTransition(vehicle, false);
-      this.status.textContent = 'Hak pakai kendaraan berakhir. Silakan naik kembali.';
+      this.status.textContent = 'Kursi sudah ditempati pemain lain.';
+      this.app.showMultiplayerNotice?.(this.status.textContent);
     }
   }
 
   maintainClaims() {
     const room = this.room;
     if (!room?.connected || room.syncing) return;
-    const now = nowFromServer(this.backend);
+    const version = room.connectionVersion;
+    const clock = () => nowFromServer(this.backend);
+    const now = clock();
     for (const [key, item] of this.claims) {
       if (item.room !== room || item.refreshing || now < item.next) continue;
       item.refreshing = true;
       item.next = now + leaseRefresh;
-      item.refreshPromise = withTimeout(refreshLease(this.backend, item.path, room.token, now), 6500).then(ok => {
-        if (this.claims.get(key) !== item) return;
-        if (!ok) { this.claims.delete(key); this.lostResource(key); }
+      const isCurrent = () => this.room === room && room.connected && room.connectionVersion === version && this.claims.get(key) === item;
+      item.refreshPromise = withTimeout(refreshLease(this.backend, item.path, room.token, clock), 6500).then(async ok => {
+        if (ok || !isCurrent()) return;
+        // Confirm a live competing owner. Missing/expired data only asks us to retry.
+        const actual = await withTimeout(this.backend.read(item.path), 4000);
+        if (!isCurrent()) return;
+        if (actual?.until > clock() && !ownedBy(actual, this.backend.uid, room.token)) {
+          this.claims.delete(key);
+          this.lostResource(key);
+        } else item.next = clock() + 900;
       }).catch(() => {
-        // Timeout jaringan bukan bukti kursi direbut orang lain; coba refresh lagi.
-        if (this.claims.get(key) === item) item.next = nowFromServer(this.backend) + 1200;
+        if (isCurrent()) item.next = clock() + 1200;
       }).finally(() => { item.refreshing = false; });
     }
   }
 
   publishWorldChange(change) {
     const room = this.room;
-    if (!room?.ready || !room.connected || !room.worldEnabled || this.worldApplying) return false;
+    if (!room?.ready || !room.connected || room.syncing || !room.worldEnabled || this.worldApplying ||
+        (change.kind === 'weather' && !this.isWorldHost())) return false;
     const path = room.roomPath + '/shared/world';
     // Transactions retry against the latest server state and merge independent
     // edits (e.g. player A destroys a road, player B damages a building).
     void this.backend.transaction(path, current => mergeWorldChange(current, change))
       .catch(error => {
         if (this.room === room) {
-          room.worldEnabled = false;
-          this.status.textContent = 'Perubahan kota gagal disimpan bersama. Periksa koneksi/Rules Firebase.';
+          this.status.textContent = 'Perubahan kota belum tersimpan bersama. Periksa koneksi dan Rules Firebase.';
         }
       });
     return true;
@@ -593,13 +627,15 @@ export class NgabragMultiplayer {
 
   isWorldHost() {
     const room = this.room;
-    if (!room?.ready || !room.connected || !room.worldEnabled) return false;
-    return ![...this.peers.values()].some(peer => Number.isInteger(peer.seat) && peer.seat < room.seat);
+    if (!room?.ready || !room.connected || room.syncing || !room.worldEnabled) return false;
+    const now = nowFromServer(this.backend);
+    return ![...this.peers.values()].some(peer => Number.isInteger(peer.seat) && peer.seat < room.seat &&
+      now - peer.data.seen < presenceTimeout);
   }
 
   recordEffect(kind, mode, pos) {
     const room = this.room;
-    if (!room?.ready || !room.connected || !room.worldEnabled || this.effectApplying) return false;
+    if (!room?.ready || !room.connected || !room.effectsEnabled || this.effectApplying) return false;
     this.effectSeq = (this.effectSeq % 2147483640) + 1;
     const effect = createRoomEffect(kind, mode, pos, this.effectSeq);
     if (!effect) return false;
@@ -609,7 +645,7 @@ export class NgabragMultiplayer {
   }
 
   receiveEffect(effect) {
-    if (!this.room?.worldEnabled || effect?.kind === 'ready') return;
+    if (!this.room?.effectsEnabled || effect?.kind === 'ready') return;
     this.effectApplying = true;
     try { playRoomEffect(this.app, this.THREE, effect); }
     finally { this.effectApplying = false; }
@@ -619,55 +655,61 @@ export class NgabragMultiplayer {
     if (this.room !== room || room.connected === connected) return;
     room.connected = connected;
     const version = ++room.connectionVersion;
+    room.driverMissingAt = 0;
+    room.syncing = true;
     if (!connected) {
-      room.syncing = true;
-      for (const key of [...this.claims.keys()]) {
-        this.claims.delete(key);
-        // Putus internet sesaat tidak boleh dianggap tombol KELUAR.
-        // Saat tersambung lagi, hak kursi diverifikasi dengan transaksi server.
-        if (!key.startsWith('vehicle_')) this.lostResource(key);
-      }
+      clearTimeout(room.reconnectTimer);
       this.clearPeers();
       this.status.textContent = 'Koneksi terputus. Mencoba menyambung kembali…';
       this.updateBadge();
       return;
     }
+    await this.resumeRoom(room, version);
+  }
+
+  async resumeRoom(room, version) {
+    const currentRoom = () => this.room === room && room.connected && room.connectionVersion === version;
     try {
+      room.effectsEnabled = false;
       await this.claimSeat(room, false, version);
-      if (this.room !== room || room.connectionVersion !== version) return;
+      if (!currentRoom()) return;
       room.syncing = false;
+      room.driverMissingAt = 0;
       room.signature = '';
+      for (const claim of this.claims.values()) if (claim.room === room) claim.next = 0;
+      this.maintainClaims();
       this.status.textContent = 'Tersambung kembali ke ruang.';
       this.updateBadge();
-      const boarding = this.state.vehicleTransition?.entering && this.state.vehicleTransition;
-      const vehicle = this.state.inVehicle ? this.state.activeVehicle : boarding?.vehicle;
-      if (room.ready && vehicle?.sharedId) {
-        const seatRole = boarding?.seatRole || this.state.vehicleRole || 'driver';
-        const resource = `vehicle_${vehicle.sharedId}_${seatRole}`;
-        const retained = await this.reserveResource(resource);
-        if (this.room !== room || room.connectionVersion !== version) return;
-        if (!retained) {
-          if (this.state.inVehicle && this.state.activeVehicle === vehicle) this.app.hero.startVehicleTransition(vehicle, false);
-          else if (this.state.vehicleTransition?.entering && this.state.vehicleTransition.vehicle === vehicle) {
-            const start = this.state.vehicleTransition.startPos;
-            this.state.vehicleTransition = null;
-            this.app.hero.pos.copy(start);
-            this.app.hero.rig.root.position.copy(start);
-          }
-          this.status.textContent = 'Kursi dipakai pemain lain saat koneksi terputus.';
-        }
-      }
       await this.enablePvp(room);
       await this.enableSharedWorld(room);
     } catch (error) {
-      if (this.room === room && room.connectionVersion === version) await this.leave(errorText(error));
+      if (!currentRoom()) return;
+      this.status.textContent = isDenied(error) ? errorText(error) : 'Menunggu koneksi untuk memulihkan ruang…';
+      room.reconnectTimer = setTimeout(() => { if (currentRoom()) void this.resumeRoom(room, version); }, 2600);
     }
+  }
+
+  verifyPassengerDriver(room, vehicle) {
+    if (room.checkingDriver || !vehicle.sharedId) return;
+    room.checkingDriver = true;
+    const version = room.connectionVersion;
+    const path = leasePath(room.roomPath, `vehicle_${vehicle.sharedId}_driver`);
+    void withTimeout(this.backend.read(path), 4000).then(lease => {
+      if (this.room !== room || !room.connected || room.syncing || room.connectionVersion !== version ||
+          this.state.activeVehicle !== vehicle || this.state.vehicleRole !== 'passenger' || this.state.vehicleTransition ||
+          this.remoteVehicle(vehicle) || lease?.until > nowFromServer(this.backend)) return;
+      this.app.hero.startVehicleTransition(vehicle, false);
+      this.status.textContent = 'Pengemudi sudah keluar. Penumpang turun dari mobil.';
+      this.app.showMultiplayerNotice?.(this.status.textContent);
+    }).catch(() => {}).finally(() => { room.checkingDriver = false; });
   }
 
   async leave(message, manageControls = true) {
     if (manageControls) this.setBusy(true);
     const room = this.room;
     this.room = null;
+    clearTimeout(room?.reconnectTimer);
+    this.chat?.detach();
     const claims = [...this.claims.values()];
     this.claims.clear();
     const pendingReleases = [...this.pendingReleases.values()];
@@ -690,11 +732,15 @@ export class NgabragMultiplayer {
       // onDisconnect remains registered on this unique connection path.
     } finally {
       this.backend?.close();
-      if (room?.worldEverEnabled && room.soloWorld) {
+      if (room?.soloWorld && this.app.weather) {
         this.worldApplying = true;
-        try { applyRoomWorld(this.app, this.state, room.soloWorld); }
+        try {
+          if (room.worldEverEnabled) applyRoomWorld(this.app, this.state, room.soloWorld, { immediateWeather: true });
+          else this.app.weather.setState(room.soloWorld.weather, { fromRoom: true, immediate: true });
+        }
         finally { this.worldApplying = false; }
         this.app.weather.mode = room.soloWeatherMode;
+        this.app.weather.timer = 70;
         this.app.progress?.save();
       }
       if (room?.ready) this.app.clock.setHour(room.soloHour);
@@ -725,7 +771,7 @@ export class NgabragMultiplayer {
       data.hp = Math.max(0, Math.min(100, Math.round(this.state.health)));
       if (this.strike) data.strike = this.strike;
     }
-    if (this.room?.worldEnabled && !spawn) {
+    if (this.room?.effectsEnabled && !spawn) {
       data.element = this.state.jurus?.element || 'listrik';
       data.surge = Boolean(this.app.power?.surge > 0);
       if (this.effect) data.effect = this.effect;
@@ -861,6 +907,7 @@ export class NgabragMultiplayer {
   updateBadge() {
     const room = this.room;
     this.badge.hidden = !room?.ready;
+    this.chat?.refresh();
     if (!room?.ready) return;
     const count = this.peers.size + 1;
     const counter = document.getElementById('mp-count');
@@ -897,9 +944,8 @@ export class NgabragMultiplayer {
       else {
         room.driverMissingAt ||= serverNow;
         if (serverNow - room.driverMissingAt > 12000 && !this.state.vehicleTransition) {
-          this.app.hero.startVehicleTransition(this.state.activeVehicle, false);
-          room.driverMissingAt = 0;
-          this.status.textContent = 'Pengemudi sudah keluar. Penumpang turun dari mobil.';
+          room.driverMissingAt = serverNow - 8000;
+          this.verifyPassengerDriver(room, this.state.activeVehicle);
         }
       }
     } else room.driverMissingAt = 0;
@@ -916,7 +962,15 @@ export class NgabragMultiplayer {
           room.lastSent = now;
         }).catch(error => {
           if (this.room === room && room.connectionVersion === version && room.connected && !room.syncing) {
-            void this.leave(errorText(error));
+            this.status.textContent = errorText(error);
+            room.nextSend = performance.now() + 1600;
+            if (isDenied(error)) {
+              room.syncing = true;
+              this.updateBadge();
+              room.reconnectTimer = setTimeout(() => {
+                if (this.room === room && room.connected && room.connectionVersion === version) void this.resumeRoom(room, version);
+              }, 1700);
+            }
           }
         }).finally(() => { room.pending = false; });
       }

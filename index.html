@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="awanraga-rooftop-world-20261201">
+  <meta name="ngabrag-release" content="room-chat-stability-20261203">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -177,6 +177,27 @@
     #mp-dialog::backdrop { background: rgba(2, 6, 23, 0.78); }
     #mp-dialog input { user-select: text; }
     #mp-dialog button:disabled { opacity: .5; cursor: wait; }
+    #mp-chat-toggle { min-height: 28px; padding: 2px 8px; white-space: nowrap; }
+    #mp-chat-toggle[hidden], #mp-chat-panel[hidden] { display: none !important; }
+    #mp-chat-panel {
+      position: fixed; z-index: 55; left: max(10px, env(safe-area-inset-left));
+      top: clamp(99px, 23vh, 140px); width: min(342px, 78vw); max-height: 54dvh;
+      overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+      padding: 10px; color: #e2e8f0; background: rgba(3, 15, 29, .96);
+      border: 1px solid #3e687b; border-radius: 13px; box-shadow: 0 12px 28px #0008;
+    }
+    #mp-chat-panel.is-typing { top: max(8px, env(safe-area-inset-top)); max-height: min(340px, 53dvh); }
+    #mp-chat-log { max-height: min(172px, 22dvh); min-height: 24px; overflow: auto; overscroll-behavior: contain; }
+    #mp-chat-log li { overflow-wrap: anywhere; padding: 4px 6px; border-radius: 6px; }
+    #mp-chat-log li:nth-child(odd) { background: #ffffff0c; }
+    #mp-chat-log li strong { color: #9deafa; margin-right: 5px; }
+    #mp-chat-log li.chat-own strong { color: #fcd98b; }
+    #mp-chat-panel input { user-select: text; min-width: 0; font-size: 16px; }
+    #mp-chat-panel :focus-visible, #mp-chat-toggle:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
+    @media (max-height: 480px) and (orientation: landscape) {
+      #mp-chat-panel { top: 60px; width: min(310px, 48vw); max-height: 54dvh; }
+      #mp-chat-log { max-height: 18dvh; }
+    }
     #invasion-scene { position: fixed; z-index: 60; inset: auto 0 13%; width: min(90%, 560px); margin: auto; text-align: center; pointer-events: none; padding: 1rem; }
     #invasion-scene strong { letter-spacing: .09em; color: #fde68a; font-size: clamp(1rem, 4vw, 1.5rem); }
     #invasion-scene p { margin: .4rem 0 0; font-size: clamp(.8rem, 2.8vw, 1rem); }
@@ -728,10 +749,24 @@
       <label for="mp-link" class="block text-xs font-bold text-slate-300">Tautan undangan</label>
       <input id="mp-link" type="url" readonly class="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-base text-white">
       <button id="mp-copy" type="button" class="w-full rounded-xl bg-cyan-300 px-3 py-2.5 text-sm font-black text-slate-950">Salin Tautan</button>
+      <button id="mp-show-chat" type="button" class="w-full rounded-xl border border-cyan-300/40 px-3 py-2 text-sm font-bold text-cyan-100">Buka Chat Ruang</button>
       <button id="mp-leave" type="button" class="w-full rounded-xl border border-slate-600 px-3 py-2 text-sm font-bold text-slate-200">Keluar dari Ruang</button>
     </div>
     <p id="mp-status" class="mt-3 text-xs leading-relaxed text-cyan-100" role="status" aria-live="polite"></p>
   </dialog>
+  <aside id="mp-chat-panel" hidden aria-labelledby="mp-chat-title">
+    <div class="mb-1.5 flex items-center justify-between gap-2">
+      <h2 id="mp-chat-title" class="text-xs font-black text-cyan-100">Chat Ruang</h2>
+      <button id="mp-chat-close" type="button" class="rounded-md border border-slate-600 px-2 py-1 text-[11px] font-bold">Tutup</button>
+    </div>
+    <ol id="mp-chat-log" role="log" aria-label="Pesan ruang" class="space-y-0.5 text-xs"></ol>
+    <p id="mp-chat-status" role="status" class="my-1 min-h-[15px] text-[10px] text-slate-300"></p>
+    <form id="mp-chat-form" class="flex items-center gap-1.5">
+      <input id="mp-chat-input" type="text" maxlength="160" autocomplete="off" enterkeyhint="send" aria-label="Pesan chat"
+        placeholder="Tulis pesan…" class="w-full rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5">
+      <button id="mp-chat-send" type="submit" class="rounded-lg bg-cyan-300 px-2.5 py-2 text-xs font-black text-slate-950">Kirim</button>
+    </form>
+  </aside>
   <section id="recovery-overlay" hidden role="status" aria-live="polite"
     style="position:fixed;inset:0;z-index:100;color:#ecfdfa;pointer-events:auto">
     <div id="recovery-card" class="glass-panel" style="position:absolute;bottom:8%;left:50%;transform:translateX(-50%);width:min(88%,390px);border:1px solid #47756d;border-radius:18px;padding:16px;text-align:center;background:#081821">
@@ -775,7 +810,10 @@
           </button>
         </div>
 
-        <button id="mp-badge" type="button" hidden class="self-start rounded-full border border-cyan-300/50 bg-slate-950/90 px-2 py-0.5 text-[9px] font-bold text-cyan-100"></button>
+        <div class="flex items-center gap-1.5">
+          <button id="mp-badge" type="button" hidden class="self-start rounded-full border border-cyan-300/50 bg-slate-950/90 px-2 py-0.5 text-[9px] font-bold text-cyan-100"></button>
+          <button id="mp-chat-toggle" type="button" hidden aria-controls="mp-chat-panel" aria-expanded="false" class="rounded-full border border-cyan-300/50 bg-slate-950/90 text-[10px] font-black text-cyan-100">Chat</button>
+        </div>
 
         <!-- Primary Feature Pills -->
         <div id="hud-features-panel" class="hud-pill-row flex flex-wrap items-center gap-1">
@@ -3542,6 +3580,8 @@
             }
           }
           v.impactCooldown = Math.max(0, v.impactCooldown - dt);
+          v.boardGrace = Math.max(0, (v.boardGrace || 0) - dt);
+          v.contactHold = Math.max(0, (v.contactHold || 0) - dt);
           v.smokeCooldown = Math.max(0, v.smokeCooldown - dt);
           if ((v.disabled || (v.hood && v.integrity < v.maxIntegrity * 0.47)) && v.type !== 'horse' && v.smokeCooldown <= 0) {
             const fx = window.ngabragApp && window.ngabragApp.fx;
@@ -3612,10 +3652,11 @@
             const collapsedStall = stall && this._hitWarung(v, stall, speed);
             if (collapsedStall && !v.disabled) v.speed *= 0.29;
             if (this.world.resolveCircleCollision(v.pos, radius) || hitTraffic) {
-              if (Math.abs(v.speed) > 8 && v.impactCooldown <= 0) {
+              if (Math.abs(v.speed) > 10 && v.impactCooldown <= 0 && v.boardGrace <= 0 && v.contactHold <= 0) {
                 this.damageVehicle(v, Math.min(37, Math.abs(v.speed) * 1.4));
                 v.impactCooldown = 0.65;
               }
+              v.contactHold = 0.38;
               v.speed *= -0.35;
               this.sound.playBump();
             }
@@ -4988,11 +5029,12 @@
         this.joyX = this.joyY = this.moveX = this.moveY = 0;
         this.touchSprint = this.touchBrake = this.touchDrift = this.sprint = this.crouch = false;
         this._resetJoystick?.();
+        this._cancelDockGestures?.();
       }
 
       _bindKeyboard() {
         window.addEventListener('keydown', (e) => {
-          if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+          if (e.repeat || e.isComposing || e.target?.closest?.('input, textarea, select, [contenteditable], #mp-chat-panel')) return;
           const code = e.code;
           const firstPress = !this.keys[code];
           this.keys[code] = true;
@@ -5020,6 +5062,8 @@
           } else if (code === 'KeyE') {
             if (GameState.inVehicle) this.cb.onHorn();
             else this.cb.onContextOrEmote();
+          } else if (code === 'Enter' && !e.target?.closest?.('button, a, dialog')) {
+            if (this.cb.onChat?.()) e.preventDefault();
           } else if (code === 'KeyG') {
             this.cb.onVehicleToggle();
           } else if (code === 'KeyH') {
@@ -5044,6 +5088,8 @@
         window.addEventListener('keyup', (e) => {
           this.keys[e.code] = false;
         });
+        window.addEventListener('blur', () => this.resetMovement());
+        document.addEventListener('visibilitychange', () => { if (document.hidden) this.resetMovement(); });
       }
 
       _bindJoystick() {
@@ -5106,19 +5152,23 @@
       }
 
       _bindDockButtons() {
-        const bindHoldOrTap = (id, { onTap, onHoldStart, onHoldEnd, onLongPress, canLongPress }) => {
+        const cancel = [];
+        this._cancelDockGestures = () => cancel.forEach(end => end());
+        const bindHoldOrTap = (id, { onTap, onHoldStart, onHoldEnd, onLongPress, canLongPress, context }) => {
           const btn = document.getElementById(id);
           if (!btn) return;
           let pointerId = null;
           let holdTimer = null;
           let tapOnRelease = false;
           let longFired = false;
+          let pressedContext;
           btn.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
             if ((e.button != null && e.button !== 0) || pointerId !== null || !GameState.started ||
                 GameState.paused || window.ngabragApp?.manualPause || window.ngabragApp?.forest.chapterScene) return;
             pointerId = e.pointerId;
             longFired = false;
+            pressedContext = context?.();
             btn.classList.add('is-pressed');
             try { btn.setPointerCapture?.(e.pointerId); } catch (_) { /* capture opsional */ }
             if (onHoldStart) onHoldStart();
@@ -5126,7 +5176,8 @@
             if (tapOnRelease) {
               holdTimer = setTimeout(() => {
                 holdTimer = null;
-                if (pointerId !== e.pointerId) return;
+                if (pointerId !== e.pointerId || context?.() !== pressedContext || GameState.paused ||
+                    window.ngabragApp?.manualPause || document.hidden) return;
                 longFired = true;
                 btn.classList.add('is-long-pressed');
                 onLongPress();
@@ -5136,7 +5187,7 @@
           });
           const end = (e, releaseTap = false) => {
             if (pointerId === null || (e?.pointerId != null && e.pointerId !== pointerId)) return;
-            const shouldTap = releaseTap && tapOnRelease && !longFired;
+            const shouldTap = releaseTap && tapOnRelease && !longFired && context?.() === pressedContext;
             clearTimeout(holdTimer);
             holdTimer = null;
             pointerId = null;
@@ -5148,10 +5199,13 @@
           btn.addEventListener('pointerup', e => end(e, true));
           btn.addEventListener('pointercancel', e => end(e));
           btn.addEventListener('pointerleave', e => end(e));
+          btn.addEventListener('lostpointercapture', e => end(e));
+          cancel.push(end);
         };
 
         // Ketuk untuk guling; saat berkendara harus TAHAN tombol untuk turun.
         bindHoldOrTap('touch-btn-slot-top1', {
+          context: () => GameState.inVehicle ? GameState.activeVehicle || 'driver' : 'foot',
           onTap: () => {
             if (this.cb.isFlying?.()) this.cb.onTechnique();
             else if (!GameState.inVehicle) this.cb.onRoll();
@@ -5182,6 +5236,7 @@
 
         // Ketuk: interaksi. Tahan: terbang / mendarat setelah kemampuan terbuka.
         bindHoldOrTap('touch-btn-slot-top3', {
+          context: () => GameState.inVehicle ? 'ride' : this.cb.gymActivity?.() || 'foot',
           onTap: () => {
             if (GameState.inVehicle) this.cb.onHorn();
             else if (!this.cb.isFlying?.()) this.cb.onContextOrEmote();
@@ -5230,7 +5285,7 @@
       updateDockLabels() {
         const state = [GameState.inVehicle, GameState.heroStance, Boolean(GameState.nearestVehicle),
           Boolean(GameState.nearestDoor), Boolean(GameState.nearestServiceZone), GameState.equipped.blaster,
-          this.cb.isFlying(), Boolean(this.cb.canThrow?.())].join('|');
+          this.cb.isFlying(), Boolean(this.cb.canThrow?.()), Boolean(this.cb.gymActivity?.())].join('|');
         if (this.dockLabelState === state) return;
         this.dockLabelState = state;
         const setSlot = (slot, key, icon, label, extraClass = '') => {
@@ -5271,6 +5326,8 @@
           setSlot('top2', 'Z', 'crouch', ['JONGKOK', 'TIARAP', 'BERDIRI'][GameState.heroStance || 0]);
           if (this.cb.isFlying()) {
             setSlot('top3', 'Y', 'jump', 'MENDARAT');
+          } else if (this.cb.gymActivity?.()) {
+            setSlot('top3', 'E', 'exit', 'SELESAI');
           } else if (nearVeh) {
             setSlot('top3', 'E', 'key', 'NAIK', 'ready');
           } else if (nearDoor) {
@@ -5302,12 +5359,11 @@
         }
         const flightButton = document.getElementById('touch-btn-slot-top3');
         if (flightButton && !GameState.inVehicle) {
-          const flightLabel = this.cb.isFlying() ? 'Tahan untuk mendarat' : 'Ketuk untuk interaksi. Tahan untuk terbang jika sudah terbuka.';
+          const flightLabel = this.cb.gymActivity?.() ? 'Selesaikan latihan' : this.cb.isFlying()
+            ? 'Tahan untuk mendarat' : 'Ketuk untuk interaksi. Tahan untuk terbang jika sudah terbuka.';
           flightButton.title = flightLabel;
           flightButton.setAttribute('aria-label', flightLabel);
         }
-        const exitHint = document.getElementById('slot-top1-hold');
-        if (exitHint) { exitHint.hidden = !GameState.inVehicle; exitHint.textContent = 'TAHAN'; }
       }
 
       poll() {
@@ -7660,6 +7716,7 @@
       }
 
       get busy() { return Boolean(this.heroAct); }
+      get gymActivity() { return this.heroAct?.resource ? this.heroAct : null; }
 
       // ---------------- generic helpers ----------------
       _mat(color, rough = 0.7, extra = null) {
@@ -9610,10 +9667,11 @@
       async startGym(kind, zone) {
         if (this.heroAct || this._gymClaiming) return;
         const mp = this.app.multiplayer;
+        const room = mp?.room;
         const index = kind === 'bench' ? this.benchStations.indexOf(zone.station)
           : kind === 'treadmill' ? this.treadStations.indexOf(zone.station) : 0;
         const resource = `gym_${kind}_${Math.max(0, index)}`;
-        if (mp?.room?.ready) {
+        if (room?.ready) {
           this._gymClaiming = true;
           let granted = false;
           try { granted = await mp.reserveResource(resource); }
@@ -9622,16 +9680,13 @@
             showToast('Alat latihan sedang dipakai pemain lain atau koneksi belum siap.', 'alert');
             return;
           }
-          if (this.heroAct || GameState.inVehicle || GameState.vehicleTransition ||
+          if (mp.room !== room || this.heroAct || GameState.inVehicle || GameState.vehicleTransition ||
               this.hero.pos.distanceTo(zone.pos) > 4) {
             mp.releaseResource(resource);
             return;
           }
         }
         if (!this._pass()) { mp?.releaseResource(resource); return; }
-        const hero = this.hero;
-        const GX = this.gymPos.x;
-        const GZ = this.gymPos.z;
         if (kind === 'bench') {
           const st = zone.station;
           this._begin({ type: 'bench', st, resource, press: 0, anim: 0, cool: 0 });
@@ -9658,6 +9713,7 @@
         const hero = this.hero;
         const props = this.heroProps;
         if (A.slot) A.slot.taken = false;
+        if (A.type === 'treadmill') { A.st.occupied = false; A.st.pace = 0; }
         let exit = null;
         const f = new THREE.Vector3(Math.sin(hero.yaw), 0, Math.cos(hero.yaw));
         switch (A.type) {
@@ -9786,8 +9842,7 @@
         if (A.type === 'swim') return this.app.extras.swimUpdate(dt, input, A, camYaw);
         const props = this.heroProps;
         const mag = Math.hypot(input.moveX || 0, input.moveY || 0);
-        if (A.t > 0.7 && mag > 0.55 && A.type !== 'rope') { this.endHeroActivity(); return false; }
-        if (A.t > 0.7 && mag > 0.8 && A.type === 'rope') { this.endHeroActivity(); return false; }
+        if (!A.resource && A.t > 0.7 && mag > 0.55) { this.endHeroActivity(); return false; }
         const blend = Math.min(1, A.t / 0.45);
         const eb = blend * blend * (3 - 2 * blend);
         const lerpTo = (tx, ty, tz) => hero.pos.set(
@@ -9905,10 +9960,11 @@
             yaw = Math.PI;
             hero.yaw = yaw;
             rootY = 0.52 * eb + A.from.y * (1 - eb);
-            A.pace = Math.max(0.12, A.pace - dt * 0.13);
+            if (A.resting && GameState.nitro >= 18) A.resting = false;
+            A.pace = A.resting ? 0 : Math.max(0.12, A.pace - dt * 0.13);
             st.occupied = true;
             st.pace = A.pace;
-            if (eb >= 1) {
+            if (eb >= 1 && !A.resting) {
               GameState.nitro = Math.max(0, GameState.nitro - dt * 5 * A.pace);
               A.pts += dt * A.pace;
               if (A.pts >= 4) {
@@ -9920,9 +9976,9 @@
               }
               A.stepT = (A.stepT || 0) - dt;
               if (A.stepT <= 0) { A.stepT = 0.6 - A.pace * 0.35; this.sound.playFootstep && this.sound.playFootstep(); }
-              if (GameState.nitro < 2) { showToast('Napas habis! Istirahat dulu.', 'bolt'); this.endHeroActivity(); return false; }
+              if (GameState.nitro < 2) A.resting = true;
             }
-            pose = LifePoses.pose('treadmill', T, { pace: A.pace });
+            pose = A.resting ? {} : LifePoses.pose('treadmill', T, { pace: A.pace });
             break;
           }
           case 'rope': {
@@ -9930,11 +9986,13 @@
             lerpTo(sp.worldX, 0.22, sp.worldZ);
             yaw = Math.PI;
             hero.yaw = yaw;
-            A.phase = (A.phase + dt * 1.25) % 1;
+            if (GameState.nitro < 2) A.resting = true;
+            if (A.resting && GameState.nitro >= 18) A.resting = false;
+            if (!A.resting) A.phase = (A.phase + dt * 1.25) % 1;
             A.hopT += dt;
             if (A.trip > 0) A.trip -= dt;
             const bottom = A.phase > 0.5 && A.phase < 0.56;
-            if (bottom && !A.lastBottom && eb >= 1) {
+            if (bottom && !A.lastBottom && eb >= 1 && !A.resting) {
               if (A.hopT < 0.5 && A.trip <= 0) {
                 A.reps++;
                 A.streak++;
@@ -9959,7 +10017,6 @@
             props.ropeG.visible = true;
             props.ropeG.position.set(hero.pos.x, 0.22 + 1.0 + Math.sin(hop * Math.PI) * 0.22, hero.pos.z);
             props.ropeG.rotation.set(A.phase * Math.PI * 2 + (A.trip > 0 ? 0 : 0), yaw, 0, 'YXZ');
-            if (GameState.nitro < 2) { this.endHeroActivity(); return false; }
             break;
           }
           case 'fish': {
@@ -10120,19 +10177,19 @@
             break;
           case 'bench':
             title = 'BENCH PRESS';
-            sub = 'Tekan [F] / tombol Pukul untuk angkat • [E] selesai';
+            sub = 'Tekan F / PUKUL untuk angkat · E / SELESAI untuk keluar';
             bar = A.press;
             info = `Repetisi ${A.reps} • ${stat('kekuatan')} • Stamina ${Math.round(GameState.nitro)}%`;
             break;
           case 'treadmill':
             title = 'TREADMILL';
-            sub = 'Ketuk [F] berulang untuk jaga tempo lari • [E] selesai';
+            sub = A.resting ? 'Memulihkan stamina · E / SELESAI untuk turun' : 'Ketuk F / PUKUL untuk tambah tempo · E / SELESAI untuk turun';
             bar = A.pace;
             info = `Set ${A.reps} • ${stat('dayaTahan')} • Stamina ${Math.round(GameState.nitro)}%`;
             break;
           case 'rope':
             title = 'LOMPAT TALI';
-            sub = 'Tekan [F]/[Lompat] sebelum tali menyentuh lantai • [E] selesai';
+            sub = A.resting ? 'Memulihkan stamina · E / SELESAI untuk keluar' : 'Tekan Lompat sebelum tali menyentuh lantai · E / SELESAI untuk keluar';
             bar = Math.min(1, A.streak / 20);
             info = `Lompatan ${A.reps} • Beruntun ${A.streak} • ${stat('kelincahan')}`;
             break;
@@ -10756,6 +10813,11 @@
         b.innerHTML = `<span id="hud-weather-icon">${GameIcons.svg('cloudRain', 'w-4 h-4 sm:w-5 sm:h-5')}</span>`;
         ref.parentElement.insertBefore(b, ref.nextSibling);
         b.addEventListener('click', () => {
+          const mp = this.app.multiplayer;
+          if (mp?.room?.ready && !mp.isWorldHost()) {
+            showToast(`Cuaca room: ${this.state}. Pengaturan manual tersedia untuk host.`, 'cloudRain');
+            return;
+          }
           const order = ['auto', 'cerah', 'hujan', 'badai'];
           this.mode = order[(order.indexOf(this.mode) + 1) % order.length];
           if (this.mode !== 'auto') this.setState(this.mode); else this.timer = 20;
@@ -10775,14 +10837,24 @@
         };
       }
 
-      setState(s) {
-        if (s === this.state) return;
+      setState(s, { fromRoom = false, immediate = false } = {}) {
+        const levels = { cerah: 0, mendung: 0.3, hujan: 0.62, badai: 1 };
+        if (!Object.hasOwn(levels, s)) return false;
+        const changed = s !== this.state;
+        if (!changed && !immediate) return false;
+        const mp = this.app.multiplayer;
+        if (mp?.room?.ready && !fromRoom) {
+          // Wait for the shared snapshot so the host sees the same state as other players.
+          return mp.isWorldHost() && mp.publishWorldChange({ kind: 'weather', state: s });
+        }
         this.state = s;
-        this.target = { cerah: 0, mendung: 0.3, hujan: 0.62, badai: 1 }[s];
-        this.app.multiplayer?.publishWorldChange({ kind: 'weather', state: s });
+        this.target = levels[s];
+        if (immediate) this.level = this.target;
+        if (!changed) return true;
         const msg = { cerah: 'Langit kembali cerah', mendung: 'Langit mulai mendung...', hujan: 'Hujan turun! Jalan jadi licin & jarak pandang pendek.', badai: 'BADAI! Awas petir dan pohon tumbang!' }[s];
         showToast(msg, s === 'badai' ? 'alert' : 'cloudRain');
         if (s === 'badai') Haptics.buzz([40, 40, 40]);
+        return true;
       }
 
       _auto(dt) {
@@ -10800,7 +10872,10 @@
       update(dt) {
         const app = this.app;
         this.t += dt;
-        if (this.mode === 'auto' && (!app.multiplayer?.room?.worldEnabled || app.multiplayer.isWorldHost())) this._auto(dt);
+        const mp = app.multiplayer;
+        const fallback = mp?.fallbackWeather?.();
+        if (fallback && fallback !== this.state) this.setState(fallback, { fromRoom: true });
+        if (this.mode === 'auto' && (!mp?.room?.ready || mp.isWorldHost())) this._auto(dt);
         this.level += (this.target - this.level) * Math.min(1, dt * 0.6);
         const w = this.level;
         // ----- langit, kabut & cahaya
@@ -10843,7 +10918,7 @@
         app.sound.updateRainAmbience(rainAmt);
         // ----- petir (badai)
         if (this.lightning > 0) this.lightning = Math.max(0, this.lightning - dt * 4.5);
-        if (w > 0.8 && (!app.multiplayer?.room?.worldEnabled || app.multiplayer.isWorldHost())) {
+        if (w > 0.8 && (!app.multiplayer?.room?.ready || app.multiplayer.isWorldHost())) {
           this.nextBolt -= dt;
           if (this.nextBolt <= 0) {
             this.nextBolt = 5 + Math.random() * 8;
@@ -10865,7 +10940,7 @@
         const storm = w > 0.8;
         this.calmT = w < 0.3 ? this.calmT + dt : 0;
         this.fallT -= dt;
-        if (storm && this.fallT <= 0 && (!this.app.multiplayer?.room?.worldEnabled || this.app.multiplayer.isWorldHost())) {
+        if (storm && this.fallT <= 0 && (!this.app.multiplayer?.room?.ready || this.app.multiplayer.isWorldHost())) {
           const up = trees.filter(t => t.state === 'up');
           const fallen = trees.filter(t => t.state !== 'up').length;
           if (up.length && fallen < 3) {
@@ -10906,7 +10981,7 @@
           } else if (tr.state === 'down') {
             const bounce = Math.max(0, 0.06 - tr.t * 0.12) * Math.abs(Math.sin(tr.t * 18));
             tr.pivot.quaternion.setFromAxisAngle(A, 1.25 - bounce);
-            if (this.calmT > 25 && tr.t > 20 && (!this.app.multiplayer?.room?.worldEnabled || this.app.multiplayer.isWorldHost())) {
+            if (this.calmT > 25 && tr.t > 20 && (!this.app.multiplayer?.room?.ready || this.app.multiplayer.isWorldHost())) {
               tr.state = 'rising'; tr.t = 0;
               this.app.multiplayer?.publishWorldChange({ kind: 'tree', index: trees.indexOf(tr), state: 'rising', angle: tr.ang });
               showToast('Warga membersihkan pohon tumbang', 'cloudRain');
@@ -10919,7 +10994,7 @@
               const ci = this.app.world.colliders.indexOf(tr.log);
               if (ci >= 0) this.app.world.colliders.splice(ci, 1);
               tr.log = null;
-              if (!this.app.multiplayer?.room?.worldEnabled || this.app.multiplayer.isWorldHost()) {
+              if (!this.app.multiplayer?.room?.ready || this.app.multiplayer.isWorldHost()) {
                 this.app.multiplayer?.publishWorldChange({ kind: 'tree', index: trees.indexOf(tr), state: 'up', angle: tr.ang });
               }
             }
@@ -10939,7 +11014,7 @@
         const w = horiz ? len : 1.7; const d = horiz ? 1.7 : len;
         tr.log = { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 };
         app.world.colliders.push(tr.log);
-        if (!remote && (!app.multiplayer?.room?.worldEnabled || app.multiplayer.isWorldHost())) {
+        if (!remote && (!app.multiplayer?.room?.ready || app.multiplayer.isWorldHost())) {
           app.multiplayer?.publishWorldChange({ kind: 'tree', index: app.world.trees.indexOf(tr), state: 'down', angle: tr.ang });
         }
         if (remote) return;
@@ -11106,7 +11181,8 @@
         const distance = Math.hypot(hero.pos.x - this.center.x, hero.pos.z - this.center.z);
         const day = life.routineSlot === 1 || life.routineSlot === 2;
         const nearby = distance <= 73 && !forest.active;
-        if (this.firstShower && weather.mode === 'auto' && nearby && day && weather.target < 0.6) {
+        const soloWeather = !this.app.multiplayer?.room?.ready;
+        if (soloWeather && this.firstShower && weather.mode === 'auto' && nearby && day && weather.target < 0.6) {
           this.approachTime += dt;
           if (this.approachTime >= 5) {
             this.firstShower = false;
@@ -11115,7 +11191,7 @@
             weather.setState('hujan');
           }
         }
-        if (this.ownShower && (weather.mode !== 'auto' || weather.state !== 'hujan')) this.ownShower = false;
+        if (this.ownShower && (!soloWeather || weather.mode !== 'auto' || weather.state !== 'hujan')) this.ownShower = false;
         if (this.ownShower && weather.timer <= 3) {
           this.ownShower = false;
           weather.setState('cerah');
@@ -13685,6 +13761,7 @@
           ? new window.NgabragLearningArena(this, THREE, GameState) : null;
         this.story = window.NgabragNarrative ? new window.NgabragNarrative(this, GameState) : null;
         this.showRobotNotice = message => showToast(message, 'shield');
+        this.showMultiplayerNotice = message => showToast(message, 'alert');
         this.robot = new window.NgabragRobot.RobotController(this, THREE, GameState);
         this.hero.forest = this.forest;
         this.clock = new ClockSystem(this);
@@ -13724,6 +13801,8 @@
           isFlying: () => this.power.flying,
           onRoll: () => { if (this.learningArena?.active) return; if (this.power.flying) return; if (this.life.busy) { this.life.pressAction('roll'); return; } this.hero.triggerRoll(this.input, this.camCtrl.yaw); },
           onCrouch: () => { if (this.learningArena?.active) return; if (this.power.flying) { this.power.adjustFlight(-5); return; } if (this.life.busy) { this.life.pressAction('crouch'); return; } this.hero.toggleCrouch(); },
+          gymActivity: () => this.life.gymActivity,
+          onChat: () => this.multiplayer?.chat.open(true),
           onContextOrEmote: () => this.handleContextOrEmote(),
           onVehicleToggle: () => { if (!this.learningArena?.active) this.handleVehicleToggle(); },
           onHorn: () => {

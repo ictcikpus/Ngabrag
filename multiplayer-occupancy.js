@@ -1,5 +1,5 @@
-// One seat / station per live Firebase lease. Transactions make simultaneous
-// attempts deterministic; expired leases free abandoned resources automatically.
+// One seat or station per active lease. A reconnect can reacquire an expired,
+// unclaimed resource without forcing the player out first.
 export const leaseDuration = 10000;
 export const leaseRefresh = 3000;
 const validKey = /^(gym_(bench|treadmill|rope)_[0-9]|vehicle_[a-z0-9]{1,22}_(driver|passenger))$/;
@@ -13,26 +13,25 @@ export function ownedBy(lease, uid, token) {
   return lease?.owner === uid && lease?.token === token;
 }
 
-export async function claimLease(backend, path, token, now) {
+export async function claimLease(backend, path, token, clock) {
   const uid = backend.uid;
-  const until = now + leaseDuration;
   const result = await backend.transaction(path, current => {
-    if (current && current.until > now && !ownedBy(current, uid, token)) return;
-    return { owner: uid, token, until };
+    const now = typeof clock === 'function' ? clock() : clock;
+    if (current?.until > now && !ownedBy(current, uid, token)) return;
+    // Firebase may call the updater with uncached null before retrying on the
+    // actual server record. A candidate write gives it a chance to retry.
+    return { owner: uid, token, until: Math.floor(now + leaseDuration) };
   });
   return result.committed === true && ownedBy(result.snapshot?.val?.(), uid, token);
 }
 
-export async function refreshLease(backend, path, token, now) {
-  const uid = backend.uid;
-  const result = await backend.transaction(path, current => {
-    if (!ownedBy(current, uid, token) || current.until <= now) return;
-    return { owner: uid, token, until: now + leaseDuration };
-  });
-  return result.committed === true && ownedBy(result.snapshot?.val?.(), uid, token);
-}
+export const refreshLease = claimLease;
 
 export async function releaseLease(backend, path, token) {
-  // Never remove a lease already transferred to another player.
-  await backend.transaction(path, current => ownedBy(current, backend.uid, token) ? null : undefined);
+  const existing = await backend.read(path);
+  if (!ownedBy(existing, backend.uid, token)) return;
+  await backend.transaction(path, current => {
+    if (current == null) return null;
+    if (ownedBy(current, backend.uid, token) && current.until === existing.until) return null;
+  });
 }

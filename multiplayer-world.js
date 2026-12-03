@@ -5,6 +5,11 @@
 const validNumber = n => typeof n === 'number' && Number.isFinite(n);
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const weatherStates = new Set(['cerah', 'mendung', 'hujan', 'badai']);
+const weatherCycle = ['cerah', 'mendung', 'hujan', 'mendung', 'cerah', 'mendung', 'badai', 'hujan'];
+export function weatherForRoom(startedAt, serverNow) {
+  const elapsed = Number.isFinite(startedAt) && Number.isFinite(serverNow) ? Math.max(0, serverNow - startedAt) : 0;
+  return weatherCycle[Math.floor(elapsed / 90000) % weatherCycle.length];
+}
 const parse = (value, max) => {
   if (typeof value !== 'string' || value.length > max) return [];
   try { const list = JSON.parse(value); return Array.isArray(list) ? list : []; }
@@ -80,7 +85,7 @@ export function mergeWorldChange(snapshot, change) {
   return encodeRoomWorld(state);
 }
 
-export function applyRoomWorld(app, gameState, snapshot) {
+export function applyRoomWorld(app, gameState, snapshot, { immediateWeather = false } = {}) {
   if (!snapshot || snapshot.version !== 1) return false;
   const state = decodeRoomWorld(snapshot);
   const world = app.world;
@@ -137,7 +142,9 @@ export function applyRoomWorld(app, gameState, snapshot) {
     }
   });
 
-  if (app.weather.state !== state.weather) app.weather.setState(state.weather);
+  if (immediateWeather || app.weather.state !== state.weather) {
+    app.weather.setState(state.weather, { fromRoom: true, immediate: immediateWeather });
+  }
   return true;
 }
 
