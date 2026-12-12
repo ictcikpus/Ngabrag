@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="living-city-20261212">
+  <meta name="ngabrag-release" content="smart-society-20261212">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -23,6 +23,7 @@
   <script src="./hero-style-catalog.js"></script>
   <script src="./src/core/game-state.js"></script>
   <script src="./src/world/living-city.js"></script>
+  <script src="./src/world/smart-society.js"></script>
   <script src="./src/audio/sound-engine.js"></script>
   <script src="./src/economy/shop-controller.js"></script>
   <script src="./src/hero/rig-factory.js"></script>
@@ -4100,6 +4101,17 @@
       }
 
       greetCitizen(c) {
+        if (!c || c.atHome || c.offShift || c.grakhorCaptured || c.grakhorPanic > 0 || c.downTimer > 0 || c.downBlend > 0.05 || c.hostile > 0 || c.atk) return false;
+        const social = this.life?.app.society?.greet(c);
+        if (social?.blocked) return false;
+        if (social) {
+          if (!c.fixed) { c.greetTimer = 2.2; c.flee = 0; }
+          c.angryTimer = 0;
+          this.sound.playNpcVoice('greet', c.female);
+          this.life.say(c, social.line, 3.2);
+          if (social.changed) showToast(`${c.name} · ${social.status}`, 'wave');
+          return true;
+        }
         c.greetTimer = 2.2;
         c.angryTimer = 0;
         this.sound.playNpcVoice('greet', c.female);
@@ -4112,6 +4124,7 @@
         const chosen = pool[Math.floor(Math.random() * pool.length)];
         showToast(`${c.name}: ${chosen}`, 'wave');
         if (this.life) this.life.say(c, chosen, 3.2);
+        return true;
       }
 
       reactToHorn(hornPos) {
@@ -4125,6 +4138,9 @@
       }
 
       onHitCitizen(c, dmg, pushDir, fromVehicle = false, combo = 0) {
+        const mission = this.life?.app.missions?.active;
+        const lawfulDefense = window.NgabragSmartSociety.protectedFight(c, fromVehicle, mission);
+        this.life?.app.society?.hit(c, dmg, fromVehicle, mission);
         if (this.life && this.life.app.missions) this.life.app.missions.onCitizenHit(c, dmg, fromVehicle);
         if (!c.tier) { c.tier = 'biasa'; c.maxHp = CitizenManager.TIERS.biasa.hp; c.hp = c.maxHp; }
         const T = CitizenManager.TIERS[c.tier];
@@ -4173,10 +4189,10 @@
             if (this.life) this.life.say(c, taunts[Math.floor(Math.random() * taunts.length)], 2.4);
             c._taunt = 5;
           }
-          // Warga kuat lain ikut membela
-          for (let k = 0; k < this.list.length; k++) {
+          // Warga tidak membela preman yang sedang menyerang Hero atau target misi sah.
+          if (!lawfulDefense) for (let k = 0; k < this.list.length; k++) {
             const o = this.list[k];
-            if (o === c || o.atHome || o.offShift || !o.tier || o.tier === 'biasa' || o.hostile > 0 || (o.truce || 0) > 0 || o.downTimer > 0) continue;
+            if (o === c || o.atHome || o.offShift || o.grakhorCaptured || o.enforcer || !['tangguh', 'jagoan'].includes(o.tier) || o.hostile > 0 || (o.truce || 0) > 0 || o.downTimer > 0) continue;
             if (o.pos.distanceTo(c.pos) < 11) {
               o.hostile = 20;
               if (this.life) this.life.say(o, 'Hei! Jangan main pukul warga sini!', 2.4);
@@ -4186,10 +4202,10 @@
           c.angryTimer = 2.5;
           c.flee = 4.5;
           if (!fromVehicle) showToast(`${c.name}: "Waduh! Jangan pukul saya, Bang!"`, 'punch');
-          // jagoan terdekat membela warga lemah
-          for (let k = 0; k < this.list.length; k++) {
+          // jagoan terdekat membela warga lemah, bukan copet misi
+          if (!lawfulDefense) for (let k = 0; k < this.list.length; k++) {
             const o = this.list[k];
-            if (o.atHome || o.offShift || !o.tier || o.tier === 'biasa' || o.hostile > 0 || (o.truce || 0) > 0 || o.downTimer > 0) continue;
+            if (o === c || o.atHome || o.offShift || o.grakhorCaptured || o.enforcer || !['tangguh', 'jagoan'].includes(o.tier) || o.hostile > 0 || (o.truce || 0) > 0 || o.downTimer > 0) continue;
             if (o.pos.distanceTo(c.pos) < 12 && !fromVehicle) {
               o.hostile = 20;
               if (this.life) this.life.say(o, 'Heh! Berani pukul warga? Hadapi gue!', 2.6);
@@ -4614,7 +4630,7 @@
 
           // Warga beraktivitas (ngobrol, olahraga, jualan, dll.) dikendalikan LifeSystem
           if (c.act && !c.routine && this.life && c.downTimer <= 0 && c.staggerTimer <= 0 && c.knockbackVel.lengthSq() <= 0.05
-              && !(c.hostile > 0) && (c.fixed || (c.angryTimer <= 0 && c.greetTimer <= 0))) {
+              && !(c.hostile > 0) && !(c.flee > 0) && (c.fixed || (c.angryTimer <= 0 && c.greetTimer <= 0))) {
             if (c.fixed) { c.greetTimer = 0; c.angryTimer = 0; }
             c._busy = true;
             this.life.updateActor(c, dt, hero);
@@ -9454,8 +9470,9 @@
           if (pr.timer <= 0) {
             pr.speaker ^= 1;
             const who = pr.speaker ? pr.b : pr.a;
-          const pool = who.lines && (this.routineSlot === 3 || Math.random() < 0.35) ? who.lines : LIFE_CHAT;
-            this.say(who, pool[Math.floor(Math.random() * pool.length)], 3.4);
+            const pool = who.lines && (this.routineSlot === 3 || Math.random() < 0.35) ? who.lines : LIFE_CHAT;
+            // Percakapan yang masih tampil tidak ditimpa oleh obrolan latar.
+            if (!(who.bubble?.t > 0)) this.say(who, this.app.society?.rumor(who) || pool[Math.floor(Math.random() * pool.length)], 3.4);
             pr.timer = 3.6 + Math.random() * 2.2;
             if (d < 10 && Math.random() < 0.5) this.sound.playNpcVoice('greet', who.female);
           }
@@ -10337,6 +10354,7 @@
               <button id="btn-close-missions" type="button" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">✕</button>
             </div>
             <div id="ms-career" class="rounded-xl border border-sky-400/30 bg-slate-900/60 p-2 text-xs text-sky-100"></div>
+            <div class="rounded-xl border border-emerald-400/30 bg-slate-900/60 p-2 text-xs text-emerald-100"><strong>Hubungan warga</strong><div id="ms-society"></div><div class="mt-1 text-[10px] text-slate-300">Sapa warga, bantu lewat misi dan minta maaf jika pernah menyakiti. Teman di sekitar membuka titipan khusus. Tidak ada uang dari sekadar menyapa.</div></div>
             <div id="ms-list" class="space-y-2"></div>
             <div class="flex gap-2"><button id="btn-ms-refresh" type="button" class="flex-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 py-2 text-xs font-bold text-slate-200">Acak Misi Baru</button><button id="btn-ms-cancel" type="button" class="flex-1 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 py-2 text-xs font-bold text-rose-300">Batalkan Misi Aktif</button></div>
             <div class="text-[10px] text-slate-400 leading-snug">Tawaran baru setiap 2 menit bermain. Pilih Terima untuk memulai misi.</div>
@@ -10411,8 +10429,15 @@
       }
 
       _renderBoard() {
-        this.offers = this.offers.filter(o => !o.event);
+        this.offers = this.offers.filter(o => !o.event && !o.socialOwner);
         this._addLocalOffer();
+        const society = this.app.society;
+        const socialInfo = document.getElementById('ms-society');
+        if (socialInfo && society) socialInfo.textContent = society.summary();
+        if (!this.active && society) {
+          const favor = society.offer(this._spots(), window.NgabragLivingCity);
+          if (favor) this.offers.unshift(favor);
+        }
         const st = document.getElementById('ms-stats');
         if (st) st.textContent = `Selesai: ${this.done} misi • Total penghasilan: ${formatRupiah(this.earned)}${this.active ? ' • 1 misi sedang berjalan' : ''}`;
         const career = GameState.courierCareer;
@@ -10438,6 +10463,7 @@
         if (this.active) { showToast('Selesaikan atau batalkan misi yang sedang berjalan dulu', 'alert'); return; }
         const o = this.offers[i];
         if (!o) return;
+        if (o.socialOwner && !this.app.society?.validOffer(o)) { this._renderBoard(); return; }
         if (o.courier === 'fragile' && GameState.courierCareer.reputation < 15) { this._genOffers(); this._renderBoard(); return; }
         if (o.event === 'marketRain' && !this.app.marketRain.available) { this._renderBoard(); return; }
         if (o.event === 'motorMogok' && !this.app.roadside.available) { this._renderBoard(); return; }
@@ -10530,6 +10556,7 @@
         }
         if (m.event === 'motorMogok') this.app.roadside.onComplete();
         this._recordCourier(true);
+        this.app.society?.complete(m);
         this._clearActive();
         if (GameState.robotForm && (['paket', 'copet'].includes(m.type) || ['motorMogok', 'marketRain'].includes(m.event))) {
           this.app.story?.record('robot-helped');
@@ -11511,6 +11538,7 @@
             }
           }
           G.courierCareer = window.NgabragLivingCity.restore(d.courierCareer);
+          G.society = window.NgabragSmartSociety.restore(d.society);
           if (d.cityDamage && typeof d.cityDamage === 'object') G.cityDamage = d.cityDamage;
           if (['forest', 'city', 'celebration', 'moon', 'defended'].includes(d.invasionChapter)) G.invasionChapter = d.invasionChapter;
           G.cityVictories = Math.floor(clamp(Number(d.cityVictories) || 0, 0, 3));
@@ -11613,7 +11641,7 @@
           const G = GameState;
           const m = this.app.missions;
           const d = {
-            v: 1, courierCareer: G.courierCareer, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
+            v: 1, society: G.society, courierCareer: G.courierCareer, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
             timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, invasionChapter: G.invasionChapter, cityVictories: G.cityVictories,
             brokenRoads: G.brokenRoads, groundScars: G.groundScars, storyLog: G.storyLog, epilogue: G.epilogue,
             fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats,
@@ -13816,6 +13844,7 @@
         this.eduCtrl = new EducationCenterController(this);
         this.mgCtrl = new MiniGamesHubController(this);
         this.life = new LifeSystem(this);
+        this.society = new window.NgabragSmartSociety.Society(this, GameState, showToast);
         this.missions = new MissionSystem(this);
         this.weather = new WeatherSystem(this);
         this.marketRain = new MarketRain(this);
@@ -14471,8 +14500,7 @@
           return;
         }
         if (GameState.nearestCitizen && !GameState.nearestCitizen.grakhorCaptured && !(GameState.nearestCitizen.grakhorPanic > 0)) {
-          this.citizens.greetCitizen(GameState.nearestCitizen);
-          this.hero.triggerEmote();
+          if (this.citizens.greetCitizen(GameState.nearestCitizen)) this.hero.triggerEmote();
           return;
         }
         this.hero.triggerEmote();
@@ -14703,7 +14731,9 @@
           } else if (GameState.nearestServiceZone) {
             setPrompt('store', GameState.nearestServiceZone.label);
           } else if (GameState.nearestCitizen) {
-            setPrompt('wave', `Sapa ${GameState.nearestCitizen.name} [E]`);
+            const c = GameState.nearestCitizen;
+            const unavailable = c.hostile > 0 || c.atk || c.downTimer > 0 || c.downBlend > 0.05 || c.grakhorPanic > 0;
+            setPrompt('wave', `${this.society.prompt(c)} · ${GameState.touchUIEnabled ? 'Ketuk' : 'E'}`, false, Boolean(unavailable));
           } else {
             promptEl.classList.add('hidden');
           }
@@ -14775,6 +14805,7 @@
         this.sky.update(dt);
         this.throwables.update(dt);
         this.life.updateStallRepair(dt);
+        this.society.update(dt);
         this.citizens.update(dt, this.hero);
         if (this.recovery.active) return;
         this.life.update(dt);
