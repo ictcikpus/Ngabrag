@@ -31,7 +31,7 @@ const sandbox = {
   THREE, performance, console, setTimeout: noop, clearTimeout: noop
 };
 const ctx = vm.createContext(sandbox);
-for (const file of ['hero-style-catalog.js', 'src/core/game-state.js', 'src/world/living-city.js', 'src/hero/rig-factory.js',
+for (const file of ['hero-style-catalog.js', 'src/core/game-state.js', 'src/world/living-city.js', 'src/economy/business-empire.js', 'src/hero/rig-factory.js',
   'src/hero/hero-controller.js', 'src/hero/physique-system.js', 'src/audio/sound-engine.js',
   'src/economy/shop-controller.js', 'src/combat/jurus-system.js', 'src/combat/aerial-encounter.js',
   'src/combat/throwables.js']) vm.runInContext(content(file), ctx, { filename: file });
@@ -56,6 +56,31 @@ const app = { world, scene, hero, sound: mock, citizens, vehicles, fx, input, ca
   missions: { addHeat(n) { heated += n; } } };
 sandbox.window.ngabragApp = app;
 app.life = new LifeSystem(app);
+// Business Empire: actual world geometry, locked door, private garage, real vehicle lifecycle.
+const B = sandbox.window.NgabragBusiness, home = B.HOME;
+assert.equal(world.getBuildingAt(home.x,home.z).title,home.title);
+assert.equal(world.isCircleBlocked(home.x,home.z+home.d/2,.6),true);
+const empire=Object.create(B.Empire.prototype);
+const oldPos=hero.pos.clone();
+const oldStateBusiness=state.business;
+state.business=B.restore({home:true,vehicles:[{item:'veh_superbike',id:'p0123456789abc',condition:.55}]});
+Object.assign(empire,{app,g:state,THREE,homeBuilding:world.getBuildingAt(home.x,home.z)});
+empire.unlockHome();
+assert.equal(world.isCircleBlocked(home.x,home.z+home.d/2,.6),false,'owned door clears collision');
+hero.pos.set(home.x,world.getGroundHeight(home.x,home.z+6),home.z+6);
+assert.equal(empire.garageNear(),true);
+assert.ok(empire.parkingSpot(),'garage has an unobstructed parking bay in actual scene');
+app.shopCtrl={catalog:[{id:'veh_superbike',vehSpec:{name:'QA bike',type:'motorbike',color:0x123456,maxSpeed:33,accel:25,turnRate:3.1}}]};
+const rec=state.business.vehicles[0];
+assert.equal(empire.retrieve(rec),true);assert.equal(empire.retrieve(rec),false,'no duplicate live vehicle');
+const bike=empire.findVehicle(rec);assert.equal(bike.sharedId,rec.id);assert.ok(Math.abs(bike.integrity/bike.maxIntegrity-.55)<.00001);
+bike.integrity=bike.maxIntegrity*.24;empire.snapshot();assert.equal(rec.condition,.24);
+assert.equal(empire.park(rec),true);assert.equal(empire.findVehicle(rec),undefined);assert.equal(rec.condition,.24);
+assert.equal(empire.retrieve(rec),true);assert.ok(Math.abs(empire.findVehicle(rec).integrity/empire.findVehicle(rec).maxIntegrity-.24)<.00001);
+assert.equal(empire.park(rec),true);
+hero.pos.copy(oldPos);state.business=oldStateBusiness;delete app.shopCtrl;
+console.log('PASS: actual house collision and garage bay, vehicle retrieval, parking and condition persistence');
+
 hero.life = app.life;
 citizens.life = app.life;
 app.power = new JurusSystem(app);

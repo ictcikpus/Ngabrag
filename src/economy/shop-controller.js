@@ -162,7 +162,7 @@
             price: 3900000,
             icon: 'bike',
             vehSpec: { name: 'Superbike 1000RR', type: 'motorbike', color: 0x38bdf8, maxSpeed: 33, accel: 25, turnRate: 3.1 },
-            desc: 'Motor balap tercepat langsung dikirim ke depanmu!'
+            desc: 'Motor balap tercepat. Aset permanen, ambil di garasi atau bengkel.'
           },
           {
             id: 'veh_sportcar',
@@ -171,7 +171,7 @@
             price: 6400000,
             icon: 'car',
             vehSpec: { name: 'Coupe Karawang V8', type: 'coupe', color: 0xf43f5e, maxSpeed: 30, accel: 20, turnRate: 2.5 },
-            desc: 'Mobil sport mewah dengan akselerasi tinggi.'
+            desc: 'Mobil sport mewah. Aset permanen, ambil di garasi atau bengkel.'
           }
         ];
         this.catalog.push(...(window.NgabragHeroCatalog?.outfits || []));
@@ -295,7 +295,8 @@
           : (this.activeTab === 'all' ? this.catalog.filter(it => it.category !== 'medicine') : this.catalog.filter(it => it.category === this.activeTab));
 
         grid.innerHTML = filtered.map(item => {
-          const isOwned = (item.equipKey || item.category === 'tool' || item.category === 'outfit' || item.category === 'robot') && GameState.ownedItems.has(item.id);
+          const vehicleOwned = item.category === 'vehicle' && GameState.business?.vehicles.some(v => v.item === item.id);
+          const isOwned = vehicleOwned || (item.equipKey || item.category === 'tool' || item.category === 'outfit' || item.category === 'robot') && GameState.ownedItems.has(item.id);
           const outfitActive = item.category === 'outfit' && GameState.activeOutfit === item.id;
           const robotActive = item.category === 'robot' && GameState.activeRobot === item.id;
           return `
@@ -326,7 +327,7 @@
                       ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
                       : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
                   }">
-                    ${outfitActive ? 'Sedang Dipakai' : robotActive ? 'Robot Dipilih' : (isOwned && item.category === 'outfit' ? 'Pakai Kostum' : (isOwned && item.category === 'robot' ? 'Pilih Robot' : (isOwned ? 'Sudah Dimiliki (Cek Ransel)' : 'Beli Sekarang')))}
+                    ${vehicleOwned ? 'Dimiliki · Cek Aset & Usaha' : outfitActive ? 'Sedang Dipakai' : robotActive ? 'Robot Dipilih' : (isOwned && item.category === 'outfit' ? 'Pakai Kostum' : (isOwned && item.category === 'robot' ? 'Pilih Robot' : (isOwned ? 'Sudah Dimiliki (Cek Ransel)' : 'Beli Sekarang')))}
                   </button>
                 `}
               </div>
@@ -396,6 +397,13 @@
               showToast(`${it.name} dipilih. Tutup Toko lalu tekan ROBOT atau tombol T untuk berubah.`, 'shield');
               return;
             }
+            if (it.category === 'vehicle' && it.vehSpec) {
+              if (!this.app.business?.buyVehicle(it)) { showToast('Saldo kurang atau kendaraan sudah dimiliki. Cek Aset & Usaha.', 'wallet'); return; }
+              this.app.sound.playPickup();
+              showToast(`${it.name} masuk Garasi. Ambil di Bengkel Cikarang atau rumah milikmu.`, it.icon);
+              this.renderShop();
+              return;
+            }
             if (it.category === 'tool' && GameState.ownedItems.has(it.id)) {
               showToast('Alat ini sudah kamu miliki!', it.icon);
               return;
@@ -412,12 +420,7 @@
             GameState.cash -= it.price;
             this.app.sound.playPickup();
 
-            if (it.category === 'vehicle' && it.vehSpec) {
-              this.app.vehicles.spawnPurchasedVehicle(it.vehSpec, this.app.hero.pos);
-              document.getElementById('modal-shop')?.classList.add('hidden');
-              GameState.paused = false;
-              showToast(`${it.name} tiba di dekatmu!`, it.icon);
-            } else if (it.category === 'tool') {
+            if (it.category === 'tool') {
               GameState.ownedItems.add(it.id);
               if (this.app.life) this.app.life.onPurchase(it);
               showToast(`${it.name} dibeli! ${it.desc}`, it.icon);

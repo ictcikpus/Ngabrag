@@ -12,7 +12,8 @@
     pickup: 12000,
     mission: 220000,
     rescue: 90000,
-    monster: 190000
+    monster: 190000,
+    business: 120000
   });
 
   function earn(state, activity, requested) {

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="combat-evolution-20261212">
+  <meta name="ngabrag-release" content="business-empire-20261212">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -25,6 +25,7 @@
   <script src="./src/world/living-city.js"></script>
   <script src="./src/world/smart-society.js"></script>
   <script src="./src/world/survival-life.js"></script>
+  <script src="./src/economy/business-empire.js"></script>
   <script src="./src/audio/sound-engine.js"></script>
   <script src="./src/economy/shop-controller.js"></script>
   <script src="./src/hero/rig-factory.js"></script>
@@ -2054,6 +2055,7 @@
 
       _buildLandmarks() {
         const landmarks = [
+          { ...window.NgabragBusiness.HOME, subtitle: 'Rumah Pribadi & Garasi', base: '#a8a29e', win: '#bfdbfe', accent: '#34d399', enterable: true, doorSide: 'south', serviceAction: 'hero_home', serviceLabel: 'Kelola Rumah & Istirahat [E]' },
           {
             title: 'WARTEG BAHARI BEKASI',
             subtitle: 'Makan & Minum Segar [E]',
@@ -2140,7 +2142,10 @@
             const collisionStart = this.colliders.length;
             const cameraStart = this.cameraObstacles.length;
             this._createEnterableBuilding(lm);
-            if (lm.serviceAction !== 'hospital') {
+            if (lm.serviceAction === 'hero_home' && !GameState.business?.home) {
+              this.homeLock = this.addBoxCollider(lm.x, lm.z + lm.d / 2, 3, 0.6, 3.4, 'wall');
+            }
+            if (!['hospital', 'hero_home'].includes(lm.serviceAction)) {
               this.addDestructibleFacility(lm.title, lm, meshStart, collisionStart, {
                 building: this.buildings[this.buildings.length - 1],
                 door: this.doors[this.doors.length - 1],
@@ -5072,6 +5077,10 @@
           const bz = cy + (b.z - b.d * 0.5 - heroPos.z) * scale;
           ctx.fillRect(bx, bz, b.w * scale, b.d * scale);
         });
+
+        const home = window.NgabragBusiness.HOME;
+        const hx = cx + (home.x - heroPos.x) * scale, hz = cy + (home.z - heroPos.z) * scale;
+        ctx.fillStyle = '#6ee7b7'; ctx.fillRect(hx-2, hz-2, 4, 4); ctx.font = 'bold 9px sans-serif'; ctx.fillText('Rumah Hero', hx+4, hz-5);
 
         // Vehicles
         ctx.fillStyle = '#38bdf8';
@@ -11598,6 +11607,7 @@
           G.courierCareer = window.NgabragLivingCity.restore(d.courierCareer);
           G.society = window.NgabragSmartSociety.restore(d.society);
           G.survival = window.NgabragSurvival.restore(d.survival);
+          G.business = window.NgabragBusiness.restore(d.business);
           if (d.cityDamage && typeof d.cityDamage === 'object') G.cityDamage = d.cityDamage;
           if (['forest', 'city', 'celebration', 'moon', 'defended'].includes(d.invasionChapter)) G.invasionChapter = d.invasionChapter;
           G.cityVictories = Math.floor(clamp(Number(d.cityVictories) || 0, 0, 3));
@@ -11700,7 +11710,7 @@
           const G = GameState;
           const m = this.app.missions;
           const d = {
-            v: 1, survival: G.survival, society: G.society, courierCareer: G.courierCareer, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
+            v: 1, business: this.app.business?.snapshot() || G.business, survival: G.survival, society: G.society, courierCareer: G.courierCareer, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
             timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, invasionChapter: G.invasionChapter, cityVictories: G.cityVictories,
             brokenRoads: G.brokenRoads, groundScars: G.groundScars, storyLog: G.storyLog, epilogue: G.epilogue,
             fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats,
@@ -11987,6 +11997,7 @@
           }
           showToast(`${v.name} berhasil diperbaiki dan bisa digunakan kembali.`, 'wrench');
           this._render();
+          this.app.progress?.save();
         });
         body.querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', () => this._buyPart(v, b.dataset.up)));
         body.querySelectorAll('[data-paint]').forEach(b => b.addEventListener('click', () => this._buyCosmetic(v, 'paint', parseInt(b.dataset.paint, 10), 120000)));
@@ -13914,6 +13925,7 @@
         this.marketRain = new MarketRain(this);
         this.roadside = new RoadsideBreakdown(this);
         this.garage = new GarageSystem(this);
+        this.business = new window.NgabragBusiness.Empire(this, GameState, THREE, showToast, formatRupiah);
         this.progress = new ProgressSystem(this);
         this.power = new JurusSystem(this);
         this.hero.power = this.power;
@@ -14544,13 +14556,16 @@
           return;
         }
         if (GameState.nearestDoor) {
+          if (GameState.nearestDoor.buildingTitle === window.NgabragBusiness.HOME.title && !GameState.business.home && GameState.currentBuilding?.title !== window.NgabragBusiness.HOME.title) { this.business.open(); return; }
           this.hero.startRoomTransition(GameState.nearestDoor);
           return;
         }
         if (GameState.nearestServiceZone) {
           if (this.life.handleZone(GameState.nearestServiceZone)) return;
           const act = GameState.nearestServiceZone.action;
-          if (act === 'food_warteg' || act === 'food_minimarket') {
+          if (act === 'hero_home') {
+            this.business.open();
+          } else if (act === 'food_warteg' || act === 'food_minimarket') {
             this.shopCtrl.openShop('food');
           } else if (act === 'hospital_treatment') {
             this.recovery.begin('visit');
@@ -14792,7 +14807,7 @@
             setPrompt(singleSeat ? 'bike' : 'car', label, true, hasDriver && singleSeat);
           } else if (GameState.nearestDoor) {
             const door = GameState.nearestDoor;
-            const action = door.isOpen ? (GameState.currentBuilding ? 'Keluar' : 'Masuk') : 'Buka pintu';
+            const action = door.buildingTitle === window.NgabragBusiness.HOME.title && !GameState.business.home && GameState.currentBuilding?.title !== window.NgabragBusiness.HOME.title ? 'Rumah dijual · Kelola aset' : door.isOpen ? (GameState.currentBuilding ? 'Keluar' : 'Masuk') : 'Buka pintu';
             setPrompt('door', `${action} · ${GameState.touchUIEnabled ? 'Ketuk di sini' : 'E'}`, true);
           } else if (GameState.nearestServiceZone) {
             setPrompt('store', GameState.nearestServiceZone.label);
@@ -14876,6 +14891,7 @@
         if (this.recovery.active) return;
         this.life.update(dt);
         this.survival.update(dt);
+        this.business.update(dt);
         this.extras.update(dt);
         this.forest.update(dt);
         if (this.recovery.active) return;
