@@ -87,7 +87,7 @@ assert.notEqual(vehicles.findNearest(hero.pos,4),car);car.speed=0;assert.equal(v
 await PanturaGameApp.prototype.boardVehicle.call(app,car);assert.equal(state.vehicleTransition.vehicle,car);assert.equal(car.trafficTaken,true);
 const distance=car.traffic.distance;vehicles.update(.1,input,null);assert.equal(car.traffic.distance,distance);
 // Complete entry animation, drive, then exit and verify no AI snap.
-for(let j=0;j<8;j++)hero.update(.1,input,0,citizens);assert.equal(state.activeVehicle,car);assert.equal(state.inVehicle,true);
+for(let j=0;j<18;j++)hero.update(.1,input,0,citizens);assert.equal(state.activeVehicle,car);assert.equal(state.inVehicle,true);
 const old=car.pos.clone();input.moveY=-1;for(let j=0;j<5;j++)vehicles.update(.1,input,null);assert.ok(car.pos.distanceTo(old)>.3);assert.equal(car.traffic.distance,distance);
 input.moveY=0;hero.startVehicleTransition(car,false);for(let j=0;j<8;j++){vehicles.update(.1,input,null);hero.update(.1,input,0,citizens);}assert.equal(state.inVehicle,false);assert.equal(state.vehicleTransition,null);assert.equal(car.traffic.distance,distance);
 // Multiplayer mocked lease denial then success; remote driver owns the canonical traffic mesh even at night.

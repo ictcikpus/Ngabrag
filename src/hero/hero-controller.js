@@ -576,6 +576,15 @@
         // 1. Handle Vehicle Boarding/Dismounting Transition
         if (GameState.vehicleTransition) {
           const tr = GameState.vehicleTransition;
+          // Hold the existing boarding transition until the NPC has cleared the seat.
+          if (tr.entering && tr.driverExit) {
+            const manager = window.ngabragApp?.vehicles;
+            if (manager && !tr.vehicle.disabled && !window.ngabragApp?.multiplayer?.remoteVehicle?.(tr.vehicle)) { manager.advanceTrafficDriverExit(tr.vehicle, tr, dt, this, citizens); return; }
+            window.ngabragApp?.multiplayer?.releaseVehicle(tr.vehicle, tr.seatRole);
+            GameState.vehicleTransition = null;
+            if (tr.vehicle.doorPivot) tr.vehicle.doorPivot.rotation.y = 0;
+            return;
+          }
           const isBike = isTwoWheel(tr.vehicle.type);
           tr.progress = Math.min(1, tr.progress + dt / tr.duration);
           const p = tr.progress;
@@ -627,7 +636,7 @@
           this.rig.rightElbowPivot.rotation.set(-0.45 * sitEase - doorReach * 0.4, 0, 0);
 
           if (tr.vehicle.doorPivot && tr.useLeftDoor) {
-            const doorSwing = Math.sin(p * Math.PI) * 1.12;
+            const doorSwing = (tr.driverExited ? Math.cos(p * Math.PI * 0.5) : Math.sin(p * Math.PI)) * 1.12;
             tr.vehicle.doorPivot.rotation.y = doorSwing;
           }
 

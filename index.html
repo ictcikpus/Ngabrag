@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="smart-map-vehicles-20261212">
+  <meta name="ngabrag-release" content="traffic-driver-exit-20261212">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -3192,6 +3192,118 @@
         }
       }
 
+      // Traffic occupants are real articulated rigs, created lazily near the player.
+      _trafficDriver(v) {
+        if (!v.traffic || v.trafficDriverGone) return null;
+        if (!v.driverRig) {
+          const palette = ['#2563eb', '#15803d', '#9a3412', '#7c3aed', '#64748b'];
+          const seed = [...v.sharedId].reduce((n, c) => n + c.charCodeAt(0), 0);
+          v.driverAppearance = { name: v.police ? 'Pengemudi Patroli' : 'Pengemudi ' + v.sharedId.toUpperCase(),
+            shirt: v.police ? '#64748b' : palette[seed % palette.length], pants: '#334155', female: false };
+          v.driverRig = CharacterRigFactory.createRig({ hair: 'hair_short', top: 'top_kaos', pants: 'pants_jeans',
+            shirtColor: v.driverAppearance.shirt, pantsColor: v.driverAppearance.pants, shoesColor: '#e2e8f0', skinColor: '#c68642' });
+          v.mesh.add(v.driverRig.root);
+          this._seatTrafficDriver(v);
+        }
+        return v.driverRig;
+      }
+
+      _driverPose(rig, seated) {
+        rig.pelvis.position.y = 0.95 - 0.67 * seated;
+        rig.torso.rotation.set(0.08 * seated, 0, 0);
+        rig.leftHipPivot.rotation.set(-1.35 * seated, 0, 0.08 * seated);
+        rig.rightHipPivot.rotation.set(-1.35 * seated, 0, -0.08 * seated);
+        rig.leftKneePivot.rotation.set(1.35 * seated, 0, 0);
+        rig.rightKneePivot.rotation.set(1.35 * seated, 0, 0);
+        rig.leftShoulderPivot.rotation.set(-1.08 * seated, 0.22 * seated, 0.14);
+        rig.rightShoulderPivot.rotation.set(-1.08 * seated, -0.22 * seated, -0.14);
+        rig.leftElbowPivot.rotation.set(-0.48 * seated, 0, 0);
+        rig.rightElbowPivot.rotation.set(-0.48 * seated, 0, 0);
+      }
+
+      _seatTrafficDriver(v) {
+        const r = v.driverRig;
+        if (!r) return;
+        r.root.position.set(-0.42, v.type === 'suv' ? 0.22 : 0.14, 0.58);
+        r.root.rotation.set(0, 0, 0);
+        r.root.visible = true;
+        this._driverPose(r, 1);
+      }
+
+      // Find a safe point beside the driver door, away from the waiting Hero.
+      prepareTrafficDriverExit(v, hero) {
+        const r = this._trafficDriver(v);
+        if (!r) return null;
+        const origin = r.root.position.clone();
+        const candidates = [-1.25, 1.35, -0.5, 0.5].flatMap(z => [-2.1, -2.65].map(x => new THREE.Vector3(x, 0, z)));
+        const worldPoint = p => hero._getVehicleLocalPoint(v, p);
+        for (const end of candidates) {
+          const target = worldPoint(end);
+          if (target.distanceTo(hero.pos) < 0.95) continue;
+          const ground = this.world.getGroundHeight(target.x, target.z);
+          if (Math.abs(ground - v.pos.y) > 0.8) continue;
+          // Ignore the car's own volume; check the outside segment for walls and other vehicles.
+          let clear = true;
+          const mid = new THREE.Vector3(-1.28, 0, 0.58);
+          for (let i = 0; i <= 5; i++) {
+            const pt = worldPoint(mid.clone().lerp(end, i / 5));
+            if (this.world.isCircleBlocked(pt.x, pt.z, 0.48) || this.list.some(other => other !== v && other.mesh.visible && Math.hypot(other.pos.x-pt.x, other.pos.z-pt.z) < 1.7)) { clear = false; break; }
+          }
+          if (!clear) continue;
+          end.y = ground - v.pos.y;
+          return { origin, mid, end, elapsed: 0, duration: 0.86 };
+        }
+        return null;
+      }
+
+      advanceTrafficDriverExit(v, tr, dt, hero, citizens) {
+        const e = tr.driverExit, r = v.driverRig;
+        if (!e || !r) { tr.driverExit = null; return; }
+        e.elapsed = Math.min(e.duration, e.elapsed + dt);
+        const p = e.elapsed / e.duration;
+        const motion = clamp((p - 0.16) / 0.84, 0, 1);
+        const first = motion < 0.5;
+        const u = first ? motion * 2 : (motion - 0.5) * 2;
+        const eased = u * u * (3 - 2 * u);
+        r.root.position.lerpVectors(first ? e.origin : e.mid, first ? e.mid : e.end, eased);
+        r.root.rotation.y = -Math.PI * 0.5 * Math.min(1, motion * 2);
+        this._driverPose(r, 1 - motion);
+        if (v.doorPivot) v.doorPivot.rotation.y = 1.12 * Math.min(1, p / 0.22);
+        if (p < 1) return;
+        const outside = hero._getVehicleLocalPoint(v, e.end);
+        const manager = citizens || window.ngabragApp?.citizens;
+        if (manager?.spawnCitizen) {
+          const c = manager.spawnCitizen({ ...v.driverAppearance, x: outside.x, z: outside.z }, r);
+          c.yaw = v.yaw - Math.PI * 0.5;
+          r.root.rotation.set(0, c.yaw, 0);
+          const anchor = { x: c.pos.x, z: c.pos.z };
+          const nav = window.NgabragPedestrian;
+          const away = nav?.destination(this.world, anchor, 3);
+          c.walkNav = { anchor: away || anchor, goal: away, serial: 1, wait: 0, speed: 0 };
+          c.nextIdle = 8;
+        } else {
+          this.scene.add(r.root); r.root.position.copy(outside); r.root.rotation.y = v.yaw - Math.PI * 0.5;
+        }
+        v.driverRig = null;
+        v.trafficDriverGone = true;
+        tr.driverExit = null;
+        tr.driverExited = true;
+        v.driverExitPending = false;
+      }
+
+      _forgetTrafficDriver(v) {
+        const r = v.driverRig;
+        if (r) {
+          if (r.root.parent) r.root.parent.remove(r.root);
+          const materials = new Set();
+          r.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const m of (Array.isArray(o.material) ? o.material : [o.material])) materials.add(m); });
+          materials.forEach(m => m.dispose());
+        }
+        v.driverRig = null;
+        v.driverExitPending = false;
+        v.trafficDriverGone = true;
+      }
+
       _updatePolicePatrol(v, dt, hero) {
         if (!v.police) return;
         const app = window.ngabragApp;
@@ -3217,6 +3329,9 @@
         v.mesh.visible = isDay || v.police || v.disabled;
         this._updatePolicePatrol(v, dt, hero);
         if ((!isDay && !v.police) || v.disabled) { v.speed = 0; return; }
+        const near = hero && Math.hypot(hero.pos.x - v.pos.x, hero.pos.z - v.pos.z) < 55;
+        if (near) this._trafficDriver(v);
+        if (v.driverRig) v.driverRig.root.visible = Boolean(near);
 
         const fx = Math.sin(v.yaw);
         const fz = Math.cos(v.yaw);
@@ -3670,6 +3785,13 @@
           const controlled = GameState.activeVehicle === v || GameState.vehicleTransition?.vehicle === v;
           if (v.traffic) {
             if (remoteDriver || controlled) { v.trafficTaken = true; v.mesh.visible = true; }
+            if (v.driverExitPending && !controlled) {
+              v.driverExitPending = false;
+              if (!remoteDriver && !v.trafficDriverGone) { v.trafficTaken = false; this._seatTrafficDriver(v); }
+              if (v.doorPivot) v.doorPivot.rotation.y = 0;
+            }
+            // A remote human driver is already seated; never render a second NPC on top.
+            if (remoteDriver && !v.trafficDriverGone && !v.driverExitPending) this._forgetTrafficDriver(v);
             if (!v.trafficTaken) {
               if (v.boardPending) { v.speed = 0; continue; }
               this._driveTraffic(v, dt, app?.hero);
@@ -3882,8 +4004,8 @@
       }
 
       // Membuat warga baru saat permainan berjalan (Satpol PP, copet misi, dll.)
-      spawnCitizen(r) {
-        const rig = CharacterRigFactory.createRig({
+      spawnCitizen(r, existingRig = null) {
+        const rig = existingRig || CharacterRigFactory.createRig({
           hair: 'hair_short', top: 'top_kaos', pants: 'pants_jeans',
           shirtColor: r.shirt || '#475569', pantsColor: r.pants || '#1e293b', shoesColor: '#e2e8f0', skinColor: r.skin || '#c68642'
         });
@@ -14678,9 +14800,23 @@
           this.multiplayer?.releaseVehicle(vehicle, seat);
           return;
         }
+        const occupiedByNPC = vehicle.traffic && !vehicle.trafficTaken && !vehicle.trafficDriverGone && seat === 'driver' && !this.multiplayer?.remoteVehicle(vehicle);
+        const driverExit = occupiedByNPC ? this.vehicles.prepareTrafficDriverExit(vehicle, this.hero) : null;
+        if (occupiedByNPC && !driverExit) {
+          this.multiplayer?.releaseVehicle(vehicle, seat);
+          showToast('Pintu pengemudi terhalang. Tunggu mobil berada di tempat yang aman.', 'car');
+          return;
+        }
         this.hero.startVehicleTransition(vehicle, true, seat);
         if (!GameState.vehicleTransition) this.multiplayer?.releaseVehicle(vehicle, seat);
-        else if (vehicle.traffic) { vehicle.trafficTaken = true; vehicle.speed = 0; vehicle.mesh.visible = true; }
+        else if (vehicle.traffic) {
+          vehicle.trafficTaken = true; vehicle.speed = 0; vehicle.mesh.visible = true;
+          if (driverExit) {
+            GameState.vehicleTransition.driverExit = driverExit;
+            vehicle.driverExitPending = true;
+            showToast('Pengemudi turun dari mobil…', 'car');
+          } else if (!vehicle.trafficDriverGone) this.vehicles._forgetTrafficDriver(vehicle);
+        }
       }
 
       handleContextOrEmote() {
