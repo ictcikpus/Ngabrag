@@ -21,11 +21,11 @@ const h=new C(new THREE.Scene(),world,sound), input={moveX:0,moveY:0,sprint:fals
 const citizens={findInCone:()=>null,list:[]};
 h.pos.set(0,0.22,0); h.yaw=0;
 assert.equal(h.triggerGuard(),true);assert.equal(h.consumeGuard(v(0,0,1)).guarded,false,'rear attack is not guarded');
-let defense=h.consumeGuard(v(0,0,-1));assert.ok(defense.perfect);assert.equal(defense.factor,0.15);assert.equal(state.nitro,96);assert.equal(h.guardTimer,0);assert.equal(h.triggerGuard(),false);
+let defense=h.consumeGuard(v(0,0,-1));assert.ok(defense.perfect);assert.equal(defense.factor,0.15);assert.equal(state.nitro,100);assert.equal(h.guardTimer,0);assert.equal(h.triggerGuard(),false);
 h.update(1.5,input,0,citizens);assert.equal(h.triggerGuard(),true);h.update(.4,input,0,citizens);defense=h.consumeGuard(v(0,0,-1));assert.equal(defense.factor,.35);
-state.nitro=100;h.triggerAttack(citizens);assert.equal(state.nitro,97);assert.equal(h.guardTimer,0,'attack does not grant block');
-h.update(.07,input,0,citizens);h.triggerAttack(citizens);assert.ok(h.attackBuffer>0);h.update(.13,input,0,citizens);assert.equal(h.attackCombo,2,'buffered press begins next attack after hit');assert.equal(state.nitro,93);
-h.triggerRoll();assert.equal(h.pendingHit,null);assert.equal(h.attackBuffer,0);assert.equal(h.rollTimer,.56);state.nitro=0;h.rollTimer=0;h.triggerAttack(citizens);assert.equal(h.attackTimer,0);
+state.nitro=100;h.triggerAttack(citizens);assert.equal(state.nitro,100);assert.equal(h.guardTimer,0,'attack does not grant block');
+h.update(.07,input,0,citizens);h.triggerAttack(citizens);assert.ok(h.attackBuffer>0);h.update(.13,input,0,citizens);assert.equal(h.attackCombo,2,'buffered press begins next attack after hit');assert.equal(state.nitro,100);
+h.triggerRoll();assert.equal(h.pendingHit,null);assert.equal(h.attackBuffer,0);assert.equal(h.rollTimer,.56);state.nitro=0;h.rollTimer=0;h.triggerAttack(citizens);assert.ok(h.attackTimer>0);assert.equal(state.nitro,0);
 const html=read('index.html');const main=html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
 vm.runInNewContext(main.slice(main.indexOf('    class CitizenManager {'),main.indexOf('    class CameraController {'))+'\nglobalThis.CM=CitizenManager;',ctx);
 const cm=Object.create(ctx.CM.prototype);let hits=0,warnings=0;
@@ -41,4 +41,4 @@ const missionFoe=actor();missionFoe.hp=10;cm.life.app.missions.active={target:mi
 assert.equal(R.canRetreat({...actor(),hp:10,enforcer:true},false),false);
 const def=actor();cm.life.app.missions.active=null;cm.list=[def];target.pendingHit={t:.2};cm._fight(def,.1,target);assert.ok(def.defenseTimer>0,'active defense before a hit');
 assert.match(html,/id="touch-btn-guard"/);assert.match(html,/code === 'KeyN'/);assert.match(html,/src\/combat\/combat-evolution.js/);assert.match(read('sw.js'),/src\/combat\/combat-evolution.js/);
-console.log('PASS: actual hero stamina, explicit front guard, perfect timing, buffered combo, roll cancellation, NPC windup/locked direction, group spacing, retreat exclusions, defense and cache wiring');
+console.log('PASS: unlimited combat actions, explicit front guard, perfect timing, buffered combo, roll cancellation, NPC windup/locked direction, group spacing, retreat exclusions, defense and cache wiring');

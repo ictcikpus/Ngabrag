@@ -285,12 +285,7 @@
         const selected = this.selected;
         if (!selected) { if (!auto) this.open(); return false; }
         if (this.cooldown > 0 || this.hero.attackTimer > 0.12) return false;
-        if (GameState.nitro < selected.stamina) {
-          showToast('Stamina belum cukup untuk memakai jurus.', 'bolt');
-          return false;
-        }
         const move = this.elemental?.enhanceTechnique(selected) || selected;
-        GameState.nitro -= selected.stamina;
         this.cooldown = selected.cooldown;
         this.hero.startTechnique(move);
         this.elemental?.onCast();
@@ -399,6 +394,7 @@
         const speed = inArena ? (boost ? 31 : 18) : (boost ? 44 : 26);
         const distance = dt * speed * inputMag * (attacking ? 0.68 : hero.guardTimer > 0 ? 0.65 : 1);
         const limit = world.worldLimit - 0.65;
+        const origin = hero.pos.clone();
         const nextX = hero.pos.x + dx / length * distance;
         const nextZ = hero.pos.z + dz / length * distance;
         hero.pos.x = clamp(nextX, -limit, limit);
@@ -406,7 +402,8 @@
         if (inArena) this.app.sky.clampHero(hero.pos);
         const contact = inputMag > 0.08 ? (this.flightContact ??= { kind: null }) : null;
         if (contact) contact.kind = Math.hypot(hero.pos.x - nextX, hero.pos.z - nextZ) > 0.005 ? 'boundary' : null;
-        world.resolveCircleCollision(hero.pos, 0.58, true, contact);
+        if (root.NgabragSolidCollision) root.NgabragSolidCollision.moveHero(hero.pos, origin, world, this.app, contact);
+        else world.resolveCircleCollision(hero.pos, 0.58, true, contact);
         if (contact?.kind) this.app.playerHints?.noteObstacle(contact.kind, dt);
         const { x, y, z } = hero.pos;
         const elevation = world.getGroundHeight(x, z);

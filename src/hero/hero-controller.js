@@ -94,7 +94,7 @@
       }
 
       triggerGuard() {
-        if (GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition || this.sky?.carrying || this.life?.busy || this.rollTimer > 0 || this.consumeTimer > 0 || this.attackTimer > 0.14 || this.pendingHit || this.guardCooldown > 0 || GameState.nitro < 7) return false;
+        if (GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition || this.sky?.carrying || this.life?.busy || this.rollTimer > 0 || this.consumeTimer > 0 || this.attackTimer > 0.14 || this.pendingHit || this.guardCooldown > 0) return false;
         this.guardTimer = 1.05;
         this.guardCooldown = 1.45;
         this.attackBuffer = 0;
@@ -114,11 +114,7 @@
           if (this.attackTimer <= 0.24) this.attackBuffer = 0.25;
           return;
         }
-        const nextCombo = (this.attackCombo % 4) + 1;
-        const nextMove = root.NgabragHeroCatalog?.moveByStyle(GameState.combatStyle, nextCombo);
-        const cost = root.NgabragCombatEvolution?.cost(nextCombo, nextMove?.kind, GameState.equipped.blaster) || 0;
-        if (GameState.nitro < cost) { if (!this._lowCombatStamina) { showToast('Stamina rendah — istirahat sebelum menyerang.', 'bolt'); this._lowCombatStamina = 1.5; } return; }
-        GameState.nitro -= cost;
+        // Combat actions do not drain or require the shared sprint/nitro meter.
         this.attackBuffer = 0;
 
         this.isCrouching = false;
@@ -295,11 +291,6 @@
       triggerRoll(input = null, cameraYaw = Math.PI) {
         if (GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition) return;
         if (this.rollTimer > 0) return;
-        if (GameState.nitro < 12) {
-          showToast('Stamina tidak cukup untuk berguling!', 'bolt');
-          return;
-        }
-        GameState.nitro = Math.max(0, GameState.nitro - 12);
         this.isCrouching = false;
         this.emoteTimer = 0;
         this.guardTimer = 0;
@@ -389,7 +380,7 @@
           vehicle.type === 'suv' ? 0.22 : 0.14, 0.58);
       }
 
-      startVehicleTransition(vehicle, entering, seatRole = 'driver') {
+      startVehicleTransition(vehicle, entering, seatRole = 'driver', emergency = false) {
         if ((entering && vehicle.disabled) || GameState.vehicleTransition || GameState.roomTransition) return;
         const isBike = isTwoWheel(vehicle.type);
         if (isBike) seatRole = 'driver';
@@ -405,11 +396,23 @@
 
         let standLocal = seatRole === 'passenger' ? rightStandLocal : leftStandLocal;
         let useLeftDoor = seatRole !== 'passenger';
+        const solids = root.NgabragSolidCollision;
+        const isClear = local => {
+          const pt = this._getVehicleLocalPoint(vehicle, local);
+          return solids ? solids.clearPoint(pt, this.world, root.ngabragApp) : !this.world.isCircleBlocked(pt.x, pt.z, .58);
+        };
         if (!entering) {
-          const standWorld = this._getVehicleLocalPoint(vehicle, standLocal);
-          if (this.world.isCircleBlocked(standWorld.x, standWorld.z, 0.58)) {
+          if (!isClear(standLocal)) {
             standLocal = useLeftDoor ? rightStandLocal : leftStandLocal;
             useLeftDoor = !useLeftDoor;
+          }
+          if (solids && !isClear(standLocal)) {
+            if (!emergency) { showToast('Tidak ada ruang aman untuk turun. Pindahkan kendaraan dahulu.', 'car'); return; }
+            // Emergency ejection uses the nearest clear perimeter, or the roof if trapped.
+            const box = solids.shape(vehicle);
+            const alternatives = [new THREE.Vector3(0,0,-box.l-.7),new THREE.Vector3(0,0,box.l+.7),
+              new THREE.Vector3(-box.w-.7,0,-box.l-.7),new THREE.Vector3(box.w+.7,0,box.l+.7)];
+            standLocal = alternatives.find(isClear) || new THREE.Vector3(0,box.h+.05,0);
           }
         }
 
@@ -417,6 +420,9 @@
         const standWorld = this._getVehicleLocalPoint(vehicle, standLocal);
 
         if (entering) {
+          const approach = solids?.boardingPath(this.pos, standWorld, vehicle, this.world, root.ngabragApp);
+          if (solids && !approach) { showToast('Dekati pintu mobil dari sisi yang aman.', 'car'); return; }
+          const walk = approach && (approach.length>1 || this.pos.distanceTo(standWorld)>.48) ? approach : null;
           this.isCrouching = false;
           this.emoteTimer = 0;
           this.guardTimer = 0;
@@ -431,6 +437,7 @@
             duration: isBike ? 0.5 : 0.56,
             startPos: this.pos.clone(),
             startYaw: this.yaw,
+            approach: walk,
             endPos: seatWorld
           };
           if (vehicle.doorPivot) this.sound.playDoorSound(true);
@@ -576,6 +583,15 @@
         // 1. Handle Vehicle Boarding/Dismounting Transition
         if (GameState.vehicleTransition) {
           const tr = GameState.vehicleTransition;
+          if (tr.entering && tr.vehicle.disabled) {
+            this.pos.copy(tr.startPos);
+            root.NgabragSolidCollision?.resolveHero(this.pos, this.world, root.ngabragApp);
+            this.rig.root.position.copy(this.pos);
+            window.ngabragApp?.multiplayer?.releaseVehicle(tr.vehicle, tr.seatRole);
+            if (tr.vehicle.doorPivot) tr.vehicle.doorPivot.rotation.y = 0;
+            GameState.vehicleTransition = null;
+            return;
+          }
           // Hold the existing boarding transition until the NPC has cleared the seat.
           if (tr.entering && tr.driverExit) {
             const manager = window.ngabragApp?.vehicles;
@@ -583,6 +599,31 @@
             window.ngabragApp?.multiplayer?.releaseVehicle(tr.vehicle, tr.seatRole);
             GameState.vehicleTransition = null;
             if (tr.vehicle.doorPivot) tr.vehicle.doorPivot.rotation.y = 0;
+            return;
+          }
+          if (tr.entering && tr.approach?.length) {
+            const next = tr.approach[0], delta = next.clone().sub(this.pos), d = delta.length();
+            if (!root.NgabragSolidCollision?.clearPoint(next, this.world, root.ngabragApp)) {
+              window.ngabragApp?.multiplayer?.releaseVehicle(tr.vehicle, tr.seatRole);
+              if(tr.vehicle.doorPivot)tr.vehicle.doorPivot.rotation.y=0;
+              GameState.vehicleTransition = null; return;
+            }
+            const before = this.pos.clone();
+            this.pos.addScaledVector(delta,d>0?Math.min(1,dt*4.8/d):0);
+            if(root.NgabragSolidCollision) root.NgabragSolidCollision.moveHero(this.pos,before,this.world,root.ngabragApp);
+            if(this.pos.distanceTo(next)<.04)tr.approach.shift();
+            else if(this.pos.distanceTo(before)<.002) {
+              window.ngabragApp?.multiplayer?.releaseVehicle(tr.vehicle,tr.seatRole);
+              if(tr.vehicle.doorPivot)tr.vehicle.doorPivot.rotation.y=0;
+              GameState.vehicleTransition=null;return;
+            }
+            this.yaw=Math.atan2(delta.x,delta.z);this.rig.root.position.copy(this.pos);this.rig.root.rotation.set(0,this.yaw,0);
+            this.walkCycle+=this.pos.distanceTo(before)*5;
+            const swing=Math.sin(this.walkCycle)*.55;
+            this.rig.pelvis.position.y=.95;this.rig.leftHipPivot.rotation.x=swing;this.rig.rightHipPivot.rotation.x=-swing;
+            this.rig.leftKneePivot.rotation.x=Math.max(0,-swing);this.rig.rightKneePivot.rotation.x=Math.max(0,swing);
+            this.rig.leftShoulderPivot.rotation.x=-swing;this.rig.rightShoulderPivot.rotation.x=swing;
+            if (!tr.approach.length) tr.startPos.copy(this.pos);
             return;
           }
           const isBike = isTwoWheel(tr.vehicle.type);
@@ -657,7 +698,8 @@
               GameState.vehicleRole = 'driver';
               this.pos.copy(liveStand);
               this.world.resolveCircleCollision(this.pos, 0.58);
-              this.pos.y = this.world.getGroundHeight(this.pos.x, this.pos.z);
+              root.NgabragSolidCollision?.resolveHero(this.pos, this.world, root.ngabragApp);
+              this.pos.y = Math.max(this.world.getGroundHeight(this.pos.x, this.pos.z), liveStand.y);
               this.rig.root.position.copy(this.pos);
               this.rig.pelvis.position.y = 0.95;
               this.rig.pelvis.rotation.set(0, 0, 0);
@@ -776,7 +818,8 @@
           this.emoteTimer = 0;
         }
 
-        const isSprinting = input.sprint && inputMag > 0.15 && !this.isCrouching && GameState.nitro > 2;
+        const moveOrigin = this.pos.clone();
+        const isSprinting = input.sprint && inputMag > 0.15 && !this.isCrouching && GameState.nitro > 2 && this.attackTimer <= 0 && this.guardTimer <= 0 && this.rollTimer <= 0;
         if (isSprinting) {
           GameState.nitro = Math.max(0, GameState.nitro - 20 * dt);
         }
@@ -817,7 +860,8 @@
         const contact = tryMoving ? (this.moveContact ??= { kind: null }) : null;
         if (contact) contact.kind = null;
         const attemptedX = this.pos.x, attemptedZ = this.pos.z;
-        this.world.resolveCircleCollision(this.pos, 0.58, true, contact);
+        if (root.NgabragSolidCollision) root.NgabragSolidCollision.moveHero(this.pos, moveOrigin, this.world, root.ngabragApp, contact);
+        else this.world.resolveCircleCollision(this.pos, 0.58, true, contact);
         if (contact?.kind && (attemptedX - this.pos.x) * worldX + (attemptedZ - this.pos.z) * worldZ > 0.003 * inputMag) {
           this.life?.app?.playerHints?.noteObstacle(contact.kind, dt);
         }
@@ -826,7 +870,9 @@
         GameState.currentBuilding = building && y < building.h - 0.04 ? building : null;
         const terrainY = this.world.getGroundHeight(x, z);
         const stepHeight = this.isGrounded ? 0.28 : 0.035;
-        const surfaceY = this.world.getLandingSurface?.(x, z, y + stepHeight) ?? null;
+        const staticSurface = this.world.getLandingSurface?.(x, z, y + stepHeight) ?? null;
+        const vehicleSurface = root.NgabragSolidCollision?.roof(this.pos, y + stepHeight, root.ngabragApp) ?? null;
+        const surfaceY = staticSurface == null ? vehicleSurface : vehicleSurface == null ? staticSurface : Math.max(staticSurface, vehicleSurface);
         const groundFloorY = Math.max(terrainY, surfaceY ?? terrainY);
         const walkingOnSurface = surfaceY != null && this.isGrounded && Math.abs(y - surfaceY) <= stepHeight;
         if (walkingOnSurface) this.pos.y = surfaceY;

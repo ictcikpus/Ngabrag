@@ -30,7 +30,7 @@ const sandbox = {
   THREE, performance, console, setTimeout: noop, clearTimeout: noop
 };
 const ctx = vm.createContext(sandbox);
-for (const file of ['hero-style-catalog.js', 'src/core/game-state.js', 'src/visual/visual-remastered.js', 'src/world/living-city.js', 'src/world/pedestrian-navigation.js', 'src/ui/full-world-map.js', 'src/world/world-crisis.js', 'src/economy/business-empire.js', 'src/hero/rig-factory.js',
+for (const file of ['hero-style-catalog.js', 'src/core/game-state.js', 'src/visual/visual-remastered.js', 'src/world/living-city.js', 'src/world/solid-collision.js', 'src/world/pedestrian-navigation.js', 'src/ui/full-world-map.js', 'src/world/world-crisis.js', 'src/economy/business-empire.js', 'src/hero/rig-factory.js',
   'src/hero/hero-controller.js', 'src/hero/physique-system.js', 'src/audio/sound-engine.js',
   'src/economy/shop-controller.js', 'src/combat/jurus-system.js', 'src/combat/aerial-encounter.js',
   'src/combat/throwables.js']) vm.runInContext(content(file), ctx, { filename: file });
@@ -91,7 +91,7 @@ await PanturaGameApp.prototype.boardVehicle.call(app,other);assert.ok(state.vehi
 vehicles.update(.1,input,citizens);assert.equal(other.driverExitPending,false);assert.equal(other.trafficTaken,false);assert.equal(other.driverRig.root.position.x,-.42);assert.equal(other.doorPivot.rotation.y,0);assert.equal(citizens.list.length,count+1);
 const remote=traffic[2];place(remote,-125);const oldRig=vehicles._trafficDriver(remote);app.multiplayer.remoteVehicle=v=>v===remote?{x:150,y:.03,z:120,yaw:1.2}:null;
 vehicles.update(.1,input,citizens);assert.equal(remote.driverRig,null);assert.equal(oldRig.root.parent,null);assert.equal(remote.trafficDriverGone,true);assert.equal(citizens.list.length,count+1);
-hero.pos.set(148,.03,120);app.multiplayer.reserveVehicle=async()=> 'passenger';await PanturaGameApp.prototype.boardVehicle.call(app,remote);assert.equal(state.vehicleTransition.seatRole,'passenger');assert.ok(!state.vehicleTransition.driverExit);state.vehicleTransition=null;
+hero.pos.copy(hero._getVehicleLocalPoint(remote,new THREE.Vector3(1.85,0,.1)));app.multiplayer.reserveVehicle=async()=> 'passenger';await PanturaGameApp.prototype.boardVehicle.call(app,remote);assert.equal(state.vehicleTransition.seatRole,'passenger');assert.ok(!state.vehicleTransition.driverExit);state.vehicleTransition=null;
 app.multiplayer=null;const parked=vehicles.list.find(v=>!v.traffic&&v.type==='coupe');hero.pos.copy(parked.pos).add(new THREE.Vector3(-1.8,0,0));await PanturaGameApp.prototype.boardVehicle.call(app,parked);assert.ok(state.vehicleTransition);assert.ok(!state.vehicleTransition.driverExit);state.vehicleTransition=null;
 // No safe exit: release claim without taking the traffic car.
 const blocked=traffic[3];place(blocked,-135);const saved=world.isCircleBlocked;world.isCircleBlocked=()=>true;

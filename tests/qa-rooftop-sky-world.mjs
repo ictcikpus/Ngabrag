@@ -32,7 +32,7 @@ const sandbox = {
   THREE, performance, console, setTimeout: noop, clearTimeout: noop
 };
 const ctx = vm.createContext(sandbox);
-for (const file of ['hero-style-catalog.js', 'src/core/game-state.js', 'src/visual/visual-remastered.js', 'src/world/living-city.js', 'src/world/world-crisis.js', 'src/economy/business-empire.js', 'src/hero/rig-factory.js',
+for (const file of ['hero-style-catalog.js', 'src/core/game-state.js', 'src/visual/visual-remastered.js', 'src/world/living-city.js', 'src/world/solid-collision.js', 'src/world/world-crisis.js', 'src/economy/business-empire.js', 'src/hero/rig-factory.js',
   'src/hero/hero-controller.js', 'src/hero/physique-system.js', 'src/audio/sound-engine.js',
   'src/economy/shop-controller.js', 'src/combat/jurus-system.js', 'src/combat/aerial-encounter.js',
   'src/combat/throwables.js']) vm.runInContext(content(file), ctx, { filename: file });

@@ -9,11 +9,8 @@
     return d < 0.001 || -(Math.sin(yaw) * x + Math.cos(yaw) * z) / d >= 0.20;
   }
   function guard(hero, state, dir, normal = 0.35) {
-    if (!(hero.guardTimer > 0) || !faces(hero.yaw, dir.x, dir.z) || state.nitro < 4) return { guarded: false, factor: 1 };
+    if (!(hero.guardTimer > 0) || !faces(hero.yaw, dir.x, dir.z)) return { guarded: false, factor: 1 };
     const perfect = hero.guardTimer > 0.78;
-    const cost = perfect ? 4 : 7;
-    if (state.nitro < cost) return { guarded: false, factor: 1 };
-    state.nitro -= cost;
     hero.guardTimer = 0; // one successful defense per deliberate press
     return { guarded: true, perfect, factor: perfect ? 0.15 : normal };
   }
