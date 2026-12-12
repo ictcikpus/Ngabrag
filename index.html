@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="business-empire-20261212">
+  <meta name="ngabrag-release" content="world-crisis-20261212">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -25,6 +25,7 @@
   <script src="./src/world/living-city.js"></script>
   <script src="./src/world/smart-society.js"></script>
   <script src="./src/world/survival-life.js"></script>
+  <script src="./src/world/world-crisis.js"></script>
   <script src="./src/economy/business-empire.js"></script>
   <script src="./src/audio/sound-engine.js"></script>
   <script src="./src/economy/shop-controller.js"></script>
@@ -3662,7 +3663,7 @@
               GameState.nitro = Math.max(0, GameState.nitro - 24 * dt / (1 + 0.3 * (v.nitroLvl || 0)));
             }
 
-            const topSpeed = (isNitro ? v.maxSpeed * (1.32 + 0.03 * (v.nitroLvl || 0)) : v.maxSpeed) * grip.speed;
+            const topSpeed = (isNitro ? v.maxSpeed * (1.32 + 0.03 * (v.nitroLvl || 0)) : v.maxSpeed) * grip.speed * (window.ngabragApp?.crisis?.speedFactor(v.pos) ?? 1);
             if (Math.abs(throttle) > 0.05) {
               v.speed += throttle * v.accel * grip.accel * (isNitro ? 1.35 : 1.0) * dt;
             } else {
@@ -10422,6 +10423,7 @@
             </div>
             <div id="ms-career" class="rounded-xl border border-sky-400/30 bg-slate-900/60 p-2 text-xs text-sky-100"></div>
             <div class="rounded-xl border border-emerald-400/30 bg-slate-900/60 p-2 text-xs text-emerald-100"><strong>Hubungan warga</strong><div id="ms-society"></div><div class="mt-1 text-[10px] text-slate-300">Sapa warga, bantu lewat misi dan minta maaf jika pernah menyakiti. Teman di sekitar membuka titipan khusus. Tidak ada uang dari sekadar menyapa.</div></div>
+            <div id="ms-crisis" class="rounded-xl border border-orange-400/30 bg-slate-900/60 p-2 text-xs text-orange-100"></div>
             <div id="ms-list" class="space-y-2"></div>
             <div class="flex gap-2"><button id="btn-ms-refresh" type="button" class="flex-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 py-2 text-xs font-bold text-slate-200">Acak Misi Baru</button><button id="btn-ms-cancel" type="button" class="flex-1 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 py-2 text-xs font-bold text-rose-300">Batalkan Misi Aktif</button></div>
             <div class="text-[10px] text-slate-400 leading-snug">Tawaran baru setiap 2 menit bermain. Pilih Terima untuk memulai misi.</div>
@@ -10498,6 +10500,8 @@
       _renderBoard() {
         this.offers = this.offers.filter(o => !o.event && !o.socialOwner);
         this._addLocalOffer();
+        const crisisInfo = document.getElementById('ms-crisis');
+        if (crisisInfo && this.app.crisis) crisisInfo.textContent = 'World Crisis · ' + this.app.crisis.summary();
         const society = this.app.society;
         const socialInfo = document.getElementById('ms-society');
         if (socialInfo && society) socialInfo.textContent = society.summary();
@@ -10523,6 +10527,8 @@
         const local = [this.app.marketRain, this.app.roadside]
           .filter(event => event?.available).map(event => event.makeOffer());
         local.sort((a, b) => Number(b.event === this.preferredEvent) - Number(a.event === this.preferredEvent));
+        const crisis = this.app.crisis?.offer();
+        if (crisis) local.unshift(crisis);
         this.offers.unshift(...local);
       }
 
@@ -10532,12 +10538,14 @@
         if (!o) return;
         if (o.socialOwner && !this.app.society?.validOffer(o)) { this._renderBoard(); return; }
         if (o.courier === 'fragile' && GameState.courierCareer.reputation < 15) { this._genOffers(); this._renderBoard(); return; }
+        if (o.type === 'crisis' && !this.app.crisis?.valid(o)) { this._renderBoard(); return; }
         if (o.event === 'marketRain' && !this.app.marketRain.available) { this._renderBoard(); return; }
         if (o.event === 'motorMogok' && !this.app.roadside.available) { this._renderBoard(); return; }
         this.closeBoard();
         const extraTime = o.type === 'paket' ? Math.hypot(this.app.hero.pos.x - o.a.x, this.app.hero.pos.z - o.a.z) / 4 : 0;
         const m = Object.assign({}, o, { stage: 0, timeLeft: (o.time || 0) + Math.ceil(extraTime) });
         window.NgabragLivingCity.begin(m);
+        if (m.type === 'crisis' && !this.app.crisis?.begin(m)) return;
         this.active = m;
         this.newOfferButton.classList.add('hidden');
         this.offers.splice(i, 1);
@@ -10564,6 +10572,7 @@
 
       _clearActive() {
         const m = this.active;
+        if (m?.type === 'crisis') this.app.crisis?.endMission(m, false);
         if (m && m.thief) this._remove(m.thief);
         if (m?.event === 'motorMogok' && this.app.life.heroAct?.type === 'repair_motor') this.app.life.endHeroActivity();
         this.active = null;
@@ -10598,7 +10607,7 @@
         const m = this.active;
         if (!m) return;
         const reward = NgabragEconomy.earn(GameState,
-          ['motorMogok', 'marketRain'].includes(m.event) ? 'rescue' : 'mission', window.NgabragLivingCity.quote(m));
+          ['motorMogok', 'marketRain', 'worldCrisis'].includes(m.event) ? 'rescue' : 'mission', window.NgabragLivingCity.quote(m));
         if (m.courier) extra += ` · Paket ${m.cargo}%`;
         this.done++;
         if (m.reward > 0) this.paidJobs++;
@@ -10624,6 +10633,7 @@
         if (m.event === 'motorMogok') this.app.roadside.onComplete();
         this._recordCourier(true);
         this.app.society?.complete(m);
+        if (m.type === 'crisis') this.app.crisis?.endMission(m, true);
         this._clearActive();
         if (GameState.robotForm && (['paket', 'copet'].includes(m.type) || ['motorMogok', 'marketRain'].includes(m.event))) {
           this.app.story?.record('robot-helped');
@@ -10684,7 +10694,7 @@
         this.enforcers.slice().forEach(e => this._remove(e));
         this.enforcers = [];
         if (this.active && this.active.type === 'copet') this._fail('Kamu K.O.');
-        else if (this.active && this.active.type === 'paket') this._fail('Kamu K.O.');
+        else if (this.active && ['paket', 'crisis'].includes(this.active.type)) this._fail('Kamu K.O.');
       }
 
       addHeat(n) {
@@ -10718,6 +10728,8 @@
         const m = this.active;
         if (!m) { this.beacon.visible = false; return; }
         window.NgabragLivingCity.tick(m, dt);
+        if (m.type === 'crisis' && this.app.multiplayer?.room?.ready) { this._fail('Operasi lokal dihentikan saat masuk multiplayer'); return; }
+        if (m.type === 'crisis' && this.app.crisis?.blocked()) { m.cur = null; this.beacon.visible = false; return; }
         if (m.timeLeft > 0 || m.time) { m.timeLeft -= dt; if (m.timeLeft <= 0) { this._fail(m.type === 'copet' ? 'Copet kabur!' : 'Waktu habis'); return; } }
         if (m.type === 'copet') { if (m.thief && this.app.citizens.list.indexOf(m.thief) < 0) { this._fail('Copet hilang'); return; } m.target = { x: m.thief.pos.x, z: m.thief.pos.z, r: 0, label: 'Si Copet' }; }
         if (m.type === 'bounty') {
@@ -10732,7 +10744,7 @@
           this.beacon.position.set(tp.x, this.app.world.getGroundHeight(tp.x, tp.z), tp.z);
           this._beamMat.opacity = 0.26 + Math.sin(this.t * 4) * 0.08;
           this._ring.scale.setScalar(1 + Math.sin(this.t * 3) * 0.12);
-          this._beamMat.color.setHex(m.type === 'paket' && m.stage === 1 ? 0x34d399 : (m.type === 'paket' ? 0xfbbf24 : 0xf87171));
+          this._beamMat.color.setHex(['paket', 'crisis'].includes(m.type) && m.stage === 1 ? 0x34d399 : (m.type === 'paket' ? 0xfbbf24 : 0xf87171));
         } else this.beacon.visible = false;
         if (m.event === 'motorMogok' && m.stage === 1) return;
         if (m.type === 'paket' && tp) {
@@ -10887,7 +10899,8 @@
         mEl.classList.remove('hidden');
         document.getElementById('ms-title').textContent = `MISI: ${m.title}`;
         let obj = '';
-        if (m.event === 'motorMogok') obj = m.stage === 0 ? 'Ambil perkakas di Lapak Alat Bekasi–Karawang' : 'Perbaiki motor Bayu [E]';
+        if (m.type === 'crisis') obj = this.app.crisis.objective(m) + ' [E]';
+        else if (m.event === 'motorMogok') obj = m.stage === 0 ? 'Ambil perkakas di Lapak Alat Bekasi–Karawang' : 'Perbaiki motor Bayu [E]';
         else if (m.type === 'paket') obj = m.stage === 0 ? `Ambil paket di ${m.a.name}` : `Antar ke ${m.b.name}`;
         else if (m.type === 'copet') obj = 'Hentikan Si Copet dan kembalikan dompet!';
         else if (m.type === 'bounty') obj = `Hentikan ancaman ${m.target.name}`;
@@ -10914,7 +10927,7 @@
         const out = x < pad || x > w - pad || y < pad || y > h - pad;
         x = Math.max(pad, Math.min(w - pad, x)); y = Math.max(pad, Math.min(h - pad, y));
         ctx.save();
-        ctx.fillStyle = m.type === 'paket' && m.stage === 1 ? '#34d399' : (m.type === 'paket' ? '#fbbf24' : '#f87171');
+        ctx.fillStyle = ['paket', 'crisis'].includes(m.type) && m.stage === 1 ? '#34d399' : (m.type === 'paket' ? '#fbbf24' : '#f87171');
         ctx.strokeStyle = '#020617'; ctx.lineWidth = 2;
         const pul = 1 + Math.sin(this.t * 5) * 0.15;
         ctx.beginPath(); ctx.arc(x, y, (out ? 4.5 : 6) * pul, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -11608,6 +11621,7 @@
           G.society = window.NgabragSmartSociety.restore(d.society);
           G.survival = window.NgabragSurvival.restore(d.survival);
           G.business = window.NgabragBusiness.restore(d.business);
+          G.crisis = window.NgabragCrisis.restore(d.crisis);
           if (d.cityDamage && typeof d.cityDamage === 'object') G.cityDamage = d.cityDamage;
           if (['forest', 'city', 'celebration', 'moon', 'defended'].includes(d.invasionChapter)) G.invasionChapter = d.invasionChapter;
           G.cityVictories = Math.floor(clamp(Number(d.cityVictories) || 0, 0, 3));
@@ -11710,7 +11724,7 @@
           const G = GameState;
           const m = this.app.missions;
           const d = {
-            v: 1, business: this.app.business?.snapshot() || G.business, survival: G.survival, society: G.society, courierCareer: G.courierCareer, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
+            v: 1, crisis: G.crisis, business: this.app.business?.snapshot() || G.business, survival: G.survival, society: G.society, courierCareer: G.courierCareer, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
             timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, invasionChapter: G.invasionChapter, cityVictories: G.cityVictories,
             brokenRoads: G.brokenRoads, groundScars: G.groundScars, storyLog: G.storyLog, epilogue: G.epilogue,
             fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats,
@@ -13926,6 +13940,7 @@
         this.roadside = new RoadsideBreakdown(this);
         this.garage = new GarageSystem(this);
         this.business = new window.NgabragBusiness.Empire(this, GameState, THREE, showToast, formatRupiah);
+        this.crisis = new window.NgabragCrisis.Crisis(this, GameState, THREE, showToast);
         this.progress = new ProgressSystem(this);
         this.power = new JurusSystem(this);
         this.hero.power = this.power;
@@ -14551,6 +14566,7 @@
         if (this.power.flying) return;
         if (GameState.inVehicle) return;
         if (this.life.busy) { this.life.pressAction('e'); return; }
+        if (this.crisis?.interact()) return;
         if (GameState.nearestVehicle) {
           void this.boardVehicle(GameState.nearestVehicle);
           return;
@@ -14797,6 +14813,8 @@
           if (GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition || this.life?.busy ||
               this.power.flying || this.multiplayer?.chat?.panel?.hidden === false) {
             promptEl.classList.add('hidden');
+          } else if (this.crisis?.prompt()) {
+            setPrompt('flag', this.crisis.prompt(), true);
           } else if (GameState.nearestVehicle) {
             const vehicle = GameState.nearestVehicle;
             const singleSeat = isTwoWheel(vehicle.type);
@@ -14895,6 +14913,7 @@
         this.extras.update(dt);
         this.forest.update(dt);
         if (this.recovery.active) return;
+        this.crisis.update(dt);
         this.missions.update(dt);
         this.roadside.update(dt);
         this.weather.update(dt);
@@ -15041,6 +15060,7 @@
               this.minimap.render(focusPos, focusYaw, this.world, this.vehicles, this.citizens);
               this.learningArena?.drawMinimap(this.minimap.canvas, focusPos);
               this.missions.drawMinimap(this.minimap.canvas, focusPos);
+              this.crisis.drawMinimap(this.minimap.canvas, focusPos);
               this.power.drawGuide(this.minimap.canvas, focusPos);
               this.multiplayer?.drawMinimap(this.minimap.canvas, focusPos);
             }

@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {createRequire} from 'node:module';
+const THREE=createRequire(import.meta.url)('../vendor/three-r128.min.js');
+const read=p=>fs.readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
+const noop=()=>{}, notices=[];
+const ctx=vm.createContext({window:{},console,THREE,showToast:(...a)=>notices.push(a),GameStats:{add:noop},Haptics:{buzz:noop},formatRupiah:String,setTimeout:noop});
+for(const f of ['src/world/living-city.js','src/world/world-crisis.js','src/world/smart-society.js','economy-balance.js'])vm.runInContext(read(f),ctx);
+const C=ctx.window.NgabragCrisis,E=ctx.window.NgabragEconomy;ctx.NgabragEconomy=E;
+assert.equal(C.chooseType(.9,null,()=>0),'flood');assert.equal(C.chooseType(0,'fire',()=>0),'traffic');assert.equal(C.chooseType(.8,'flood',()=>0),'traffic');
+assert.equal(C.restore({completed:Infinity,failed:-4,byType:{fire:1e8}}).byType.fire,99999);
+const g=ctx.GameState={started:true,paused:false,cash:123456,courierCareer:ctx.window.NgabragLivingCity.restore(),survival:{rest:35},business:{home:true}};
+const html=read('index.html'),main=html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
+vm.runInContext(main.slice(main.indexOf('    class MissionSystem {'),main.indexOf('    class WeatherSystem {'))+'\nglobalThis.MissionSystem=MissionSystem;',ctx);
+const hero={pos:new THREE.Vector3(0,0,0)},scene=new THREE.Scene(),world={worldLimit:210,isCircleBlocked:()=>false,getBuildingAt:()=>null,getGroundHeight:()=>0};
+let saves=0;
+const app={scene,world,hero,power:{flying:false},sound:{playBellRing:noop,playPickup:noop,playBlock:noop,playMissionComplete:noop},progress:{save(){saves++},bump:noop},updateHUD:noop,weather:{level:.9},citizens:{list:[]}};
+app.society=new ctx.window.NgabragSmartSociety.Society(app,g,noop);
+const m=app.missions=Object.create(ctx.MissionSystem.prototype);Object.assign(m,{app,active:null,offers:[],newOfferButton:{classList:{add:noop}},done:0,paidJobs:0,earned:0,t:0,beacon:{position:{set:noop}},_beamMat:{color:{setHex:noop}},_ring:{scale:{setScalar:noop}},closeBoard:noop,_genOffers:noop,_spots:()=>[{x:40,z:0,name:'QA'}]});
+const c=app.crisis=new C.Crisis(app,g,THREE,(...a)=>notices.push(a),()=>0);
+const tick=n=>{for(let i=0;i<n*4;i++)c.update(.25)};
+g.paused=true;tick(100);assert.equal(c.wait,80);g.paused=false;tick(79);assert.equal(c.event,null);tick(1);assert.equal(c.event.kind,'flood');assert.equal(scene.children.length,1);assert.ok(c.visual.children.length>0);assert.equal(c.speedFactor(c.event.a),.52);assert.equal(c.speedFactor(hero.pos),1);
+const offer=c.offer();m.offers=[offer];m.accept(0);assert.equal(c.available,false);assert.equal(m.active.stage,0);assert.equal(c.interact(),false);
+hero.pos.set(c.event.a.x,0,c.event.a.z);assert.equal(c.interact(),false,'must use safe perimeter, not center');
+hero.pos.set(m.active.target.x,4,m.active.target.z);assert.equal(c.interact(),false);hero.pos.y=0;g.inVehicle=true;assert.equal(c.interact(),false);g.inVehicle=false;app.power.flying=true;assert.equal(c.interact(),false);app.power.flying=false;
+assert.ok(c.prompt());assert.equal(c.interact(),true);assert.equal(m.active.stage,1);assert.equal(c.post.visible,true);assert.equal(c.interact(),false);hero.pos.set(m.active.target.x,0,m.active.target.z);assert.equal(c.interact(),true);assert.equal(m.active,null);assert.equal(g.cash,123456+32000);assert.equal(g.crisis.completed,1);assert.equal(g.crisis.byType.flood,1);assert.equal(g.society.reputation,4);assert.equal(scene.children.length,0);assert.equal(saves,1);assert.equal(g.business.home,true);assert.equal(g.survival.rest,35);
+// Stale offers, cancellation, expiration, and room isolation.
+hero.pos.set(0,0,0);tick(150);assert.equal(c.event.kind,'traffic');assert.equal(c.valid(offer),false);assert.equal(c.speedFactor(c.event.a),.68);m.offers=[c.offer()];m.accept(0);m.active.timeLeft=.01;m._updateMission(.1,hero);assert.equal(m.active,null);assert.equal(g.crisis.failed,1);assert.equal(g.cash,155456);assert.equal(scene.children.length,0);
+tick(150);assert.ok(c.available);tick(150);assert.equal(c.event,null);assert.equal(g.crisis.failed,1,'unaccepted event expires without penalty');tick(150);m.offers=[c.offer()];m.accept(0);app.multiplayer={room:{ready:true}};c.update(.25);assert.equal(c.event,null);assert.equal(m.active,null);assert.equal(g.crisis.failed,2);tick(500);assert.equal(c.event,null);assert.equal(c.speedFactor({x:40,z:0}),1);app.multiplayer=null;
+// All three visual types create and dispose resources; invalid locations are rejected.
+app.weather.level=0;tick(150);if(c.event.kind!=='fire'){c.clear();c.lastKind='traffic';tick(150);}assert.equal(c.event.kind,'fire');assert.equal(c.smoke.length,5);tick(1);assert.ok(c.smoke[0].position.y>.7);c.clear();assert.equal(scene.children.length,0);
+assert.equal(C.findPair({...world,isCircleBlocked:()=>true},[{x:40,z:0,name:'blocked'}],hero.pos),null);
+const saved=C.restore(JSON.parse(JSON.stringify(g.crisis)));assert.equal(saved.completed,1);assert.equal(saved.failed,2);
+assert.equal(E.earn(g,'rescue',1000000),58000);assert.equal(E.earn(g,'rescue',32000),0);
+const sw=read('sw.js');assert.match(sw,/world-crisis\.js/);assert.match(html,/crisis: G\.crisis/);assert.match(html,/restore\(d.crisis\)/);assert.match(html,/this\.crisis\.update\(dt\)/);assert.match(html,/this\.crisis\?\.interact\(\)/);assert.match(html,/crisis\?\.speedFactor\(v.pos\)/);assert.equal(html.match(/name="ngabrag-release" content="([^"]+)"/)[1],sw.match(/const release = '([^']+)'/)[1]);
+console.log('PASS: dynamic weather selection, scene geometry, mission stages, ground-only interaction, payout/social progression, timeout, expiration, save migration, room isolation, road effects and cache');

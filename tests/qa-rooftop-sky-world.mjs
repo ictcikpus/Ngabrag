@@ -31,12 +31,12 @@ const sandbox = {
   THREE, performance, console, setTimeout: noop, clearTimeout: noop
 };
 const ctx = vm.createContext(sandbox);
-for (const file of ['hero-style-catalog.js', 'src/core/game-state.js', 'src/world/living-city.js', 'src/economy/business-empire.js', 'src/hero/rig-factory.js',
+for (const file of ['hero-style-catalog.js', 'src/core/game-state.js', 'src/world/living-city.js', 'src/world/world-crisis.js', 'src/economy/business-empire.js', 'src/hero/rig-factory.js',
   'src/hero/hero-controller.js', 'src/hero/physique-system.js', 'src/audio/sound-engine.js',
   'src/economy/shop-controller.js', 'src/combat/jurus-system.js', 'src/combat/aerial-encounter.js',
   'src/combat/throwables.js']) vm.runInContext(content(file), ctx, { filename: file });
 vm.runInContext(`${main}\nglobalThis.classes = { PanturaWorld, VehicleManager, HeroController, LifeSystem,
-  LifePoses, CitizenManager, GameState, JurusSystem, ProgressSystem };`, ctx, { filename: 'index.html' });
+  LifePoses, CitizenManager, GameState, JurusSystem, ProgressSystem, MissionSystem };`, ctx, { filename: 'index.html' });
 const { PanturaWorld, VehicleManager, HeroController, LifeSystem, LifePoses, CitizenManager,
   GameState: state, JurusSystem, ProgressSystem } = sandbox.classes;
 Object.assign(state, { started: true, paused: false, health: 100, nitro: 100 });
@@ -80,6 +80,21 @@ assert.equal(empire.retrieve(rec),true);assert.ok(Math.abs(empire.findVehicle(re
 assert.equal(empire.park(rec),true);
 hero.pos.copy(oldPos);state.business=oldStateBusiness;delete app.shopCtrl;
 console.log('PASS: actual house collision and garage bay, vehicle retrieval, parking and condition persistence');
+// World Crisis uses reachable open ground in the actual generated city.
+const C=sandbox.window.NgabragCrisis;
+const spots=sandbox.classes.MissionSystem.prototype._spots.call({app});
+let tested=0;
+for(const origin of [{x:0,z:0},{x:-175,z:39},{x:183,z:-20},{x:34,z:183}]){
+  const pair=C.findPair(world,spots,origin,()=>.4);
+  assert.ok(pair,`reachable crisis location near ${origin.x},${origin.z}`);
+  assert.equal(world.isCircleBlocked(pair.a.x,pair.a.z,4.8),false);
+  assert.equal(world.isCircleBlocked(pair.b.x,pair.b.z,2.3),false);
+  assert.equal(Boolean(world.getBuildingAt(pair.a.x,pair.a.z)),false);
+  assert.ok(Math.hypot(pair.a.x-pair.b.x,pair.a.z-pair.b.z)>=28);
+  tested++;
+}
+console.log(`PASS: ${tested} actual city districts provide reachable emergency sites and safe posts`);
+
 
 hero.life = app.life;
 citizens.life = app.life;

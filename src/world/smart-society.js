@@ -105,7 +105,7 @@
       return true;
     }
     complete(m) {
-      if(!m || m.socialSettled || !(m.type==='paket' || m.type==='copet' || m.type==='bounty')) return false;
+      if(!m || m.socialSettled || !(m.type==='paket' || m.type==='copet' || m.type==='bounty' || m.type==='crisis')) return false;
       m.socialSettled=true;
       if(m.courier && m.cargo<60) return false;
       this.record.helped=Math.min(99999,this.record.helped+1);

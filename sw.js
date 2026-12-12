@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'business-empire-20261212';
+const release = 'world-crisis-20261212';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -31,6 +31,7 @@ const essentials = [
   './src/world/living-city.js',
   './src/world/smart-society.js',
   './src/world/survival-life.js',
+  './src/world/world-crisis.js',
   './src/audio/sound-engine.js',
   './src/economy/shop-controller.js',
   './src/economy/business-empire.js',
