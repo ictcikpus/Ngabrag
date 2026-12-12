@@ -174,6 +174,7 @@
             desc: 'Mobil sport mewah. Aset permanen, ambil di garasi atau bengkel.'
           }
         ];
+        this.catalog.push(...(root.NgabragArsenal?.items || []));
         this.catalog.push(...(window.NgabragHeroCatalog?.outfits || []));
         this.catalog.push(...(window.NgabragRobot?.forms || []).map(robot => ({
           ...robot, category: 'robot', icon: 'shield'
@@ -202,6 +203,7 @@
         });
         document.getElementById('btn-ransel-unequip-all')?.addEventListener('click', () => {
           Object.keys(GameState.equipped).forEach(k => { GameState.equipped[k] = false; });
+          this.app.arsenal?.equip(null);
           CharacterRigFactory.applyAppearance(this.app.hero.rig);
           this.app.updateGearBadge();
           this.renderRansel();
@@ -268,6 +270,7 @@
           { id: 'outfit', label: 'Skin & Kostum' },
           { id: 'robot', label: 'Robot Transformasi' },
           { id: 'gear', label: 'Perlengkapan' },
+          { id: 'arsenal', label: 'Senjata & Alat' },
           { id: 'tool', label: 'Alat & Perkakas' },
           { id: 'vehicle', label: 'Showroom Kendaraan' }
         ];
@@ -296,7 +299,7 @@
 
         grid.innerHTML = filtered.map(item => {
           const vehicleOwned = item.category === 'vehicle' && GameState.business?.vehicles.some(v => v.item === item.id);
-          const isOwned = vehicleOwned || (item.equipKey || item.category === 'tool' || item.category === 'outfit' || item.category === 'robot') && GameState.ownedItems.has(item.id);
+          const isOwned = vehicleOwned || (item.category === 'arsenal' && item.kind === 'weapon' && GameState.ownedItems.has(item.id)) || (item.equipKey || item.category === 'tool' || item.category === 'outfit' || item.category === 'robot') && GameState.ownedItems.has(item.id);
           const outfitActive = item.category === 'outfit' && GameState.activeOutfit === item.id;
           const robotActive = item.category === 'robot' && GameState.activeRobot === item.id;
           return `
@@ -311,7 +314,7 @@
                   </span>
                 </div>
                 <div class="font-black text-sm text-white">${item.name}</div>
-                <div class="text-[11px] text-slate-400 mt-1">${item.desc}${root.NgabragSurvival?.description(item) ? ' · ' + root.NgabragSurvival.description(item) : ''}</div>
+                <div class="text-[11px] text-slate-400 mt-1">${item.desc}${item.category === 'arsenal' && item.kind !== 'weapon' ? ' · Stok: ' + root.NgabragArsenal.count(GameState,item.id) : ''}${root.NgabragSurvival?.description(item) ? ' · ' + root.NgabragSurvival.description(item) : ''}</div>
               </div>
               <div class="flex gap-1.5 pt-1">
                 ${item.category === 'food' || item.category === 'medicine' ? `
@@ -374,6 +377,13 @@
           btn.addEventListener('click', () => {
             const it = this.catalog.find(x => x.id === btn.getAttribute('data-buy-item'));
             if (!it) return;
+            if (it.category === 'arsenal') {
+              const err = this.app.arsenal.buy(it.id);
+              if (err) { showToast(err, 'alert'); return; }
+              this.app.sound.playPickup();
+              showToast(`${it.name} masuk Ransel.`, 'backpack');
+              this.renderShop(); this.app.updateHUD(); return;
+            }
             if (it.category === 'outfit') {
               const result = window.NgabragHeroCatalog.buyOutfit(GameState, it.id);
               if (!result.ok) { showToast(result.reason, 'wallet'); return; }
@@ -516,6 +526,27 @@
               });
             });
           }
+        }
+
+        const arsenalGrid = document.getElementById('ransel-arsenal-grid');
+        if (arsenalGrid && root.NgabragArsenal && this.app.arsenal) {
+          const A = root.NgabragArsenal;
+          const available = A.items.filter(it => it.kind === 'weapon' ? GameState.ownedItems.has(it.id) : A.count(GameState,it.id)>0 || GameState.arsenal.selected===it.id);
+          arsenalGrid.innerHTML = available.length ? available.map(it => {
+            const active = GameState.arsenal.selected === it.id;
+            const qty = it.kind === 'weapon' ? '' : ` · x${A.count(GameState,it.id)}`;
+            const action = it.label ? `<button type="button" data-ars-equip="${it.id}" class="px-3 py-2 rounded-lg font-bold text-xs ${active?'bg-slate-700 text-white':'bg-amber-400 text-slate-950'}">${active?'Simpan':'Pilih'}</button>` : it.kind === 'utility' ? `<button type="button" data-ars-use="${it.id}" class="px-3 py-2 rounded-lg bg-emerald-400 text-slate-950 text-xs font-bold">Pakai</button>` : '';
+            return `<div class="rounded-xl bg-slate-800/75 border border-white/10 p-2.5 flex justify-between items-center gap-2"><div class="min-w-0"><div class="text-xs font-bold text-white">${it.name}${qty}</div><div class="text-[10px] text-slate-300">${it.desc}</div></div>${action}</div>`;
+          }).join('') : '<p class="text-xs text-slate-400">Belum memiliki senjata atau alat baru. Buka Toko → Senjata & Alat.</p>';
+          arsenalGrid.querySelectorAll('[data-ars-equip]').forEach(b=>b.addEventListener('click',()=>{
+            const id=b.getAttribute('data-ars-equip');
+            if(!this.app.arsenal.equip(GameState.arsenal.selected===id?null:id)) showToast('Item tidak tersedia atau gagal disimpan.','alert');
+            this.renderRansel(); this.app.updateHUD();
+          }));
+          arsenalGrid.querySelectorAll('[data-ars-use]').forEach(b=>b.addEventListener('click',()=>{
+            const id=b.getAttribute('data-ars-use');const err=this.app.arsenal.useUtility(id);
+            showToast(err||'Alat berhasil digunakan.',err?'alert':'check');this.renderRansel();
+          }));
         }
 
         const gearGrid = document.getElementById('ransel-items-grid');

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="solid-crash-combat-20261212">
+  <meta name="ngabrag-release" content="equipment-arsenal-20261212">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -32,6 +32,7 @@
   <script src="./src/world/world-crisis.js"></script>
   <script src="./src/economy/business-empire.js"></script>
   <script src="./src/audio/sound-engine.js"></script>
+  <script src="./src/combat/equipment-arsenal.js"></script>
   <script src="./src/economy/shop-controller.js"></script>
   <script src="./src/hero/rig-factory.js"></script>
   <script src="./src/combat/combat-evolution.js"></script>
@@ -1327,6 +1328,11 @@
           <div id="ransel-food-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
         </div>
 
+        <section aria-label="Senjata dan alat" class="bg-slate-900/85 border border-white/10 rounded-2xl p-3">
+          <h3 class="text-xs font-black text-amber-300 mb-2">ARSENAL & ALAT BANTU</h3>
+          <p class="text-[10px] text-slate-300 mb-2">Pilih senjata, tutup Ransel, lalu tekan F / tombol serang. Senjata baru dan kit bengkel khusus Solo; kapsul HP dapat digunakan dalam kedua mode.</p>
+          <div id="ransel-arsenal-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </section>
         <div>
           <div class="text-xs font-black uppercase tracking-wider text-emerald-300 mb-2.5 flex items-center gap-1.5">
             <span data-icon="shield" data-icon-class="w-4 h-4"></span>
@@ -5675,7 +5681,7 @@
         const guardButton = document.getElementById('touch-btn-guard');
         if (guardButton) guardButton.hidden = !this.cb.canGuard?.();
         const state = [GameState.inVehicle, GameState.heroStance, Boolean(GameState.nearestVehicle),
-          Boolean(GameState.nearestDoor), Boolean(GameState.nearestServiceZone), GameState.equipped.blaster,
+          Boolean(GameState.nearestDoor), Boolean(GameState.nearestServiceZone), GameState.equipped.blaster, GameState.arsenal?.selected,
           this.cb.isFlying(), Boolean(this.cb.canThrow?.()), Boolean(this.cb.gymActivity?.())].join('|');
         if (this.dockLabelState === state) return;
         this.dockLabelState = state;
@@ -5728,7 +5734,8 @@
           } else {
             setSlot('top3', 'E', 'wave', 'GAYA');
           }
-          setSlot('bot1', 'F', GameState.equipped.blaster ? 'blaster' : 'punch', GameState.equipped.blaster ? 'TEMBAK' : 'PUKUL');
+          const arsenalItem = window.NgabragArsenal?.selected(GameState);
+          setSlot('bot1', 'F', arsenalItem?.icon || (GameState.equipped.blaster ? 'blaster' : 'punch'), arsenalItem?.label || (GameState.equipped.blaster ? 'TEMBAK' : 'PUKUL'));
           setSlot('bot2', '⇧', 'bolt', 'LARI');
           setSlot('bot3', '␣', 'jump', this.cb.isFlying() ? 'NAIK' : 'LOMPAT');
           if (this.cb.isFlying()) {
@@ -11994,6 +12001,7 @@
               ? clamp(d.physique.muscleXP, 0, 48) : 0
           };
           if (d.ownedItems) G.ownedItems = new Set(d.ownedItems);
+          G.arsenal = window.NgabragArsenal?.restore(d.arsenal, G.ownedItems);
           if (d.eduSolved) G.eduSolved = new Set(d.eduSolved);
           if (d.appearance) Object.assign(G.appearance, d.appearance);
           if (d.equipped) Object.assign(G.equipped, d.equipped);
@@ -12049,7 +12057,7 @@
           const G = GameState;
           const m = this.app.missions;
           const d = {
-            v: 1, alliance: G.alliance, crisis: G.crisis, business: this.app.business?.snapshot() || G.business, survival: G.survival, society: G.society, courierCareer: G.courierCareer, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
+            v: 1, arsenal: G.arsenal, alliance: G.alliance, crisis: G.crisis, business: this.app.business?.snapshot() || G.business, survival: G.survival, society: G.society, courierCareer: G.courierCareer, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
             timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, invasionChapter: G.invasionChapter, cityVictories: G.cityVictories,
             brokenRoads: G.brokenRoads, groundScars: G.groundScars, storyLog: G.storyLog, epilogue: G.epilogue,
             fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats,
@@ -14284,6 +14292,7 @@
         this.recovery = new HospitalRecovery(this);
         this.sky = new window.NgabragAerialEncounter(this, THREE, GameState, showToast, LifePoses);
         this.throwables = new window.NgabragThrowables(this, THREE, GameState, showToast);
+        this.arsenal = new window.NgabragArsenal.Arsenal(this, THREE, GameState, showToast);
         this.hero.sky = this.sky;
         this.playerHints = new window.NgabragPlayerHints(this, GameState, document.getElementById('hud-player-hint'));
         this.localLights = [];
@@ -14305,6 +14314,7 @@
             if (this.learningArena?.active) { this.learningArena.interact(); return; }
             if (this.sky.carrying) return;
             if (this.life.busy) { this.life.pressAction('attack'); return; }
+            if (this.arsenal?.attack()) return;
             if (!GameState.equipped.blaster && this.hero.attackCombo === 3 &&
                 this.hero.comboResetTimer > 0 && this.hero.attackTimer <= 0.12 &&
                 this.power.useTechnique({ auto: true })) return;
@@ -15050,6 +15060,8 @@
         if (GameState.equipped.blaster) items.push('Blaster');
         if (GameState.equipped.glasses) items.push('Kacamata');
         if (GameState.equipped.mask) items.push('Masker');
+        const arsenalItem = window.NgabragArsenal?.selected(GameState);
+        if (arsenalItem) items.unshift(arsenalItem.name + (arsenalItem.id === 'ars_bomb' ? ` (${window.NgabragArsenal.count(GameState, 'ars_bomb')})` : ['ars_pulse','ars_plasma'].includes(arsenalItem.id) ? ` (${window.NgabragArsenal.count(GameState, 'ars_cell')} sel)` : ''));
         const el = document.getElementById('hud-gear-text');
         if (el) el.textContent = items.length ? items.join(' • ') : 'Tangan Kosong';
         document.getElementById('hud-gear-pill')?.classList.toggle('empty', !items.length);
@@ -15260,6 +15272,7 @@
         this.power.update(dt);
         this.sky.update(dt);
         this.throwables.update(dt);
+        this.arsenal?.update(dt);
         this.life.updateStallRepair(dt);
         this.society.update(dt);
         this.citizens.update(dt, this.hero);
@@ -15380,6 +15393,7 @@
         this.sound.setDucked(!GameState.audioEnabled || this.manualPause ||
           (GameState.paused && !this.recovery.active) || !GameState.started);
         this.playerHints.update(now);
+        this.arsenal?.cancelInvalidEffects();
         if (this.manualPause) {
           this.multiplayer?.update(dt, now);
           this.fullMap?.update(now);
