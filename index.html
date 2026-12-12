@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="smart-society-20261212">
+  <meta name="ngabrag-release" content="survival-life-20261212">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -24,6 +24,7 @@
   <script src="./src/core/game-state.js"></script>
   <script src="./src/world/living-city.js"></script>
   <script src="./src/world/smart-society.js"></script>
+  <script src="./src/world/survival-life.js"></script>
   <script src="./src/audio/sound-engine.js"></script>
   <script src="./src/economy/shop-controller.js"></script>
   <script src="./src/hero/rig-factory.js"></script>
@@ -1267,6 +1268,11 @@
 
       <!-- Stored Items Grid -->
       <div class="p-4 sm:p-5 overflow-y-auto custom-scroll flex-1 space-y-5">
+        <section aria-label="Kebutuhan Hero" class="bg-slate-900/85 border border-white/10 rounded-2xl p-3">
+          <h3 class="text-xs font-black text-white mb-2">KONDISI HERO</h3>
+          <div class="grid grid-cols-3 gap-2" id="ransel-survival-status"></div>
+          <p class="text-[10px] text-slate-400 mt-2">Makan, minum, atau duduk tenang di bangku taman. Kebutuhan rendah memperlambat pemulihan stamina, bukan mengurangi HP.</p>
+        </section>
         <div>
           <div class="text-xs font-black uppercase tracking-wider text-amber-300 mb-2.5 flex items-center gap-1.5">
             <span data-icon="food" data-icon-class="w-4 h-4"></span>
@@ -7556,6 +7562,10 @@
           case 'sit': {
             const base = { py: 0.56, hl: [-1.57, 0.05, 0.06], hr: [-1.57, -0.05, -0.06], kl: 1.5, kr: 1.5, torso: [0.06, 0, 0] };
             switch (a.sitKind) {
+              case 'nap':
+                return Object.assign(base, { ls: [-0.7, 0.1, 0.12], le: -0.55,
+                  rs: [-0.7, -0.1, -0.12], re: -0.55,
+                  torso: [0.12 + S(t * 1.3) * 0.015, 0, 0], head: [0.37, 0, 0.09] });
               case 'phone':
                 return Object.assign(base, {
                   rs: [-1.0, -0.2, -0.1], re: -1.85 + S(t * 1.2) * 0.05, ls: [-0.65, 0.15, 0.1], le: -0.9,
@@ -9720,7 +9730,7 @@
         if (!best) { showToast('Bangku sudah penuh, cari yang lain!', 'bolt'); return; }
         best.taken = true;
         this._begin({ type: 'sit', bench, slot: best, playing: false, pluckT: 0, tipT: 5, note: 3 });
-        showToast('Hero beristirahat: HP +2,5 per detik dan stamina pulih. Gerak untuk berdiri.', 'heart');
+        showToast('Duduk tenang untuk memulihkan HP, stamina dan istirahat. Gerak untuk berdiri.', 'heart');
       }
 
       async startGym(kind, zone) {
@@ -9959,6 +9969,7 @@
             hero.yaw = yaw;
             let kind = 'default';
             if (A.playing) kind = 'guitar';
+            else if (A.survivalNap) kind = 'nap';
             else if (A.t > 3) kind = Math.floor(A.t / 6) % 2 ? 'phone' : 'coffee';
             pose = LifePoses.pose('sit', T, { sitKind: kind });
             props.guitar.visible = A.playing;
@@ -10229,10 +10240,10 @@
             bar = A.t / 4;
             break;
           case 'sit':
-            title = 'SANTAI & NONGKRONG';
-            sub = GameState.ownedItems.has('tool_gitar') ? '[F] Main Gitar / ngamen • [E] atau gerak: berdiri' : 'Energi & stamina pulih perlahan • [E]/gerak: berdiri';
-            bar = GameState.health / 100;
-            info = `Energi ${Math.round(GameState.health)}%${A.reps ? ` • Saweran ${A.reps}x` : ''}`;
+            title = A.survivalNap ? 'TIDUR SINGKAT' : 'SANTAI & NONGKRONG';
+            sub = A.survivalNap ? 'Gerak atau E untuk bangun' : GameState.ownedItems.has('tool_gitar') ? '[F] Main Gitar / ngamen • [E] atau gerak: berdiri' : 'Duduk tenang 8 dtk untuk tidur singkat • [E]/gerak: berdiri';
+            bar = A.survivalNap ? GameState.survival.rest / 100 : GameState.health / 100;
+            info = `HP ${Math.round(GameState.health)}% · Istirahat ${Math.round(GameState.survival?.rest ?? 100)}%${A.reps ? ` • Saweran ${A.reps}x` : ''}`;
             break;
           case 'bench':
             title = 'BENCH PRESS';
@@ -11539,6 +11550,7 @@
           }
           G.courierCareer = window.NgabragLivingCity.restore(d.courierCareer);
           G.society = window.NgabragSmartSociety.restore(d.society);
+          G.survival = window.NgabragSurvival.restore(d.survival);
           if (d.cityDamage && typeof d.cityDamage === 'object') G.cityDamage = d.cityDamage;
           if (['forest', 'city', 'celebration', 'moon', 'defended'].includes(d.invasionChapter)) G.invasionChapter = d.invasionChapter;
           G.cityVictories = Math.floor(clamp(Number(d.cityVictories) || 0, 0, 3));
@@ -11641,7 +11653,7 @@
           const G = GameState;
           const m = this.app.missions;
           const d = {
-            v: 1, society: G.society, courierCareer: G.courierCareer, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
+            v: 1, survival: G.survival, society: G.society, courierCareer: G.courierCareer, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
             timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, invasionChapter: G.invasionChapter, cityVictories: G.cityVictories,
             brokenRoads: G.brokenRoads, groundScars: G.groundScars, storyLog: G.storyLog, epilogue: G.epilogue,
             fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats,
@@ -13845,6 +13857,7 @@
         this.mgCtrl = new MiniGamesHubController(this);
         this.life = new LifeSystem(this);
         this.society = new window.NgabragSmartSociety.Society(this, GameState, showToast);
+        this.survival = new window.NgabragSurvival.Survival(this, GameState);
         this.missions = new MissionSystem(this);
         this.weather = new WeatherSystem(this);
         this.marketRain = new MarketRain(this);
@@ -14809,6 +14822,7 @@
         this.citizens.update(dt, this.hero);
         if (this.recovery.active) return;
         this.life.update(dt);
+        this.survival.update(dt);
         this.extras.update(dt);
         this.forest.update(dt);
         if (this.recovery.active) return;

@@ -86,7 +86,7 @@
       const inFight = app.sky?.inArena || (forest?.isBossActive() &&
         (forest.active || forest.boss?.pos?.distanceToSquared(app.hero.pos) < 28 * 28));
       const wanted = app.missions?.stars > 0;
-      const nearbyEnemy = low && app.citizens?.list.some(c => c.hostile > 0 && !c.atHome && !c.offShift &&
+      const nearbyEnemy = (low || Boolean(root.NgabragSurvival?.warning(state.survival))) && app.citizens?.list.some(c => c.hostile > 0 && !c.atHome && !c.offShift &&
         c.pos.distanceToSquared(app.hero.pos) < 23 * 23);
       if ((low && (wanted || inFight || nearbyEnemy)) || recent) {
         const pvp = now - this.pvpHitAt < recentDamage;
@@ -122,6 +122,10 @@
       }
       if (state.inVehicle && state.activeVehicle && state.activeVehicle.integrity < state.activeVehicle.maxIntegrity * 0.34 && !state.activeVehicle.noEngine) {
         return hint('vehicle-damage', 'Kendaraan rusak', 'Pelankan laju. Perbaiki di bengkel.', 2);
+      }
+      const needs = root.NgabragSurvival?.warning(state.survival);
+      if (needs && !wanted && !inFight && !nearbyEnemy && !state.inVehicle && !app.power?.flying && !app.life?.busy) {
+        return hint('survival-'+needs.key, needs.title, needs.action, 1, 45000);
       }
       const navigation = this._navigation(now);
       if (navigation) return navigation;

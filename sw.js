@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'smart-society-20261212';
+const release = 'survival-life-20261212';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -30,6 +30,7 @@ const essentials = [
   './src/core/game-state.js',
   './src/world/living-city.js',
   './src/world/smart-society.js',
+  './src/world/survival-life.js',
   './src/audio/sound-engine.js',
   './src/economy/shop-controller.js',
   './src/hero/rig-factory.js',

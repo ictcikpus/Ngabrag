@@ -536,7 +536,7 @@
       update(dt, input, cameraYaw, citizens) {
         // Stamina passive regeneration
         if ((!input.sprint || this.life?.gymActivity) && this.rollTimer <= 0) {
-          GameState.nitro = Math.min(100, GameState.nitro + 12 * dt * GameStats.staMult());
+          GameState.nitro = Math.min(100, GameState.nitro + 12 * dt * GameStats.staMult() * (root.NgabragSurvival?.staminaFactor(GameState.survival) ?? 1));
         }
 
         // 1. Handle Vehicle Boarding/Dismounting Transition

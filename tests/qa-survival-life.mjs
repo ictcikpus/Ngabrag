@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const read=p=>fs.readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
+const context={window:{}};
+vm.runInNewContext(read('src/world/survival-life.js'),context);
+const S=context.window.NgabragSurvival;
+const eq=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
+eq(S.restore(),{satiety:100,hydration:100,rest:100});
+eq(S.restore({satiety:0,hydration:150,rest:'bad'}),{satiety:0,hydration:100,rest:100});
+const state={started:true,paused:false,cash:345678,health:83,nitro:50,clock:12,society:{reputation:28},courierCareer:{reputation:35},survival:{satiety:20,hydration:20,rest:10}};
+const a={input:{moveX:0,moveY:0,sprint:false},hero:{pos:{x:0,z:0},attackTimer:0},life:{heroAct:null},citizens:{list:[]},missions:{stars:0},weather:{level:0}};
+const sys=new S.Survival(a,state);
+assert.equal(S.staminaFactor(state.survival),0.6+0.4*10/35);
+assert.equal(S.warning(state.survival).key,'rest');
+S.consume(state,{id:'food_warteg',category:'food'});assert.equal(state.survival.satiety,68);assert.equal(state.survival.hydration,28);
+S.consume(state,{id:'food_air',category:'food'});assert.equal(state.survival.hydration,86);
+const before=JSON.stringify(state.survival);S.consume(state,{id:'med_kit',category:'medicine',consumeType:'drink'});assert.equal(JSON.stringify(state.survival),before);
+const run=(seconds)=>{for(let i=0;i<seconds*20;i++)sys.update(0.05)};
+state.paused=true;run(30);assert.equal(JSON.stringify(state.survival),before);state.paused=false;
+for(const flag of ['manualPause','recovery','learningArena','sky','forest']) {
+ a[flag]=flag==='manualPause'?true:flag==='sky'?{carrying:true}:flag==='forest'?{chapterScene:{}}:{active:true};
+ run(2);assert.equal(JSON.stringify(state.survival),before);delete a[flag];
+}
+const idle=S.restore();const hard=S.restore();for(let i=0;i<200;i++){S.advance(idle,.05);S.advance(hard,.05,{effort:1,hot:true});}assert.ok(hard.hydration<idle.hydration&&hard.satiety<idle.satiety&&hard.rest<idle.rest);
+const after=S.restore();S.advance(after,1000000,{effort:1});assert.ok(after.hydration>99);
+a.life.heroAct={type:'sit',playing:false};run(7);assert.equal(a.life.heroAct.survivalNap,false);run(2);assert.equal(a.life.heroAct.survivalNap,true);const r=state.survival.rest;run(20);assert.ok(state.survival.rest>r+47);
+a.life.heroAct.playing=true;run(1);assert.equal(a.life.heroAct.survivalNap,false);assert.equal(a.life.heroAct.quietRest,0);
+a.life.heroAct.playing=false;a.missions.stars=2;run(10);assert.equal(a.life.heroAct.survivalNap,false);a.missions.stars=0;
+a.citizens.list=[{hostile:10,pos:{x:1,z:1}}];run(10);assert.equal(a.life.heroAct.survivalNap,false);a.citizens.list=[];
+a.life.heroAct=null;run(10);assert.equal(state.health,83);assert.equal(state.cash,345678);assert.equal(state.nitro,50);assert.equal(state.society.reputation,28);assert.equal(state.courierCareer.reputation,35);
+const save=JSON.parse(JSON.stringify(state));new S.Survival(a,save);eq(save.survival,state.survival);
+const zero={satiety:0,hydration:0,rest:0};S.advance(zero,.05,{effort:1});eq(zero,{satiety:0,hydration:0,rest:0});assert.equal(S.staminaFactor(zero),.6);
+const html=read('index.html'),sw=read('sw.js'),shop=read('src/economy/shop-controller.js'),hero=read('src/hero/hero-controller.js'),hints=read('src/ui/player-hints.js');
+assert.match(html,/restore\(d.survival\)/);assert.match(html,/survival: G.survival/);assert.match(html,/this.survival.update\(dt\)/);assert.match(html,/ransel-survival-status/);assert.match(html,/case 'nap':/);assert.match(shop,/NgabragSurvival.consume\(GameState, item\)/);assert.match(shop,/id: 'food_air'.*price: 4000/);assert.match(hero,/NgabragSurvival\?\.staminaFactor\(GameState.survival\)/);assert.match(hints,/NgabragSurvival\?\.warning\(state.survival\)/);assert.match(sw,/src\/world\/survival-life.js/);assert.equal(html.match(/name="ngabrag-release" content="([^"]+)"/)[1],sw.match(/const release = '([^']+)'/)[1]);
+// Exercise the actual shop consumption method with the new module, without a DOM.
+const snippet=shop.slice(shop.indexOf('      consumeFoodItem(item) {'),shop.indexOf('      openRansel() {'));
+const ctx={root:context.window,GameState:state,GameStats:{add(){}},showToast(){}};
+vm.runInNewContext('class Shop{'+snippet+'};globalThis.Shop=Shop;',ctx);
+const obj=new ctx.Shop();let saves=0;obj.app={survival:sys,hero:{startConsumeAnimation(){}},sound:{playPickup(){},playDrinkSip(){},playEatCrunch(){}},progress:{save(){saves++;}}};
+state.survival.hydration=5;obj.consumeFoodItem({id:'food_air',category:'food',consumeType:'drink',name:'Air Mineral',hpGain:0,nitroGain:18});assert.equal(state.survival.hydration,63);assert.equal(state.health,83);assert.equal(state.nitro,68);assert.equal(saves,1);
+console.log('PASS: needs migration, nutrition, active time, pause/cutscene exclusions, exertion and heat, bench nap, danger, no lethal penalties, actual shop consumption, save and cache wiring');

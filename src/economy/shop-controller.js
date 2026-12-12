@@ -8,6 +8,7 @@
         this.app = app;
         this.activeTab = 'all';
         this.catalog = [
+          { id: 'food_air', name: 'Air Mineral', category: 'food', consumeType: 'drink', price: 4000, hpGain: 0, nitroGain: 18, icon: 'coffee', desc: 'Air minum hemat. +18% Stamina.' },
           {
             id: 'food_warteg',
             name: 'Nasi Rames Komplit Warteg',
@@ -309,7 +310,7 @@
                   </span>
                 </div>
                 <div class="font-black text-sm text-white">${item.name}</div>
-                <div class="text-[11px] text-slate-400 mt-1">${item.desc}</div>
+                <div class="text-[11px] text-slate-400 mt-1">${item.desc}${root.NgabragSurvival?.description(item) ? ' · ' + root.NgabragSurvival.description(item) : ''}</div>
               </div>
               <div class="flex gap-1.5 pt-1">
                 ${item.category === 'food' || item.category === 'medicine' ? `
@@ -436,6 +437,7 @@
 
       consumeFoodItem(item) {
         const before = GameState.health;
+        this.app.survival && root.NgabragSurvival.consume(GameState, item);
         GameState.health = Math.min(100, GameState.health + item.hpGain);
         GameState.nitro = Math.min(100, GameState.nitro + (item.nitroGain || 0));
         if (this.app.extras && item.category === 'food') this.app.extras.onEat(item);
@@ -448,6 +450,7 @@
         }
         this.app.hero.startConsumeAnimation(item.consumeType);
         if (item.statBoost) Object.keys(item.statBoost).forEach(k => GameStats.add(k, item.statBoost[k] * 2));
+        this.app.progress?.save();
         const restored = Math.round(GameState.health - before);
         if (restored > 0 && this.app.playerHints) this.app.playerHints.noteHeal(restored);
         else if (!this.app.playerHints) {
@@ -462,6 +465,14 @@
       }
 
       renderRansel() {
+        const status = document.getElementById('ransel-survival-status');
+        if (status && GameState.survival) {
+          const needs = [['Kenyang','satiety'],['Hidrasi','hydration'],['Istirahat','rest']];
+          status.innerHTML = needs.map(([label,key]) => {
+            const n = Math.round(GameState.survival[key]);
+            return `<div class="min-w-0"><div class="text-[10px] text-slate-300">${label}</div><div class="text-sm font-black ${n<35?'text-amber-300':'text-emerald-300'}">${n}%</div><div class="h-1 rounded bg-slate-700 overflow-hidden"><div class="h-full ${n<35?'bg-amber-400':'bg-emerald-400'}" style="width:${n}%"></div></div></div>`;
+          }).join('');
+        }
         const eqNames = [];
         if (GameState.equipped.gloves) eqNames.push('Sarung Tinju');
         if (GameState.equipped.backpack) eqNames.push('Ransel Touring');
@@ -482,6 +493,7 @@
                 <div class="min-w-0">
                   <div class="text-xs font-black text-white truncate">${f.name} (x${GameState.foodInventory[f.id]})</div>
                   <div class="text-[11px] text-slate-400">+${f.hpGain}% Darah • +${f.nitroGain || 0}% Stamina</div>
+                  <div class="text-[10px] text-emerald-300">${root.NgabragSurvival?.description(f) || ''}</div>
                 </div>
                 <button type="button" data-use-food="${f.id}" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shrink-0">
                   ${f.category === 'medicine' ? 'Gunakan' : 'Santap'}
@@ -549,7 +561,7 @@
               <div class="bg-slate-900/85 border border-white/10 rounded-2xl p-3 flex items-center justify-between gap-2">
                 <div class="min-w-0">
                   <div class="text-xs font-black text-white truncate">${window.NgabragUIIcons?.svg('toolbox') || ''} ${item.name}</div>
-                  <div class="text-[11px] text-slate-400">${item.desc}</div>
+                  <div class="text-[11px] text-slate-400">${item.desc}${root.NgabragSurvival?.description(item) ? ' · ' + root.NgabragSurvival.description(item) : ''}</div>
                 </div>
                 <span class="px-3 py-1.5 text-[11px] font-bold text-emerald-300">Dimiliki</span>
               </div>
