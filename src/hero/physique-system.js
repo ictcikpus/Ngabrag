@@ -85,8 +85,12 @@
         const torso = rig.torso;
         const P = { skD, parts: {} };
         const mk = (parent, w, h, d, mat, x, y, z) => { const m = this._box(parent, w, h, d, mat, x, y, z, false); m.visible = false; return m; };
-        P.belly = mk(torso, 0.44, 0.3, 1, shirt, 0, 0.14, 0.14);
-        P.bellySkin = mk(torso, 0.4, 0.09, 1, sk, 0, 0.0, 0.14);
+        // An ellipsoid, not a stretched box. Use unique geometry per rig because remote rigs are disposed independently.
+        P.belly = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), shirt);
+        P.belly.visible = false;
+        P.belly.castShadow = true;
+        P.belly.receiveShadow = true;
+        torso.add(P.belly);
         P.pecL = mk(torso, 0.21, 0.15, 0.06, skD, -0.12, 0.4, 0.15);
         P.pecR = mk(torso, 0.21, 0.15, 0.06, skD, 0.12, 0.4, 0.15);
         P.abs = [];
@@ -153,15 +157,12 @@
         CharacterRigFactory.applyOutfit(rig, appearance, tier);
 
         // perut buncit
-        const bd = 0.04 + 0.55 * f;
-        const showBelly = f > 0.1;
-        P.belly.visible = showBelly;
+        // Scale the round belly continuously with saved body fat. The back half blends into the torso.
+        P.belly.visible = f > 0.1;
         P.belly.material = tier >= 2 ? sk : shirt;
-        P.belly.scale.set(1 + 0.5 * f, 0.6 + 1.0 * f, bd);
-        P.belly.position.set(0, 0.17 - 0.03 * f, 0.14 * cz - 0.04 + bd / 2);
-        P.bellySkin.visible = f > 0.3 && tier < 2;
-        P.bellySkin.scale.set(1 + 0.5 * f, 1, bd * 0.98);
-        P.bellySkin.position.set(0, 0.0 - 0.03 * f, 0.14 * cz - 0.04 + bd / 2);
+        const bellyGrowth = clamp((f - 0.1) / 0.9, 0, 1);
+        P.belly.scale.set(0.22 + 0.14 * bellyGrowth, 0.15 + 0.115 * bellyGrowth, 0.055 + 0.275 * bellyGrowth);
+        P.belly.position.set(0, 0.20 - 0.025 * f, 0.14 * cz - 0.05 + 0.06 * bellyGrowth);
 
         // otot dada & perut kotak-kotak
         const showMuscle = tier >= 2 && mv > 0.32;

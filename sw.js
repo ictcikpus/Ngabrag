@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'visual-remastered-20261212';
+const release = 'map-body-npc-20261212';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -31,6 +31,8 @@ const essentials = [
   './src/core/game-state.js',
   './src/visual/visual-remastered.js',
   './src/world/living-city.js',
+  './src/world/pedestrian-navigation.js',
+  './src/ui/full-world-map.js',
   './src/world/smart-society.js',
   './src/world/survival-life.js',
   './src/world/world-crisis.js',

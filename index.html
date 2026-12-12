@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="visual-remastered-20261212">
+  <meta name="ngabrag-release" content="map-body-npc-20261212">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -24,6 +24,8 @@
   <script src="./src/core/game-state.js"></script>
   <script src="./src/visual/visual-remastered.js"></script>
   <script src="./src/world/living-city.js"></script>
+  <script src="./src/world/pedestrian-navigation.js"></script>
+  <script src="./src/ui/full-world-map.js"></script>
   <script src="./src/world/smart-society.js"></script>
   <script src="./src/world/survival-life.js"></script>
   <script src="./src/world/world-crisis.js"></script>
@@ -41,6 +43,19 @@
   <script src="./learning-arena.js"></script>
   <script defer src="./reading.js"></script>
   <style>
+    #btn-full-map { appearance:none; position:absolute; inset:0; z-index:3; width:100%; height:100%; background:transparent; border:0; cursor:pointer; touch-action:manipulation; }
+    #btn-full-map:focus-visible { outline:2px solid #fde68a; outline-offset:-3px; }
+    #btn-full-map span { position:absolute; top:2px; right:2px; border-radius:5px; background:#07111de6; color:#fde68a; font:bold 10px/1.4 sans-serif; padding:1px 4px; }
+    #full-map-dialog { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); border:0; color:#f1f5f9; background:#08121e; box-sizing:border-box; overflow:hidden; }
+    #full-map-dialog:not([open]) { display:none; }
+    #full-map-dialog[open] { display:flex; flex-direction:column; gap:6px; }
+    #full-map-dialog::backdrop { background:#08121e; }
+    .full-map-bar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; flex-shrink:0; }
+    .full-map-bar h2 { font:bold clamp(13px,2vw,20px) sans-serif; margin:0; }
+    .full-map-bar select,.full-map-bar button { font:700 12px sans-serif; color:#f1f5f9; background:#203246; border:1px solid #516477; border-radius:8px; min-height:36px; padding:6px 10px; }
+    #btn-full-map-close { background:#166047; border-color:#3ba17d; }
+    #full-map-canvas { flex:1 1 0; display:block; min-height:0; width:100%; height:100%; }
+    .full-map-legend { flex-shrink:0; display:flex; gap:10px; flex-wrap:wrap; font:600 10px/1.4 sans-serif; color:#cbd5e1; }
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
@@ -811,6 +826,11 @@
       <div style="margin-top:9px;height:5px;border-radius:10px;background:#21404a;overflow:hidden"><div id="recovery-fill" style="height:100%;background:#6ee7b7"></div></div>
     </div>
   </section>
+  <dialog id="full-map-dialog" aria-labelledby="full-map-title">
+    <header class="full-map-bar"><h2 id="full-map-title">PETA DUNIA NGABRAG</h2><div class="full-map-bar"><select id="full-map-area" aria-label="Wilayah peta"></select><button type="button" id="btn-full-map-close">Tutup peta ×</button></div></header>
+    <canvas id="full-map-canvas" role="img" aria-label="Peta lengkap wilayah game dan posisi hero"></canvas>
+    <footer class="full-map-legend"><span style="color:#fde047">▲ Hero</span><span style="color:#22d3ee">● Pemain online</span><span style="color:#34d399">● Alliance / lokasi penting</span><span style="color:#fbbf24">● Misi</span><span style="color:#fb923c">● Insiden</span><span>L / Esc: tutup</span></footer>
+  </dialog>
   <div id="hud-root" class="hidden fixed inset-0 z-20 pointer-events-none">
     <!-- Top Bar Container -->
     <div class="flex items-start justify-between gap-2 safe-hud-top">
@@ -820,6 +840,7 @@
           <!-- Minimap -->
           <div class="relative rounded-2xl overflow-hidden border-2 border-amber-400/50 shadow-lg bg-slate-950/90 shrink-0">
             <canvas id="minimap-canvas" width="112" height="112" role="img" aria-label="Peta kota: S hijau menandakan sekolah, lingkaran biru menandakan pemain multiplayer" class="w-[78px] h-[78px] sm:w-[98px] sm:h-[98px] block"></canvas>
+            <button id="btn-full-map" type="button" aria-label="Buka peta layar penuh (L)" aria-controls="full-map-dialog" aria-expanded="false" title="Peta penuh (L)"><span>⤢</span></button>
             <div id="hud-clock" title="Jam permainan" style="position:absolute;top:2px;left:2px;padding:1px 4px;border-radius:6px;background:rgba(2,6,23,.82);color:#fde68a;font:800 9.5px/1.25 ui-monospace,Menlo,monospace;letter-spacing:.02em;z-index:2">16:30</div>
             <div id="hud-zone-name" class="absolute bottom-0 inset-x-0 text-center font-extrabold text-amber-300 truncate" style="font-size:6.5px;padding:2px 2px 1px;background:linear-gradient(transparent,rgba(2,6,23,.88));letter-spacing:.02em">BEKASI–KARAWANG</div>
           </div>
@@ -4553,12 +4574,13 @@
             const pen = R - d;
             const wa = am ? (bm ? 0.5 : 1) : 0;
             const wb = bm ? (am ? 0.5 : 1) : 0;
-            a.pos.x -= nx * pen * wa; a.pos.z -= nz * pen * wa;
-            b.pos.x += nx * pen * wb; b.pos.z += nz * pen * wb;
-            if (am && a.knockbackVel.lengthSq() <= 0.05) a.yaw = Math.atan2(-nx, -nz) + (Math.random() - 0.5) * 1.2;
-            if (bm && b.knockbackVel.lengthSq() <= 0.05) b.yaw = Math.atan2(nx, nz) + (Math.random() - 0.5) * 1.2;
-            if (am) a.turnTimer = 1.5 + Math.random();
-            if (bm) b.turnTimer = 1.5 + Math.random();
+            const push = (c, dx, dz) => {
+              const x = c.pos.x + dx, z = c.pos.z + dz;
+              if (!this.world.isCircleBlocked(x, z, 0.55)) { c.pos.x = x; c.pos.z = z; }
+            };
+            const smooth = Math.min(1, dt * 8);
+            if (am) push(a, -nx * pen * wa * smooth, -nz * pen * wa * smooth);
+            if (bm) push(b, nx * pen * wb * smooth, nz * pen * wb * smooth);
           }
           // Hero vs warga
           if (hero && !GameState.inVehicle && !GameState.vehicleTransition && !GameState.roomTransition) {
@@ -4573,9 +4595,9 @@
               const pen = HR - d;
               const busyHero = hero.life && hero.life.busy;
               if (mobile(a)) {
-                a.pos.x += nx * pen * (busyHero ? 1 : 0.7);
-                a.pos.z += nz * pen * (busyHero ? 1 : 0.7);
-                if (a.greetTimer <= 0 && a.angryTimer <= 0) a.yaw = Math.atan2(nx, nz) + (Math.random() - 0.5) * 1.4;
+                const push = pen * Math.min(1, dt * 10) * (busyHero ? 1 : 0.7);
+                const x = a.pos.x + nx * push, z = a.pos.z + nz * push;
+                if (!this.world.isCircleBlocked(x, z, 0.55)) { a.pos.x = x; a.pos.z = z; }
                 if (!busyHero) { hero.pos.x -= nx * pen * 0.3; hero.pos.z -= nz * pen * 0.3; }
               } else if (!busyHero) {
                 hero.pos.x -= nx * pen;
@@ -4644,6 +4666,7 @@
         for (let i = 0; i < this.list.length; i++) {
           const c = this.list[i];
           c._busy = false;
+          const beforeX = c.pos.x, beforeZ = c.pos.z;
           if (c.atHome || c.offShift || c.grakhorCaptured) continue;
           if (c.cityDefender) { c._busy = true; continue; }
           if (c.rampageKnockdown > 0) c.rampageKnockdown = Math.max(0, c.rampageKnockdown - dt);
@@ -4689,6 +4712,10 @@
             continue;
           }
 
+          // Recalculate the route after combat or a greeting displaces a scheduled actor.
+          if (c.routine && (c.hostile > 0 || c.flee > 0 || c.knockbackVel.lengthSq() > 0.05 || c.downTimer > 0)) {
+            c.routine.working = false; c.routine.path = null; c.routine.retry = 0;
+          }
           // Warga beraktivitas (ngobrol, olahraga, jualan, dll.) dikendalikan LifeSystem
           if (c.act && !c.routine && this.life && c.downTimer <= 0 && c.staggerTimer <= 0 && c.knockbackVel.lengthSq() <= 0.05
               && !(c.hostile > 0) && !(c.flee > 0) && (c.fixed || (c.angryTimer <= 0 && c.greetTimer <= 0))) {
@@ -4737,20 +4764,14 @@
           } else {
             if (this.life) this.life.tickIdle(c, dt);
             if (!c.idleKind) {
-              c.turnTimer -= dt;
-              if (c.turnTimer <= 0) {
-                c.turnTimer = 2.0 + Math.random() * 3.5;
-                c.yaw += (Math.random() - 0.5) * 2.4;
-              }
-              if (c.nightAnchor && c.pos.distanceTo(c.nightAnchor) > 15) c.yaw = Math.atan2(c.nightAnchor.x - c.pos.x, c.nightAnchor.z - c.pos.z);
-              const speed = 1.65;
-              c.pos.x += Math.sin(c.yaw) * speed * dt;
-              c.pos.z += Math.cos(c.yaw) * speed * dt;
+              const budget = () => { if (!this.life) return true; if (!(this.life.routeBudget > 0)) return false; this.life.routeBudget--; return true; };
+              window.NgabragPedestrian.roam(c, this.world, dt, budget, this.life?.app.vehicles?.list);
             }
           }
 
           if (this.world.resolveCircleCollision(c.pos, 0.55)) {
-            c.yaw += Math.PI * 0.7;
+            if (c.walkNav) { c.walkNav.path = null; c.walkNav.retry = 0.4; }
+            if (c.hostile > 0 || c.flee > 0) c.yaw += Math.PI * 0.35;
           }
 
           const targetGroundY = this.world.getGroundHeight(c.pos.x, c.pos.z);
@@ -4821,8 +4842,8 @@
           } else if (c.idleKind && this.life) {
             LifePoses.apply(c.rig, LifePoses.pose(c.idleKind, this.life.t + c.walkCycle, {}));
           } else {
-            c.walkCycle += dt * (c.flee > 0 ? 10 : 5.2);
-            const sw = Math.sin(c.walkCycle) * (c.flee > 0 ? 0.6 : 0.42);
+            const moved = Math.hypot(c.pos.x - beforeX, c.pos.z - beforeZ);
+            const sw = window.NgabragPedestrian.gait(c, moved, dt) * (c.flee > 0 ? 1.25 : 1);
             c.rig.leftHipPivot.rotation.set(sw, 0, 0);
             c.rig.rightHipPivot.rotation.set(-sw, 0, 0);
             c.rig.leftKneePivot.rotation.set(Math.max(0, -sw) * 0.65, 0, 0);
@@ -8932,26 +8953,35 @@
         const usesOriginal = existingActivity && (r.primary === -1 || r.primary === slot || staysOut);
         const task = c.act?.type === 'shift'
           ? (slot === 1 ? c.act.morning : c.act.afternoon)
-          : (slot === 1 ? ['stretch', 'chat', 'sweep'][r.index % 3] : ['chat', 'phone', 'market'][r.index % 3]);
+          : (slot === 1 ? ['stretch', 'look', 'phone'][r.index % 3] : ['look', 'phone', 'stretch'][r.index % 3]);
         const takesShelter = !returning && Boolean(this.app.marketRain?.active && c.act?.rainShelter);
-        const goal = returning ? r.home : (takesShelter ? c.act.rainShelter : r.anchor);
+        // Ordinary residents stroll to a nearby destination instead of waiting at one point all day.
+        if (!c.act && !returning && (r.strollSlot !== slot || !r.strollGoal)) {
+          r.strollSlot = slot; r.strollGoal = window.NgabragPedestrian.destination(this.world, r.anchor, r.index + slot * 7) || r.anchor;
+        }
+        const goal = returning ? r.home : (takesShelter ? c.act.rainShelter : (c.act ? r.anchor : r.strollGoal));
         if (r.goal !== goal) {
           r.goal = goal;
+          r.working = false;
+          r.goalKey = null;
+          r.target = null;
           r.returning = returning;
           r.path = null;
           r.retry = 0;
           r.elapsed = 0;
         }
         const distance = Math.hypot(goal.x - c.pos.x, goal.z - c.pos.z);
-        const arrived = distance < 0.85;
+        const arrived = distance < 0.85 || (r.target && Math.hypot(c.pos.x - r.target.x, c.pos.z - r.target.z) < 0.7 && (distance < 2.2 || (!c.act && !returning)));
         const near = Math.hypot(hero.pos.x - c.pos.x, hero.pos.z - c.pos.z) < 92;
         c.routineMoving = returning || !arrived;
 
-        if (returning && (arrived || r.elapsed > 52)) {
+        if (returning && arrived) {
           this._enterHome(c);
           return;
         }
-        if (!returning && usesOriginal && (arrived || r.working)) {
+        const activityRange = c.act?.type === 'jog' ? c.act.r * 2 + 2 : c.act?.type === 'sweep' ? (c.act.range || 2) + 2 : 3;
+        if (!returning && !takesShelter && usesOriginal && (arrived || (r.working && distance < activityRange))) {
+          if (!r.working && c.act?.type === 'jog') c.act.ang = Math.atan2(c.pos.z - c.act.cz, c.pos.x - c.act.cx);
           r.working = true;
           c.routineMoving = false;
           c._busy = true;
@@ -8965,35 +8995,9 @@
         let pose;
         if (c.routineMoving) {
           r.elapsed += dt;
-          r.retry -= dt;
-          if (!r.path && r.retry <= 0 && this.routeBudget === 0) {
-            r.retry = 0.05 + (r.index % 5) * 0.016;
-          } else if (!r.path && r.retry <= 0) {
-            if (this.routeBudget > 0) this.routeBudget--;
-            this.world.resolveCircleCollision(c.pos, 0.64);
-            r.path = this.world.pedestrianPath(c.pos, goal);
-            if (!r.path.length) r.path = this.world.pedestrianPath(c.pos, goal, 2);
-            if (!r.path.length) { r.path = null; r.retry = 3; }
-          }
-          if (r.path) {
-            const next = r.path[0];
-            const dx = next.x - c.pos.x;
-            const dz = next.z - c.pos.z;
-            const length = Math.hypot(dx, dz);
-            if (length < 0.68 && r.path.length > 1) r.path.shift();
-            else if (length > 0.01) {
-              const walk = Math.min(length, (takesShelter ? 3.3 : (returning ? 2.45 : 1.85)) * dt);
-              const x = c.pos.x + dx * walk / length;
-              const z = c.pos.z + dz * walk / length;
-              if (!this.world.isCircleBlocked(x, z, 0.54)) {
-                const delta = Math.atan2(dx, dz) - c.yaw;
-                c.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 9);
-                c.pos.x = x; c.pos.z = z;
-                r.cycle += walk * 3.65;
-              } else { r.path = null; r.retry = 0.35; }
-            }
-          }
-          const sw = r.path ? Math.sin(r.cycle) * 0.48 : 0;
+          const budget = () => { if (!(this.routeBudget > 0)) return false; this.routeBudget--; return true; };
+          const motion = window.NgabragPedestrian.follow(c, r, goal, this.world, dt, takesShelter ? 2.8 : returning ? 2.15 : 1.75, budget, this.app.vehicles?.list);
+          const sw = window.NgabragPedestrian.gait(c, motion.moved, dt);
           pose = {
             hl: [sw, 0, 0], hr: [-sw, 0, 0], kl: Math.max(0, -sw) * 0.8, kr: Math.max(0, sw) * 0.8,
             ls: [-sw * 0.7, 0, 0.09], rs: [sw * 0.7, 0, -0.09], le: -0.24, re: -0.24,
@@ -9001,6 +9005,15 @@
           };
         } else {
           const t = this.t + r.phase;
+          c.walkBlend = 0;
+          if (!c.act && !returning) {
+            r.strollWait = (r.strollWait ?? (8 + r.index % 7)) - dt;
+            if (r.strollWait <= 0) {
+              r.strollWait = 12 + r.index % 9;
+              r.strollTrips = (r.strollTrips || 0) + 1;
+              r.strollGoal = r.strollTrips % 2 ? r.anchor : (window.NgabragPedestrian.destination(this.world, r.anchor, r.index + slot * 7 + r.strollTrips) || r.anchor);
+            }
+          }
           if (takesShelter || task === 'market') {
             pose = LifePoses.pose('chat', t, { speaking: Math.sin(t * 0.75) > 0 });
           } else {
@@ -9008,9 +9021,9 @@
           }
         }
         if (r.prop) r.prop.visible = r.prop === c.act?.prop && c.act?.type === 'sweep' && returning;
-        if (!near) return;
         c.pos.y = this.world.getGroundHeight(c.pos.x, c.pos.z);
         c.rig.root.position.copy(c.pos);
+        if (!near) return;
         c.rig.root.rotation.set(0, c.yaw, 0);
         c.rig.materials.shirtMat.emissive.setRGB(0, 0, 0);
         c.rig.materials.skinMat.emissive.setRGB(0, 0, 0);
@@ -14029,6 +14042,8 @@
 
         this._bindUIEvents();
         this._bindPause();
+        this.currentMapFocus = () => GameState.inVehicle && GameState.activeVehicle ? GameState.activeVehicle.pos : this.hero.pos;
+        this.fullMap = new window.NgabragFullMap.FullMap(this, GameState);
         this._syncTouchVisibility();
         this.updateGearBadge();
         this.updateHUD();
@@ -15037,6 +15052,7 @@
         this.playerHints.update(now);
         if (this.manualPause) {
           this.multiplayer?.update(dt, now);
+          this.fullMap?.update(now);
           return;
         }
         if (this.recovery.active) {
