@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="map-body-npc-20261212">
+  <meta name="ngabrag-release" content="smart-map-vehicles-20261212">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -54,7 +54,14 @@
     .full-map-bar h2 { font:bold clamp(13px,2vw,20px) sans-serif; margin:0; }
     .full-map-bar select,.full-map-bar button { font:700 12px sans-serif; color:#f1f5f9; background:#203246; border:1px solid #516477; border-radius:8px; min-height:36px; padding:6px 10px; }
     #btn-full-map-close { background:#166047; border-color:#3ba17d; }
-    #full-map-canvas { flex:1 1 0; display:block; min-height:0; width:100%; height:100%; }
+    #full-map-canvas { flex:1 1 0; display:block; min-height:0; width:100%; height:100%; touch-action:none; cursor:grab; }
+    #full-map-canvas:active { cursor:grabbing; }
+    .full-map-tools { display:flex; flex-wrap:wrap; align-items:center; gap:5px; flex-shrink:0; }
+    .full-map-tools select,.full-map-tools button { background:#203246; color:#f1f5f9; border:1px solid #516477; border-radius:7px; min-height:32px; font:600 12px sans-serif; padding:4px 8px; }
+    #full-map-location { flex:1 1 130px; min-width:0; max-width:100%; }
+    #full-map-detail { font:600 12px/1.35 sans-serif; color:#cbd5e1; min-height:17px; flex-shrink:0; overflow-wrap:anywhere; }
+    #full-map-zoom { font:600 11px sans-serif; min-width:36px; text-align:center; }
+    @media(max-height:420px){#full-map-dialog[open]{gap:3px}.full-map-bar select,.full-map-bar button,.full-map-tools select,.full-map-tools button{min-height:27px;padding:3px 6px}.full-map-legend{font-size:9px;gap:5px}#full-map-detail{font-size:10px}}
     .full-map-legend { flex-shrink:0; display:flex; gap:10px; flex-wrap:wrap; font:600 10px/1.4 sans-serif; color:#cbd5e1; }
     * {
       box-sizing: border-box;
@@ -828,8 +835,10 @@
   </section>
   <dialog id="full-map-dialog" aria-labelledby="full-map-title">
     <header class="full-map-bar"><h2 id="full-map-title">PETA DUNIA NGABRAG</h2><div class="full-map-bar"><select id="full-map-area" aria-label="Wilayah peta"></select><button type="button" id="btn-full-map-close">Tutup peta ×</button></div></header>
+    <div class="full-map-tools"><select id="full-map-filter" aria-label="Filter peta"><option value="all">Semua</option><option value="places">Lokasi</option><option value="mission">Misi</option><option value="peer">Pemain</option></select><select id="full-map-location" aria-label="Cari lokasi"></select><button id="full-map-minus" type="button" aria-label="Perkecil">−</button><span id="full-map-zoom">100%</span><button id="full-map-plus" type="button" aria-label="Perbesar">+</button><button id="full-map-reset" type="button">Reset</button></div>
     <canvas id="full-map-canvas" role="img" aria-label="Peta lengkap wilayah game dan posisi hero"></canvas>
-    <footer class="full-map-legend"><span style="color:#fde047">▲ Hero</span><span style="color:#22d3ee">● Pemain online</span><span style="color:#34d399">● Alliance / lokasi penting</span><span style="color:#fbbf24">● Misi</span><span style="color:#fb923c">● Insiden</span><span>L / Esc: tutup</span></footer>
+    <div id="full-map-detail" aria-live="polite"></div>
+    <footer class="full-map-legend"><span style="color:#fde047">▲ Hero</span><span style="color:#22d3ee">● Pemain online</span><span style="color:#6ee7b7">H Rumah</span><span style="color:#fda4af">+ Kesehatan</span><span style="color:#fcd34d">T Transportasi</span><span style="color:#93c5fd">S Sekolah</span><span style="color:#fbbf24">● Misi</span><span style="color:#fb923c">● Insiden</span><span>L / Esc: tutup</span></footer>
   </dialog>
   <div id="hud-root" class="hidden fixed inset-0 z-20 pointer-events-none">
     <!-- Top Bar Container -->
@@ -3176,7 +3185,7 @@
               type: police ? 'sedan' : (i % 3 === 0 ? 'suv' : 'sedan'),
               x: p.x, z: p.z, yaw: Math.atan2(next.x - p.x, next.z - p.z),
               color: police ? 0xe2e8f0 : colors[(i + (reverse ? 2 : 0)) % colors.length],
-              police,
+              police, sharedId: `t${routeIndex}c${i}`,
               traffic: { route, length, distance, cruise: police ? 9.5 : 8 + i % 3 * 1.3 },
             });
           }
@@ -3224,7 +3233,12 @@
           if (other !== v && other.mesh.visible) clearance(other.pos.x, other.pos.z, 1.8, 4.6);
         }
         for (const road of this.world.brokenRoads) clearance(road.x, road.z, 7.5, 11);
-        if (hero && !GameState.inVehicle) clearance(hero.pos.x, hero.pos.z, 1.55, 3.2);
+        if (hero && !GameState.inVehicle && !GameState.vehicleTransition && Math.abs(hero.pos.y-v.pos.y)<1.5) {
+          clearance(hero.pos.x, hero.pos.z, 1.55, 3.2);
+          // Yield to a pedestrian beside the door too, so traffic is boardable without chasing it.
+          const dx=hero.pos.x-v.pos.x, dz=hero.pos.z-v.pos.z;
+          if(Math.hypot(dx,dz)<4.2 && Math.abs(dx*fz-dz*fx)>1.2) target=Math.min(target,1.2);
+        }
         const northSouth = Math.abs(fz) > 0.75;
         const eastWest = Math.abs(fx) > 0.75;
         const greenNorthSouth = this.world.tlTimer > 5;
@@ -3575,7 +3589,7 @@
         let bestD = maxDist;
         for (let i = 0; i < this.list.length; i++) {
           const v = this.list[i];
-          if (v.disabled || v.traffic) continue;
+          if (v.disabled || !v.mesh.visible || (v.traffic && !v.trafficTaken && Math.abs(v.speed) > 2.8 && !window.ngabragApp?.multiplayer?.remoteVehicle(v))) continue;
           const d = pos.distanceTo(v.pos);
           if (d < bestD) {
             bestD = d;
@@ -3649,9 +3663,19 @@
 
         for (let i = 0; i < this.list.length; i++) {
           const v = this.list[i];
+          // A canonical traffic ID uses the existing multiplayer driver/passenger lease.
+          // Once boarded, it stays where the driver leaves it instead of snapping to the AI route.
+          const app = window.ngabragApp;
+          const remoteDriver = app?.multiplayer?.remoteVehicle(v);
+          const controlled = GameState.activeVehicle === v || GameState.vehicleTransition?.vehicle === v;
           if (v.traffic) {
-            this._driveTraffic(v, dt, window.ngabragApp?.hero);
-            continue;
+            if (remoteDriver || controlled) { v.trafficTaken = true; v.mesh.visible = true; }
+            if (!v.trafficTaken) {
+              if (v.boardPending) { v.speed = 0; continue; }
+              this._driveTraffic(v, dt, app?.hero);
+              continue;
+            }
+            this._updatePolicePatrol(v, dt, app?.hero);
           }
           if (v.type === 'horse' && v.disabled) {
             v.recoveryTimer -= dt;
@@ -3724,7 +3748,7 @@
             const radius = RIDE[v.type] ? RIDE[v.type].r : 1.55;
             v.pos.x += dx;
             v.pos.z += dz;
-            const hitTraffic = this.list.some(other => other.traffic && other.mesh.visible
+            const hitTraffic = this.list.some(other => other !== v && other.mesh.visible
               && Math.hypot(other.pos.x - v.pos.x, other.pos.z - v.pos.z) < radius + 1.45
               && Math.hypot(other.pos.x - v.pos.x + dx, other.pos.z - v.pos.z + dz)
                 >= Math.hypot(other.pos.x - v.pos.x, other.pos.z - v.pos.z));
@@ -7866,6 +7890,7 @@
         this._buildEdges();
         this._buildDistricts();
         this._buildMusala();
+        this._buildExpansionDistricts();
         this._spawnActors();
         this._initRoutines();
         this._buildUI();
@@ -8763,6 +8788,65 @@
           b.g.rotation.z = Math.sin(t * 0.7 + b.ph) * 0.045;
           b.g.rotation.x = Math.sin(t * 0.6 + b.ph * 1.3) * 0.03;
         });
+      }
+
+      _buildExpansionDistricts() {
+        // Fixed coordinates: no dependence on clock, random numbers, save or room.
+        // Keep the old city limit, roads, mission coordinates and Firebase schema.
+        const sites = [
+          {name:'Terminal Utara',x:-110,z:-110,kind:'transport',accent:'#fcd34d',color:0x53616b,desc:'Area parkir dan halte',h:3.2,parking:true},
+          {name:'Gudang Logistik',x:110,z:-110,kind:'service',accent:'#c4b5fd',color:0x64748b,desc:'Kompleks gudang dan halaman',h:6.2},
+          {name:'Taman Barat Daya',x:-185,z:110,kind:'nature',accent:'#86efac',color:0x537b43,desc:'Taman terbuka dan tempat duduk',h:0},
+          {name:'Ruko Karawang',x:110,z:110,kind:'food',accent:'#fdba74',color:0xa68b73,desc:'Deretan pertokoan dan area parkir',h:5.2,parking:true},
+          {name:'SPBU Utara',x:-35,z:-185,kind:'transport',accent:'#fda4af',color:0x76818a,desc:'Area SPBU dan istirahat (belum ada isi BBM)',h:3.5,parking:true},
+          {name:'Lapangan Selatan',x:110,z:185,kind:'sport',accent:'#93c5fd',color:0x527b46,desc:'Lapangan terbuka dan tempat duduk',h:0}
+        ];
+        this.world.expansionFootprints = [];
+        this.world.expansionAccess = [];
+        for (const [i,o] of sites.entries()) {
+          const {x,z}=o, w=26,d=24;
+          this.world.districts.push({name:o.name,x,z,w,d,accent:o.accent,mapKind:o.kind,mapPriority:68,description:o.desc});
+          this._box(this.scene,w,.07,d,this._mat(o.color),x,.045,z,false);
+          // Connect the plaza to the nearest existing north/south or east/west street.
+          const r=this.world.roadCoords.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a);
+          const edge=x+(r<x?-w/2:w/2), roadEdge=r+(x>r?7:-7);
+          this._box(this.scene,Math.abs(edge-roadEdge),.06,4,this._mat(0x666d70),(edge+roadEdge)/2,.042,z+6,false);
+          this.world.expansionAccess.push({x:(edge+roadEdge)/2,z:z+6,w:Math.abs(edge-roadEdge),d:4});
+          if(i===0||i===4){
+            // Open shelter/canopy, not a sealed box: hero can walk underneath.
+            const bx=x,bz=z-4;
+            const canopy=this._box(this.scene,18,.35,9,this._mat(i===4?0xb91c1c:0x334155),bx,o.h+.15,bz);
+            this.world.addCameraObstacle(canopy);this.world.addLandingSurface(canopy);
+            this.world.expansionFootprints.push({x:bx,z:bz,w:18,d:9});
+            for(const dx of [-7.5,7.5])for(const dz of [-3.5,3.5]){
+              this._box(this.scene,.5,o.h,.5,this._mat(0xd1d5db),bx+dx,o.h/2,bz+dz);
+              this.world.addBoxCollider(bx+dx,bz+dz,.5,.5,o.h,'wall');
+            }
+            if(i===4)for(const dx of [-4,4]){
+              this._box(this.scene,1.2,1.7,.7,this._mat(0xe2e8f0),bx+dx,.85,bz);
+              this._box(this.scene,.95,.4,.08,this._mat(0x334155),bx+dx,1.25,bz+.4,false);
+              this.world.addBoxCollider(bx+dx,bz,1.2,.7,1.7,'wall');
+            }
+          } else if(o.h){
+            const bx=x,bz=z-4,bw=18,bd=9;
+            const wall=this._box(this.scene,bw,o.h,bd,this._mat(i===4?0xe7e5e4:0x9ca3af),bx,o.h/2+.08,bz);
+            this.world.addBoxCollider(bx,bz,bw,bd,o.h+.08,'sealed-building');
+            this.world.addCameraObstacle(wall);this.world.addLandingSurface(wall);
+            this.world.expansionFootprints.push({x:bx,z:bz,w:bw,d:bd});
+            const roof=this._box(this.scene,bw+.5,.25,bd+.5,this._mat(i===4?0xb91c1c:0x334155),bx,o.h+.2,bz);
+            this.world.addLandingSurface(roof);
+            for(const dx of [-5,0,5])this._box(this.scene,2.5,1.35,.09,this._mat(0x7195a6),bx+dx,Math.min(o.h-.6,2.1),bz+bd/2+.06,false);
+          } else {
+            this._box(this.scene,18,.02,12,this._mat(i===2?0x79a35d:0x477a39),x,.09,z-2,false);
+            for(const dx of [-8,8])this._box(this.scene,.12,.025,12,this._mat(0xf1f5f9),x+dx,.11,z-2,false);
+          }
+          this._sign(this.scene,o.name.toUpperCase(),o.desc,o.accent,7,1.4,x,2.5,z+10,0);
+          this._makeBench(x-9,z+6,0,.08,true,`Istirahat di ${o.name} [E]`);
+          if(o.parking){
+            for(const dx of [0,3.5,7])this._box(this.scene,.12,.02,5,this._mat(0xe2e8f0),x+dx,.10,z+6,false);
+            this.app.vehicles.addVehicle({name:`Mobil ${o.name}`,sharedId:`area${i}`,type:'sedan',color:[0x64748b,0x2563eb,0xffffff][i%3],x:x+2,z:z+6,yaw:0,noTune:true});
+          }
+        }
       }
 
       _buildDistricts() {
@@ -14571,24 +14655,32 @@
       }
 
       async boardVehicle(vehicle) {
-        if (!vehicle || this._vehicleClaiming || GameState.inVehicle ||
-            GameState.vehicleTransition || GameState.roomTransition) return;
+        if (!vehicle || vehicle.disabled || vehicle.mesh?.visible === false || this._vehicleClaiming || GameState.inVehicle ||
+            GameState.vehicleTransition || GameState.roomTransition || this.hero.pos.distanceTo(vehicle.pos) > 4.5) return;
+        if (vehicle.traffic && !vehicle.trafficTaken && Math.abs(vehicle.speed) > 2.8 && !this.multiplayer?.remoteVehicle(vehicle)) {
+          showToast('Tunggu mobil melambat atau berhenti.', 'car'); return;
+        }
         this._vehicleClaiming = true;
+        const room = this.multiplayer?.room;
+        vehicle.boardPending = true;
         let seat = null;
         try {
-          seat = this.multiplayer?.room?.ready ? await this.multiplayer.reserveVehicle(vehicle) : 'driver';
-        } finally { this._vehicleClaiming = false; }
+          seat = room ? (room.ready ? await this.multiplayer.reserveVehicle(vehicle) : null) : 'driver';
+        } catch (error) { console.warn('Vehicle reservation failed', error); }
+        finally { this._vehicleClaiming = false; vehicle.boardPending = false; }
+        if (room !== this.multiplayer?.room && seat) { this.multiplayer?.releaseVehicle(vehicle, seat); return; }
         if (!seat) {
           this.playerHints.noteObstacle('ride-unavailable', 0.25);
           return;
         }
-        if (vehicle.disabled || GameState.inVehicle || GameState.vehicleTransition ||
-            this.hero.pos.distanceTo(vehicle.pos) > 4.5) {
+        if (vehicle.disabled || vehicle.mesh?.visible === false || GameState.inVehicle || GameState.vehicleTransition ||
+            this.power?.flying || this.life?.busy || GameState.roomTransition || this.manualPause || this.hero.pos.distanceTo(vehicle.pos) > 4.5) {
           this.multiplayer?.releaseVehicle(vehicle, seat);
           return;
         }
         this.hero.startVehicleTransition(vehicle, true, seat);
         if (!GameState.vehicleTransition) this.multiplayer?.releaseVehicle(vehicle, seat);
+        else if (vehicle.traffic) { vehicle.trafficTaken = true; vehicle.speed = 0; vehicle.mesh.visible = true; }
       }
 
       handleContextOrEmote() {
