@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="survival-life-20261212">
+  <meta name="ngabrag-release" content="combat-evolution-20261212">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -28,6 +28,7 @@
   <script src="./src/audio/sound-engine.js"></script>
   <script src="./src/economy/shop-controller.js"></script>
   <script src="./src/hero/rig-factory.js"></script>
+  <script src="./src/combat/combat-evolution.js"></script>
   <script src="./src/hero/hero-controller.js"></script>
   <script src="./src/hero/physique-system.js"></script>
   <script src="./src/combat/jurus-system.js"></script>
@@ -276,6 +277,7 @@
       #pause-screen { width: min(88vw, 450px); }
       .pause-setting { min-height: 36px; padding: .22rem 0; }
     }
+    #touch-btn-guard[hidden] { display: none !important; }
     .glass-pill:active {
       transform: scale(0.95);
     }
@@ -962,7 +964,8 @@
       </div>
 
       <!-- Right Unified 2x3 Gamepad Dock -->
-      <div class="gamepad-dock pointer-events-auto flex flex-col gap-1.5 sm:gap-2 shrink-0">
+      <div class="gamepad-dock pointer-events-auto flex flex-col gap-1.5 sm:gap-2 shrink-0" style="position:relative">
+        <button id="touch-btn-guard" type="button" hidden class="glass-pill rounded-lg px-2 py-1 text-[10px] font-bold text-sky-200 border border-sky-400/50" style="position:absolute;right:0;bottom:100%;margin-bottom:4px;min-height:32px" aria-label="Tangkis serangan (N)">TANGKIS · N</button>
         <div class="flex items-center gap-1.5 sm:gap-2">
           <button id="touch-btn-slot-top1" type="button" class="dock-btn" title="Ketuk: Guling | Tahan: Jurus" aria-label="Guling; tahan untuk Jurus jika sudah terbuka">
             <span id="slot-top1-key" class="key-badge">Q</span>
@@ -1194,7 +1197,7 @@
       <p id="jurus-petir-info" class="mt-3 text-xs text-cyan-200"></p>
       <p id="jurus-flight-info" class="mt-2 text-xs text-sky-200"></p>
       <p id="jurus-sky-info" hidden class="mt-2 text-xs text-sky-100">Mode solo: cari pusaran di atas Alun-Alun. Naik hingga melewati cincin awan untuk bertemu Awanraga.</p>
-      <p class="mt-3 rounded-xl border border-cyan-500/25 bg-cyan-900/20 p-2 text-[11px] leading-relaxed text-cyan-100"><strong>Kontrol HP:</strong> Tekan PUKUL empat kali beruntun—pukulan terakhir otomatis menjadi jurus jika siap. Tahan GULING untuk jurus manual, JONGKOK untuk mode elemen, GAYA untuk terbang. PC: F / X / V / Y.</p>
+      <p class="mt-3 rounded-xl border border-cyan-500/25 bg-cyan-900/20 p-2 text-[11px] leading-relaxed text-cyan-100"><strong>Kontrol HP:</strong> TANGKIS (N) muncul dekat ancaman; hadap lawan dan tekan sebelum serangan tiba. Tekan PUKUL empat kali beruntun—pukulan terakhir otomatis menjadi jurus jika siap. Tahan GULING untuk jurus manual, JONGKOK untuk mode elemen, GAYA untuk terbang. PC: F / X / V / Y.</p>
     </div>
   </div>
 
@@ -3912,16 +3915,19 @@
         }
         const dir = new THREE.Vector3(hero.pos.x - c.pos.x, 0, hero.pos.z - c.pos.z).normalize();
         let d = dmg;
-        if (hero.guardTimer > 0) {
-          d *= 0.3;
+        const defense = hero.consumeGuard(dir, 0.3);
+        if (defense.guarded) {
+          d *= defense.factor;
+          if (defense.perfect) { c.staggerTimer = Math.max(c.staggerTimer || 0, 0.55); c.atk = null; c.atkCd = 0.85; }
           this.sound.playBlock();
-          if (this.fx) this.fx.floatText(up, 'TANGKIS!', '#7dd3fc', 0.9);
+          if (this.fx) this.fx.floatText(up, defense.perfect ? 'TANGKIS SEMPURNA!' : 'TANGKIS!', '#7dd3fc', 0.9);
         } else {
           this.sound.playHitImpact(c.tier === 'preman', false);
           this.sound.playHeroHurt();
           if (this.fx) this.fx.screenFlash('239,68,68', 0.32, 260);
         }
-        d = Math.round(d);
+        d = Math.max(1, Math.round(d));
+        hero.reactToPvp?.(dir, defense.guarded, dmg >= 14);
         GameState.health = Math.max(0, GameState.health - d);
         if (this.fx) {
           this.fx.impactBurst(hero.pos.clone().setY(hero.pos.y + 1.4), dir, 0.55);
@@ -4016,8 +4022,20 @@
         r.rightShoulderPivot.rotation.set(-0.95, -0.25, -0.15);
         r.rightElbowPivot.rotation.set(-1.85, 0, 0);
         r.torso.rotation.set(0.12, 0, 0);
+        if (c.defenseTimer > 0 && !c.atk) {
+          r.torso.rotation.x = 0.28;
+          r.leftShoulderPivot.rotation.x = r.rightShoulderPivot.rotation.x = -1.3;
+          r.leftElbowPivot.rotation.x = r.rightElbowPivot.rotation.x = -2.15;
+        }
         if (c.atk) {
           const a = c.atk;
+          if (a.kind === 'kick') {
+            const k = Math.sin(Math.PI * Math.min(1, a.t / (a.windup + a.recovery)));
+            r.rightHipPivot.rotation.x = -1.55 * k;
+            r.rightKneePivot.rotation.x = 0.75 * (a.t < a.windup ? k : 0.15);
+            r.torso.rotation.x = -0.17 * k;
+            return;
+          }
           const sh = a.hand ? r.leftShoulderPivot : r.rightShoulderPivot;
           const el = a.hand ? r.leftElbowPivot : r.rightElbowPivot;
           const side = a.hand ? 1 : -1;
@@ -4036,38 +4054,54 @@
 
       _fight(c, dt, hero) {
         if (GameState.inVehicle && this._interceptVehicle(c, dt, hero)) return;
+        const rules = window.NgabragCombatEvolution;
         const T = CitizenManager.TIERS[c.tier];
-        const dx = hero.pos.x - c.pos.x;
-        const dz = hero.pos.z - c.pos.z;
+        const dx = hero.pos.x - c.pos.x, dz = hero.pos.z - c.pos.z;
         const d = Math.hypot(dx, dz) || 0.001;
         const want = Math.atan2(dx, dz);
-        let dy = want - c.yaw;
-        while (dy > Math.PI) dy -= Math.PI * 2;
-        while (dy < -Math.PI) dy += Math.PI * 2;
-        c.yaw += dy * Math.min(1, dt * 9);
-        c.hostile -= dt * (d > 16 || GameState.inVehicle ? 2.5 : 0.25);
-        if (c.hostile <= 0) { c.hostile = 0; c.atk = null; c._tagKey = null; return; }
-        const hBusy = hero.life && hero.life.busy;
-        if (c.atk) {
-          c.atk.t += dt;
-          if (!c.atk.hit && c.atk.t >= c.atk.windup) {
-            c.atk.hit = true;
-            this.sound.playPunchSwing(0.8);
-            if (d < 2.25 && !GameState.inVehicle && !hBusy) this._hurtHero(c, T.dmg * (0.85 + Math.random() * 0.4));
-          }
-          if (c.atk.t >= c.atk.windup + 0.32) { c.atk = null; c.atkCd = T.cd * (0.7 + Math.random() * 0.8); }
+        const activeTarget = this.life?.app.missions?.active?.target === c;
+        c.hostile = Math.max(0, c.hostile - dt * (d > 16 || GameState.inVehicle ? 2.5 : 0.25));
+        if (!c.hostile) { c.atk = null; c.defenseTimer = 0; c._tagKey = null; return; }
+        if (!c.atk && rules.canRetreat(c, activeTarget)) {
+          c.hostile = 0; c.truce = 55; c.flee = 6; c.defenseTimer = 0;
+          this.life?.say(c, 'Cukup! Gue mundur.', 2.4);
           return;
         }
-        c.atkCd -= dt;
-        if (d > 1.75) {
+        const hBusy = hero.life && hero.life.busy;
+        if (c.atk) {
+          const a = c.atk;
+          c.yaw = a.yaw;
+          a.t += dt;
+          if (!a.hit && a.t >= a.windup) {
+            a.hit = true;
+            this.sound.playPunchSwing(0.8);
+            if (!GameState.inVehicle && !hBusy && rules.canConnect(c, hero, a)) this._hurtHero(c, T.dmg * a.damage);
+          }
+          if (c.atk === a && a.t >= a.windup + a.recovery) { c.atk = null; c.atkCd = T.cd * 0.85; }
+          return;
+        }
+        c.yaw += Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw)) * Math.min(1, dt * 9);
+        c.atkCd = Math.max(0, (c.atkCd || 0) - dt);
+        c.defenseCd = Math.max(0, (c.defenseCd || 0) - dt);
+        c.defenseTimer = Math.max(0, (c.defenseTimer || 0) - dt);
+        if (c.defenseTimer > 0) return;
+        if (d < 3.1 && hero.pendingHit && c.defenseCd <= 0 && Math.random() < T.block * Math.min(1, dt * 6)) {
+          c.defenseTimer = 0.48; c.defenseCd = 2.3; c.atkCd = Math.max(c.atkCd, 0.35);
+          return;
+        }
+        const allyAttacking = this.list.some(o => o !== c && o.hostile > 0 && o.atk && !o.atHome && !o.offShift && !o.grakhorCaptured && Math.abs(o.pos.y - hero.pos.y) < 1.6 && Math.hypot(o.pos.x - hero.pos.x, o.pos.z - hero.pos.z) < 4);
+        if (d < 3.5 && allyAttacking) {
+          const a = want + (c._orbitSign || (c._orbitSign = Math.random() < 0.5 ? -1 : 1)) * (d < 2.1 ? 1.85 : 1.15);
+          c.pos.x += Math.sin(a) * T.speed * 0.48 * dt; c.pos.z += Math.cos(a) * T.speed * 0.48 * dt;
+          c.walkCycle += dt * 8;
+        } else if (d > 1.85) {
           const sp = T.speed * (GameState.inVehicle ? 0.4 : 1);
-          let ang = want;
-          if (d < 3.5) ang += Math.sin(this.life ? this.life.t * 1.7 + (c.idx || 0) : 0) * 0.6; // mengitari
-          c.pos.x += Math.sin(ang) * sp * dt;
-          c.pos.z += Math.cos(ang) * sp * dt;
+          c.pos.x += Math.sin(want) * sp * dt; c.pos.z += Math.cos(want) * sp * dt;
           c.walkCycle += dt * 11;
-        } else if (c.atkCd <= 0 && !GameState.inVehicle && !hBusy) {
-          c.atk = { t: 0, windup: T.windup, hit: false, hand: Math.random() < 0.5 ? 0 : 1 };
+        } else if (c.atkCd <= 0 && !GameState.inVehicle && !hBusy && Math.abs(hero.pos.y - c.pos.y) <= 1.6) {
+          const kind = rules.chooseAttack(c.tier, Math.random());
+          c.atk = { ...rules.attacks[kind], kind, yaw: want, t: 0, hit: false, hand: Math.random() < 0.5 ? 0 : 1 };
+          if (kind === 'heavy') this.fx?.floatText(c.pos.clone().add(new THREE.Vector3(0, 2.7, 0)), 'AWAS! SERANGAN KUAT', '#fbbf24', 0.85);
         }
       }
 
@@ -4154,12 +4188,16 @@
         const up = c.pos.clone();
         up.y += 2.4;
         // Warga kuat bisa menangkis pukulan
-        if (tough && !fromVehicle && !c.atk && Math.random() < T.block && c.hp > 0) {
+        const rules = window.NgabragCombatEvolution;
+        if (tough && !fromVehicle && !c.atk && c.hp > 0 &&
+            (rules ? c.defenseTimer > 0 && rules.faces(c.yaw, pushDir.x, pushDir.z) : Math.random() < T.block)) {
+          c.defenseTimer = 0;
           dmg = Math.round(dmg * 0.3);
           this.sound.playBlock();
           if (this.fx) this.fx.floatText(up, 'DITANGKIS!', '#7dd3fc', 0.85);
           combo = Math.min(combo, 1);
         }
+        c.defenseTimer = 0;
         c.hp -= dmg;
         c.greetTimer = 0;
         c.truce = 0;
@@ -4220,6 +4258,7 @@
           }
         }
         if (tough) this._drawTag(c);
+        return dmg;
       }
 
       static get TIERS() {
@@ -4622,7 +4661,7 @@
             c.hostile = 22;
             if (this.life) this.life.say(c, ['Heh! Lewat sini bayar dulu!', 'Mau ke mana lo, Bro?', 'Wilayah gue nih, minggir!'][Math.floor(Math.random() * 3)], 2.6);
             this.sound.playNpcVoice('angry', false);
-            showToast(`${c.name} menantangmu! Siap-siap: gulung (roll) untuk menghindar, tangkis untuk mengurangi damage.`, 'alert');
+            showToast(`${c.name} menantangmu! Siap-siap: GULING untuk menghindar, TANGKIS (N) saat lawan menyerang.`, 'alert');
           }
 
           const activeTarget = this.life?.app.missions?.active?.target === c;
@@ -4661,6 +4700,8 @@
             }
           } else if (c.hostile > 0 && c.tier && c.tier !== 'biasa' && c.staggerTimer <= 0) {
             this._fight(c, dt, hero);
+          } else if (c.hostile > 0 && c.staggerTimer > 0) {
+            // Stay in place during recoil rather than resuming civilian wandering.
           } else if (c.flee > 0) {
             c.yaw = Math.atan2(c.pos.x - hero.pos.x, c.pos.z - hero.pos.z);
             let fs = 4.6;
@@ -5109,6 +5150,8 @@
             e.preventDefault();
             if (GameState.inVehicle) this.cb.onCycleRadio();
             else this.cb.onJump();
+          } else if (code === 'KeyN') {
+            this.cb.onGuard?.();
           } else if (code === 'KeyF') {
             if (!GameState.inVehicle) this.cb.onAttack();
           } else if (code === 'KeyJ') {
@@ -5267,6 +5310,7 @@
           cancel.push(end);
         };
 
+        bindHoldOrTap('touch-btn-guard', { onTap: () => this.cb.onGuard?.() });
         // Ketuk untuk guling; saat berkendara harus TAHAN tombol untuk turun.
         bindHoldOrTap('touch-btn-slot-top1', {
           context: () => GameState.inVehicle ? GameState.activeVehicle || 'driver' : 'foot',
@@ -5347,6 +5391,8 @@
       }
 
       updateDockLabels() {
+        const guardButton = document.getElementById('touch-btn-guard');
+        if (guardButton) guardButton.hidden = !this.cb.canGuard?.();
         const state = [GameState.inVehicle, GameState.heroStance, Boolean(GameState.nearestVehicle),
           Boolean(GameState.nearestDoor), Boolean(GameState.nearestServiceZone), GameState.equipped.blaster,
           this.cb.isFlying(), Boolean(this.cb.canThrow?.()), Boolean(this.cb.gymActivity?.())].join('|');
@@ -9714,6 +9760,7 @@
         hero.isCrouching = false;
         hero.attackTimer = 0;
         hero.pendingHit = null;
+        hero.attackBuffer = hero.guardTimer = 0;
         this._ensureHeroProps();
         this._panelEl.style.display = 'block';
       }
@@ -12258,6 +12305,7 @@
         GameState.vehicleRole = 'driver';
         hero.attackTimer = hero.rollTimer = hero.guardTimer = hero.emoteTimer = hero.consumeTimer = 0;
         hero.pendingHit = null;
+        hero.attackBuffer = hero.guardTimer = 0;
         hero.stance = GameState.heroStance = 0;
         hero.isCrouching = false;
         hero.velY = 0;
@@ -13239,9 +13287,11 @@
         if (hero.rollTimer > 0) { if (fx) fx.floatText(up, 'DIHINDARI!', '#67e8f9', 1.0); return false; }
         const dir = new THREE.Vector3(hero.pos.x - srcX, 0, hero.pos.z - srcZ); if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1); dir.normalize();
         let d = dmg * (this.boss?.lunar ? 1.52 : 1);
-        if (hero.guardTimer > 0) { d *= 0.35; app.sound.playBlock(); if (fx) fx.floatText(up, 'TANGKIS!', '#7dd3fc', 0.9); }
+        const defense = hero.consumeGuard(dir, 0.35);
+        if (defense.guarded) { d *= defense.factor; app.sound.playBlock(); if (fx) fx.floatText(up, 'TANGKIS!', '#7dd3fc', 0.9); }
         else { app.sound.playHitImpact(true, false); app.sound.playHeroHurt(); if (fx) fx.screenFlash('239,68,68', 0.4, 300); }
-        d = Math.round(d);
+        d = Math.max(1, Math.round(d));
+        hero.reactToPvp?.(dir, defense.guarded, true);
         GameState.health = Math.max(0, GameState.health - d);
         if (fx) { fx.impactBurst(hero.pos.clone().setY(hero.pos.y + 1.4), dir, 0.8); fx.floatText(up.clone().setY(up.y - 0.4), '-' + d, '#fb7185', 1.0); }
         if (app.camCtrl) app.camCtrl.addShake(0.2, 0.35);
@@ -13716,6 +13766,7 @@
         power.surge = 0;
         power.update(0);
         hero.pendingHit = null;
+        hero.attackBuffer = hero.guardTimer = 0;
         hero.attackTimer = hero.lungeVel = hero.rollTimer = hero.guardTimer = hero.emoteTimer = hero.consumeTimer = 0;
         hero.stance = GameState.heroStance = 0;
         hero.isCrouching = false;
@@ -13905,6 +13956,8 @@
             this.hero.triggerAttack(this.citizens);
             if (GameState.equipped.blaster) this.camCtrl.addShake(0.08);
           },
+          canGuard: () => !GameState.inVehicle && !GameState.vehicleTransition && !GameState.roomTransition && !this.learningArena?.active && !this.life.busy && !this.sky.carrying && (this.hero.attackTimer > 0 || this.hero.guardTimer > 0 || this.multiplayer?.room?.pvpEnabled || this.forest.isBossActive() || this.sky.inArena || this.citizens.list.some(c => c.hostile > 0 && !c.atHome && !c.offShift && Math.hypot(c.pos.x - this.hero.pos.x, c.pos.z - this.hero.pos.z) < 14)),
+          onGuard: () => { if (!this.learningArena?.active && !this.recovery.active && !this.forest.chapterScene) this.hero.triggerGuard(); },
           canThrow: () => this.throwables.canHandle(),
           onThrow: () => this.throwables.act(),
           onTechnique: () => { if (!this.learningArena?.active) this.power.useTechnique(); },

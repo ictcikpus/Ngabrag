@@ -218,8 +218,11 @@
 
     _hurtHero(damage) {
       const { hero, sound, fx, camCtrl, recovery } = this.app;
-      const guarded = hero.guardTimer > 0;
-      const hit = guarded ? Math.ceil(damage * 0.44) : damage;
+      const direction = this.boss?.position ? hero.pos.clone().sub(this.boss.position).setY(0).normalize() : new this.THREE.Vector3(0, 0, 0);
+      const defense = hero.consumeGuard?.(direction, 0.44) || { guarded: hero.guardTimer > 0, factor: hero.guardTimer > 0 ? 0.44 : 1 };
+      const guarded = defense.guarded;
+      const hit = Math.max(1, Math.ceil(damage * defense.factor));
+      hero.reactToPvp?.(direction, guarded, true);
       this.state.health = Math.max(0, this.state.health - hit);
       const at = hero.pos.clone();
       at.y += 1.5;

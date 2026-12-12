@@ -397,7 +397,7 @@
         const inArena = this.app.sky?.inArena;
         const attacking = hero.attackTimer > 0;
         const speed = inArena ? (boost ? 31 : 18) : (boost ? 44 : 26);
-        const distance = dt * speed * inputMag * (attacking ? 0.68 : 1);
+        const distance = dt * speed * inputMag * (attacking ? 0.68 : hero.guardTimer > 0 ? 0.65 : 1);
         const limit = world.worldLimit - 0.65;
         const nextX = hero.pos.x + dx / length * distance;
         const nextZ = hero.pos.z + dz / length * distance;
@@ -426,6 +426,12 @@
       }
 
       _poseFlight(hero, attacking) {
+        if (!attacking && hero.guardTimer > 0) {
+          hero.rig.root.rotation.x *= 0.35;
+          LifePoses.apply(hero.rig, { ls: [-1.2, 0.2, 0.2], rs: [-1.2, -0.2, -0.2], le: -2.1, re: -2.1,
+            hl: [0.18, 0, 0.1], hr: [0.18, 0, -0.1], kl: 0.45, kr: 0.45, torso: [0.14, 0, 0] });
+          return;
+        }
         if (!attacking) {
           LifePoses.apply(hero.rig, {
             ls: [-1.95, 0.12, 0.21], rs: [-2.12, -0.13, -0.19], le: -0.22, re: -0.16,

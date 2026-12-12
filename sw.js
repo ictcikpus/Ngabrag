@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'survival-life-20261212';
+const release = 'combat-evolution-20261212';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -36,6 +36,7 @@ const essentials = [
   './src/hero/rig-factory.js',
   './src/hero/hero-controller.js',
   './src/hero/physique-system.js',
+  './src/combat/combat-evolution.js',
   './src/combat/jurus-system.js',
   './src/combat/aerial-encounter.js',
   './src/combat/throwables.js',

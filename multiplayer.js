@@ -905,16 +905,17 @@ export class NgabragMultiplayer {
       this.app.fx?.floatText(hit, 'DIHINDARI!', '#67e8f9', 0.85);
       return;
     }
-    const guarded = hero.guardTimer > 0;
+    const direction = new this.THREE.Vector3(Math.sin(strike.yaw), 0, Math.cos(strike.yaw));
+    const defense = hero.consumeGuard?.(direction, 0.35) || { guarded: hero.guardTimer > 0, factor: hero.guardTimer > 0 ? 0.35 : 1 };
+    const guarded = defense.guarded;
     const heavy = strike.mode === 'skill' || strike.combo >= 3;
     const baseDamage = strike.mode === 'skill' ? 15 : 6 + strike.combo * 2;
     const before = this.state.health;
-    this.state.health = Math.max(0, before - Math.max(1, Math.round(baseDamage * (guarded ? 0.35 : 1))));
+    this.state.health = Math.max(0, before - Math.max(1, Math.round(baseDamage * defense.factor)));
     const hpLost = Math.ceil(before - this.state.health);
     this.app.playerHints?.notePvpHit(guarded, now);
     room.nextSend = 0;
     // Play the visual response even when device audio is unavailable.
-    const direction = new this.THREE.Vector3(Math.sin(strike.yaw), 0, Math.cos(strike.yaw));
     hero.reactToPvp?.(direction, guarded, heavy);
     const { fx, camCtrl } = this.app;
     fx?.impactBurst(hit, direction, guarded ? 0.55 : heavy ? 1.55 : 1.13);

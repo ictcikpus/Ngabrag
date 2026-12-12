@@ -20,6 +20,8 @@
         this.proneBlend = 0;
         this.walkCycle = 0;
         this.attackTimer = 0;
+        this.guardCooldown = 0;
+        this.attackBuffer = 0;
         this.attackDuration = 0.34;
         this.attackCombo = 0;
         this.comboResetTimer = 0;
@@ -91,9 +93,33 @@
         this.sound.playHeroJump(isDouble);
       }
 
+      triggerGuard() {
+        if (GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition || this.sky?.carrying || this.life?.busy || this.rollTimer > 0 || this.consumeTimer > 0 || this.attackTimer > 0.14 || this.pendingHit || this.guardCooldown > 0 || GameState.nitro < 7) return false;
+        this.guardTimer = 1.05;
+        this.guardCooldown = 1.45;
+        this.attackBuffer = 0;
+        this.isCrouching = false;
+        this.emoteTimer = 0;
+        return true;
+      }
+
+      consumeGuard(dir, factor = 0.35) {
+        return root.NgabragCombatEvolution?.guard(this, GameState, dir, factor) || { guarded: this.guardTimer > 0, factor: this.guardTimer > 0 ? factor : 1 };
+      }
+
       triggerAttack(citizens) {
         if (GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition || this.sky?.carrying) return;
-        if (this.attackTimer > 0.14) return;
+        if (this.rollTimer > 0 || this.consumeTimer > 0) return;
+        if (this.attackTimer > 0.14 || this.pendingHit) {
+          if (this.attackTimer <= 0.24) this.attackBuffer = 0.25;
+          return;
+        }
+        const nextCombo = (this.attackCombo % 4) + 1;
+        const nextMove = root.NgabragHeroCatalog?.moveByStyle(GameState.combatStyle, nextCombo);
+        const cost = root.NgabragCombatEvolution?.cost(nextCombo, nextMove?.kind, GameState.equipped.blaster) || 0;
+        if (GameState.nitro < cost) { if (!this._lowCombatStamina) { showToast('Stamina rendah — istirahat sebelum menyerang.', 'bolt'); this._lowCombatStamina = 1.5; } return; }
+        GameState.nitro -= cost;
+        this.attackBuffer = 0;
 
         this.isCrouching = false;
         this.emoteTimer = 0;
@@ -109,7 +135,7 @@
         this.attackDuration = durations[this.attackCombo] / style.speed * (isLegStrike ? 1.13 : 1);
         this.attackTimer = this.attackDuration;
         this.lungeVel = lunges[this.attackCombo] * style.lunge;
-        this.guardTimer = 1.4;
+        this.guardTimer = 0;
         this.hitFlourish = 0;
 
         this.sound.playPunchSwing(this.attackCombo);
@@ -182,7 +208,8 @@
         this.attackTechnique = move;
         this.currentMove = null;
         this.attackTimer = this.attackDuration = move.duration;
-        this.guardTimer = 1.45;
+        this.guardTimer = 0;
+        this.attackBuffer = 0;
         this.lungeVel = move.lunge;
         this.pendingHit = { t: move.duration * move.impact, combo: move.combo, technique: move };
         this.sound.playPunchSwing(move.combo);
@@ -240,7 +267,8 @@
         const finisher = combo === 4;
 
         this.sound.playHitImpact(heavy, finisher);
-        citizens.onHitCitizen(target, dmg, fwd, false, combo);
+        const actual = citizens.onHitCitizen(target, dmg, fwd, false, combo);
+        const dealt = typeof actual === 'number' ? actual : dmg;
         this.power?.scorch(target);
         this.power?.elemental?.onHit(target);
         if (combo >= 2) this.sound.playComboChime(combo - 1);
@@ -254,7 +282,7 @@
           const labels = ['', 'JAB!', 'CROSS!', 'HOOK!', 'UPPERCUT!'];
           const colors = ['', '#fde047', '#fdba74', '#fb7185', '#f472b6'];
           this.fx.floatText(hp.clone().setY(hp.y + 0.45), move?.label || labels[combo], colors[combo], 0.8 + combo * 0.12);
-          this.fx.floatText(hp.clone().add(new THREE.Vector3(0.4, 0.05, 0)), `-${dmg}`, '#ffffff', 0.7);
+          this.fx.floatText(hp.clone().add(new THREE.Vector3(0.4, 0.05, 0)), `-${dealt}`, '#ffffff', 0.7);
           this.fx.hitStop(0.035 + combo * 0.018);
           if (finisher) this.fx.screenFlash('255,230,150', 0.4, 380);
         }
@@ -275,6 +303,7 @@
         this.isCrouching = false;
         this.emoteTimer = 0;
         this.guardTimer = 0;
+        this.attackBuffer = 0;
         this.pendingHit = null;
         this.attackTimer = 0;
         this.lungeVel = 0;
@@ -535,10 +564,15 @@
 
       update(dt, input, cameraYaw, citizens) {
         // Stamina passive regeneration
-        if ((!input.sprint || this.life?.gymActivity) && this.rollTimer <= 0) {
+        if ((!input.sprint || this.life?.gymActivity) && this.rollTimer <= 0 && this.attackTimer <= 0 && this.guardTimer <= 0) {
           GameState.nitro = Math.min(100, GameState.nitro + 12 * dt * GameStats.staMult() * (root.NgabragSurvival?.staminaFactor(GameState.survival) ?? 1));
         }
 
+        this.guardCooldown = Math.max(0, this.guardCooldown - dt);
+        this._lowCombatStamina = Math.max(0, (this._lowCombatStamina || 0) - dt);
+        if (GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition || this.life?.busy) {
+          this.attackBuffer = 0; this.guardTimer = 0;
+        }
         // 1. Handle Vehicle Boarding/Dismounting Transition
         if (GameState.vehicleTransition) {
           const tr = GameState.vehicleTransition;
@@ -691,6 +725,13 @@
             this._resolveHit(citizens, combo, technique);
           }
         }
+        if (this.attackBuffer > 0) {
+          this.attackBuffer = Math.max(0, this.attackBuffer - dt);
+          if (this.attackBuffer > 0 && this.attackTimer <= 0.12 && !this.pendingHit) {
+            this.attackBuffer = 0;
+            if (!(this.attackCombo === 3 && !GameState.equipped.blaster && this.power?.useTechnique?.({ auto: true }))) this.triggerAttack(citizens);
+          }
+        }
         if (this.comboResetTimer > 0) {
           this.comboResetTimer -= dt;
           if (this.comboResetTimer <= 0) this.attackCombo = 0;
@@ -731,7 +772,7 @@
           GameState.nitro = Math.max(0, GameState.nitro - 20 * dt);
         }
 
-        const moveSpeed = (this.stance === 2 ? 1.7 : this.stance === 1 ? 3.2 : (isSprinting ? 10.6 : 6.2)) * (this.attackTimer > 0 ? 0.5 : 1) * GameStats.speedMult();
+        const moveSpeed = (this.stance === 2 ? 1.7 : this.stance === 1 ? 3.2 : (isSprinting ? 10.6 : 6.2)) * (this.attackTimer > 0 ? 0.5 : this.guardTimer > 0 ? 0.65 : 1) * GameStats.speedMult();
         if (this.rollTimer > 0) {
           this.rollTimer = Math.max(0, this.rollTimer - dt);
           const dur = this.rollDuration || 0.56;
