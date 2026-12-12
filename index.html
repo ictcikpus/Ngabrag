@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="world-crisis-20261212">
+  <meta name="ngabrag-release" content="visual-remastered-20261212">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -22,6 +22,7 @@
   <script src="./combat-elements.js"></script>
   <script src="./hero-style-catalog.js"></script>
   <script src="./src/core/game-state.js"></script>
+  <script src="./src/visual/visual-remastered.js"></script>
   <script src="./src/world/living-city.js"></script>
   <script src="./src/world/smart-society.js"></script>
   <script src="./src/world/survival-life.js"></script>
@@ -776,6 +777,15 @@
       <input id="mp-link" type="url" readonly class="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-base text-white">
       <button id="mp-copy" type="button" class="w-full rounded-xl bg-cyan-300 px-3 py-2.5 text-sm font-black text-slate-950">Salin Tautan</button>
       <button id="mp-show-chat" type="button" class="w-full rounded-xl border border-cyan-300/40 px-3 py-2 text-sm font-bold text-cyan-100">Buka Chat Ruang</button>
+      <section id="mp-alliance" hidden class="rounded-xl border border-emerald-400/30 bg-slate-900 p-3 space-y-2">
+        <h3 class="text-sm font-black text-emerald-200">ALLIANCE · Misi Tim</h3>
+        <p id="mp-alliance-status" class="text-xs text-slate-200" aria-live="polite"></p>
+        <label for="mp-alliance-route" class="block text-xs text-slate-300">Pilih operasi (2 pemain)</label>
+        <select id="mp-alliance-route" class="w-full rounded-lg bg-slate-800 p-2 text-sm"><option value="0">Bantuan RS Bekasi</option><option value="1">Logistik Bengkel Cikarang</option><option value="2">Bantuan Kampung Barat</option><option value="3">Distribusi Alun-alun</option></select>
+        <button id="mp-alliance-create" type="button" disabled class="w-full rounded-lg bg-emerald-300 px-3 py-2 text-sm font-black text-slate-950">Buat Operasi</button>
+        <button id="mp-alliance-join" type="button" hidden class="w-full rounded-lg border border-emerald-300 px-3 py-2 text-sm font-bold text-emerald-100">Gabung sebagai Rekan</button>
+        <p class="text-[10px] text-slate-400">Setiap anggota wajib berkontribusi. Hadiah Rp18.000 per anggota (tunduk batas harian). Tutup menu untuk bermain.</p>
+      </section>
       <button id="mp-leave" type="button" class="w-full rounded-xl border border-slate-600 px-3 py-2 text-sm font-bold text-slate-200">Keluar dari Ruang</button>
     </div>
     <p id="mp-status" class="mt-3 text-xs leading-relaxed text-cyan-100" role="status" aria-live="polite"></p>
@@ -1562,13 +1572,8 @@
         c.width = 256;
         c.height = 256;
         const ctx = c.getContext('2d');
-        ctx.fillStyle = '#1f2937';
-        ctx.fillRect(0, 0, 256, 256);
-
-        for (let i = 0; i < 900; i++) {
-          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.08)';
-          ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-        }
+        if (window.NgabragVisual) window.NgabragVisual.roadDetail(ctx, vertical);
+        else { ctx.fillStyle = '#1f2937'; ctx.fillRect(0, 0, 256, 256); }
 
         ctx.fillStyle = '#facc15';
         if (vertical) {
@@ -1612,6 +1617,7 @@
             ctx.fillRect(wx - 2, wy - 2, 42, 34);
             ctx.fillStyle = windowHex;
             ctx.fillRect(wx, wy, 38, 30);
+            window.NgabragVisual?.facadeDetail(ctx, wx, wy);
           }
         }
         const tex = new THREE.CanvasTexture(c);
@@ -2027,7 +2033,8 @@
 
         const matH = new THREE.MeshStandardMaterial({ map: roadH, roughness: 0.78 });
         const matV = new THREE.MeshStandardMaterial({ map: roadV, roughness: 0.78 });
-        const interMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.8 });
+        const interMat = new THREE.MeshStandardMaterial({ color: 0x333943, roughness: 0.8 });
+        this.roadVisualMaterials = [matH, matV, interMat];
 
         this.roadCoords.forEach(c => {
           const hMesh = new THREE.Mesh(new THREE.PlaneGeometry(this.worldLimit * 2, 14), matH);
@@ -2655,6 +2662,7 @@
           emissiveIntensity: 0.85
         });
         this.neonSigns.push(bulbMat);
+        this.streetVisualLights = [];
 
         [-52, -18, 18, 52].forEach(pos => {
           [[-61, pos], [61, pos], [pos, -61], [pos, 61]].forEach(([x, z]) => {
@@ -2664,6 +2672,7 @@
 
             const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.25, 0.4), bulbMat);
             lamp.position.set(x, 6.1, z);
+            this.streetVisualLights.push([x, z]);
             this.scene.add(lamp);
           });
         });
@@ -3219,6 +3228,7 @@
         if (spec.type === 'bicycle') return this._bicycleMesh(spec);
         if (spec.type === 'horse') return this._horseMesh(spec);
         const root = new THREE.Group();
+        const bevel = (w,h,d,r) => window.NgabragVisual?.roundedBox(THREE,w,h,d,r) ?? new THREE.BoxGeometry(w,h,d);
         const isBike = spec.type === 'motorbike';
 
         const bodyMat = new THREE.MeshStandardMaterial({ color: spec.color, metalness: 0.45, roughness: 0.3 });
@@ -3239,12 +3249,12 @@
         const policeLights = [];
 
         if (isBike) {
-          const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 1.75), bodyMat);
+          const chassis = new THREE.Mesh(bevel(0.46, 0.48, 1.75, 0.095), bodyMat);
           chassis.position.set(0, 0.56, 0);
           chassis.castShadow = true;
           root.add(chassis);
 
-          const tank = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.62), bodyMat);
+          const tank = new THREE.Mesh(bevel(0.42, 0.26, 0.62, 0.085), bodyMat);
           tank.position.set(0, 0.84, 0.22);
           root.add(tank);
 
@@ -3270,13 +3280,13 @@
           const bodyW = 1.92;
           const bodyL = 4.15;
 
-          const chassis = new THREE.Mesh(new THREE.BoxGeometry(bodyW, bodyH, bodyL), bodyMat);
+          const chassis = new THREE.Mesh(bevel(bodyW, bodyH, bodyL, 0.14), bodyMat);
           chassis.position.set(0, 0.36 + bodyH * 0.5, 0);
           chassis.castShadow = true;
           chassis.receiveShadow = true;
           root.add(chassis);
 
-          const cabin = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.86, cabinH, bodyL * 0.56), glassMat);
+          const cabin = new THREE.Mesh(bevel(bodyW * 0.86, cabinH, bodyL * 0.56, 0.14), glassMat);
           cabin.position.set(0, 0.36 + bodyH + cabinH * 0.46, -0.15);
           root.add(cabin);
 
@@ -3318,7 +3328,7 @@
           doorPivot.add(doorPanel);
           root.add(doorPivot);
 
-          hood = new THREE.Mesh(new THREE.BoxGeometry(1.83, 0.12, 1.07), bodyMat);
+          hood = new THREE.Mesh(bevel(1.83, 0.12, 1.07, 0.04), bodyMat);
           hood.position.set(0, 0.37 + bodyH, 1.49);
           root.add(hood);
           // Headlights
@@ -4907,7 +4917,8 @@
 
       update(dt, targetPos, targetYaw, isDriving, isCrouching = false, currentBuilding = null) {
         this.fovKick *= Math.max(0, 1 - dt * 9);
-        const wantFov = GameState.cameraFov + this.fovKick;
+        const goalFov = GameState.cameraFov + this.fovKick;
+        const wantFov = this.camera.fov + (goalFov - this.camera.fov) * (1 - Math.exp(-dt * 12));
         if (Math.abs(this.camera.fov - wantFov) > 0.01) {
           this.camera.fov = wantFov;
           this.camera.updateProjectionMatrix();
@@ -4990,14 +5001,14 @@
         const lookGoal = new THREE.Vector3(targetPos.x, targetPos.y + focusHeight, targetPos.z);
         this.avoidObstacles(lookGoal, desiredPos);
         if (this.camera.position.lengthSq() === 0) this.camera.position.copy(desiredPos);
-        else this.camera.position.lerp(desiredPos, Math.min(1, dt * 12));
+        else this.camera.position.lerp(desiredPos, 1 - Math.exp(-dt * 12));
         this.avoidObstacles(lookGoal, this.camera.position);
 
         // Beri ruang di atas adegan untuk HUD saat bermain dengan layar tegak.
         if (!isDriving && !currentBuilding && this.camera.aspect < 1) {
           lookGoal.y += Math.min(0.64, (1 - this.camera.aspect) * 1.3);
         }
-        this.currentLookAt.lerp(lookGoal, Math.min(1, dt * 14));
+        this.currentLookAt.lerp(lookGoal, 1 - Math.exp(-dt * 14));
         this.camera.lookAt(this.currentLookAt);
       }
     }
@@ -11076,9 +11087,10 @@
           this.rain.position.set(cam.x, 0, cam.z);
           const wind = 2.2 + w * 5;
           const sp = 24 + rainAmt * 12;
-          const vis = Math.floor(this.N * (0.35 + 0.65 * rainAmt));
+          const vis = window.NgabragVisual?.rainCount(this.N, app.qualityIndex, rainAmt) ?? Math.floor(this.N * (0.35 + 0.65 * rainAmt));
+          this.rain.geometry.setDrawRange(0, vis * 2);
           const d = this.drops; const p = this.rainPos;
-          for (let i = 0; i < this.N; i++) {
+          for (let i = 0; i < vis; i++) {
             let y = d[i * 3 + 1] - sp * dt;
             let x = d[i * 3] + wind * dt;
             if (y < 0 || x > 30) { y = 22 + Math.random() * 10; x = (Math.random() - 0.5) * 60; d[i * 3 + 2] = (Math.random() - 0.5) * 60; }
@@ -11622,6 +11634,7 @@
           G.survival = window.NgabragSurvival.restore(d.survival);
           G.business = window.NgabragBusiness.restore(d.business);
           G.crisis = window.NgabragCrisis.restore(d.crisis);
+          G.alliance = d.alliance; // Sanitized on multiplayer initialization.
           if (d.cityDamage && typeof d.cityDamage === 'object') G.cityDamage = d.cityDamage;
           if (['forest', 'city', 'celebration', 'moon', 'defended'].includes(d.invasionChapter)) G.invasionChapter = d.invasionChapter;
           G.cityVictories = Math.floor(clamp(Number(d.cityVictories) || 0, 0, 3));
@@ -11724,7 +11737,7 @@
           const G = GameState;
           const m = this.app.missions;
           const d = {
-            v: 1, crisis: G.crisis, business: this.app.business?.snapshot() || G.business, survival: G.survival, society: G.society, courierCareer: G.courierCareer, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
+            v: 1, alliance: G.alliance, crisis: G.crisis, business: this.app.business?.snapshot() || G.business, survival: G.survival, society: G.society, courierCareer: G.courierCareer, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
             timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, invasionChapter: G.invasionChapter, cityVictories: G.cityVictories,
             brokenRoads: G.brokenRoads, groundScars: G.groundScars, storyLog: G.storyLog, epilogue: G.epilogue,
             fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats,
@@ -13963,6 +13976,7 @@
         this.scene.traverse(obj => { if (obj.isPointLight) this.localLights.push(obj); });
         this._refreshLocalLights();
         this.clock.apply();
+        this.visual = new window.NgabragVisual.Visual(this, THREE, GameState);
         this.hero.life = this.life;
         this.citizens.life = this.life;
 
@@ -14203,7 +14217,7 @@
             this.autoUpgradeFailed = false;
             this._resizeRenderer();
             this._syncTouchVisibility();
-            if (this.camera && (this.manualPause || GameState.paused)) this.renderer.render(this.scene, this.camera);
+            if (this.camera && (this.manualPause || GameState.paused)) this._renderVisualFrame();
           });
           return true;
         } catch (err) {
@@ -14229,6 +14243,8 @@
         this.sunLight.shadow.camera.bottom = -d;
         this.sunLight.shadow.camera.near = 10;
         this.sunLight.shadow.camera.far = 260;
+        this.sunLight.shadow.bias = -0.00015;
+        this.sunLight.shadow.normalBias = 0.035;
         this.scene.add(this.sunLight);
       }
 
@@ -14566,6 +14582,7 @@
         if (this.power.flying) return;
         if (GameState.inVehicle) return;
         if (this.life.busy) { this.life.pressAction('e'); return; }
+        if (this.multiplayer?.alliance?.interact()) return;
         if (this.crisis?.interact()) return;
         if (GameState.nearestVehicle) {
           void this.boardVehicle(GameState.nearestVehicle);
@@ -14813,6 +14830,8 @@
           if (GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition || this.life?.busy ||
               this.power.flying || this.multiplayer?.chat?.panel?.hidden === false) {
             promptEl.classList.add('hidden');
+          } else if (this.multiplayer?.alliance?.prompt()) {
+            setPrompt('flag', this.multiplayer.alliance.prompt(), true);
           } else if (this.crisis?.prompt()) {
             setPrompt('flag', this.crisis.prompt(), true);
           } else if (GameState.nearestVehicle) {
@@ -14947,11 +14966,12 @@
         const profile = RENDER_PROFILES[index];
         this.lightLimit = profile.lights;
         this.renderer.shadowMap.enabled = profile.shadows;
+        this.visual?.applyQuality(index);
         document.documentElement.dataset.renderQuality = profile.id;
         this._resizeRenderer();
         if (this.localLights) this._refreshLocalLights();
         this._updateQualityLabel();
-        if (this.manualPause && this.camera) this.renderer.render(this.scene, this.camera);
+        if (this.manualPause && this.camera) this._renderVisualFrame();
       }
 
       _resizeRenderer() {
@@ -14973,7 +14993,7 @@
 
       _updateQualityLabel() {
         const label = document.getElementById('pause-quality-live');
-        if (label) label.textContent = 'Aktif: ' + RENDER_PROFILES[this.qualityIndex].label;
+        if (label) label.textContent = 'Aktif: ' + RENDER_PROFILES[this.qualityIndex].label + (this.visualFps ? ' · ~' + Math.round(this.visualFps) + ' FPS' : '');
       }
 
       _adjustRenderQuality(seconds) {
@@ -14998,11 +15018,20 @@
         }
       }
 
+      _renderVisualFrame(dt = 0) {
+        this.visual?.update(dt);
+        this.renderer.render(this.scene, this.camera);
+      }
+
       _loop(now) {
         requestAnimationFrame(this._loop);
         const frameTime = Math.max(0, (now - this.lastTime) / 1000);
         this.lastTime = now;
         const dt = Math.min(0.125, frameTime);
+        if (!this.manualPause && !GameState.paused && frameTime > 0 && frameTime < .5 && !document.hidden) {
+          const fps = 1 / frameTime;
+          this.visualFps = this.visualFps ? this.visualFps + (fps - this.visualFps) * (1 - Math.exp(-frameTime * 2)) : fps;
+        }
         this.sound.setDucked(!GameState.audioEnabled || this.manualPause ||
           (GameState.paused && !this.recovery.active) || !GameState.started);
         this.playerHints.update(now);
@@ -15017,7 +15046,7 @@
             this._refreshLocalLights();
             this.nextLightRefresh = now + 350;
           }
-          this.renderer.render(this.scene, this.camera);
+          this._renderVisualFrame();
           return;
         }
         if (GameState.paused) {
@@ -15037,7 +15066,7 @@
 
         this.multiplayer?.update(dt, now);
         if (this.forest.chapterScene) {
-          this.renderer.render(this.scene, this.camera);
+          this._renderVisualFrame();
           return;
         }
         const vehicle = GameState.inVehicle && GameState.activeVehicle;
@@ -15063,11 +15092,12 @@
               this.crisis.drawMinimap(this.minimap.canvas, focusPos);
               this.power.drawGuide(this.minimap.canvas, focusPos);
               this.multiplayer?.drawMinimap(this.minimap.canvas, focusPos);
+              this.multiplayer?.alliance?.drawMinimap(this.minimap.canvas, focusPos);
             }
           }
         }
 
-        this.renderer.render(this.scene, this.camera);
+        this._renderVisualFrame(dt);
       }
     }
 

@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'world-crisis-20261212';
+const release = 'visual-remastered-20261212';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -13,6 +13,7 @@ const essentials = [
   './index.html',
   './pwa.js',
   './multiplayer.js',
+  './multiplayer-alliance.js',
   './multiplayer-combat.js',
   './multiplayer-world.js',
   './multiplayer-chat.js',
@@ -28,6 +29,7 @@ const essentials = [
   './combat-elements.js',
   './hero-style-catalog.js',
   './src/core/game-state.js',
+  './src/visual/visual-remastered.js',
   './src/world/living-city.js',
   './src/world/smart-society.js',
   './src/world/survival-life.js',

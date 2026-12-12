@@ -6,6 +6,8 @@
     class CharacterRigFactory {
       static createRig(app, equipment = {}) {
         const root = new THREE.Group();
+        const bevel = (w,h,d,r) => rootVisual?.roundedBox(THREE,w,h,d,r) ?? new THREE.BoxGeometry(w,h,d);
+        const rootVisual = globalThis.window?.NgabragVisual;
 
         const skinMat = new THREE.MeshStandardMaterial({ color: app.skinColor || '#c68642', roughness: 0.65 });
         const shirtMat = new THREE.MeshStandardMaterial({ color: app.shirtColor || '#f59e0b', roughness: 0.6 });
@@ -26,7 +28,7 @@
         torso.position.set(0, 0.11, 0);
         pelvis.add(torso);
 
-        const chestMesh = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.56, 0.28), shirtMat);
+        const chestMesh = new THREE.Mesh(bevel(0.48, 0.56, 0.28, 0.045), shirtMat);
         chestMesh.position.set(0, 0.28, 0);
         chestMesh.castShadow = true;
         torso.add(chestMesh);
@@ -46,7 +48,7 @@
         head.position.set(0, 0.62, 0);
         torso.add(head);
 
-        const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.32), skinMat);
+        const headMesh = new THREE.Mesh(bevel(0.32, 0.34, 0.32, 0.045), skinMat);
         headMesh.position.set(0, 0.17, 0);
         headMesh.castShadow = true;
         head.add(headMesh);
@@ -60,7 +62,7 @@
         head.add(leftEye, rightEye);
 
         // Hair & Hats
-        const hairShort = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.34), hairMat);
+        const hairShort = new THREE.Mesh(bevel(0.34, 0.12, 0.34, 0.025), hairMat);
         hairShort.position.set(0, 0.34, 0);
         head.add(hairShort);
 
@@ -198,7 +200,7 @@
           shin.castShadow = true;
           kneePivot.add(shin);
 
-          const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.11, 0.27), shoesMat);
+          const shoe = new THREE.Mesh(bevel(0.17, 0.11, 0.27, 0.022), shoesMat);
           shoe.position.set(0, -0.40, 0.04);
           shoe.castShadow = true;
           kneePivot.add(shoe);

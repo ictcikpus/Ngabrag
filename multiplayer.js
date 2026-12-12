@@ -1,3 +1,4 @@
+import { Alliance } from './multiplayer-alliance.js';
 import { firebaseConfig } from './firebase-config.js';
 import { createStrike, strikeHitsHero, estimatePeerVelocity, predictedPeerPosition } from './multiplayer-combat.js';
 import { captureRoomWorld, applyRoomWorld, mergeWorldChange, createRoomEffect, playRoomEffect, weatherForRoom } from './multiplayer-world.js';
@@ -205,6 +206,7 @@ export class NgabragMultiplayer {
     this.badge = document.getElementById('mp-badge');
     this.link = document.getElementById('mp-link');
     this.chat = new NgabragRoomChat(this);
+    this.alliance = new Alliance(this);
     this.codeInput.value = normalizeCode(new URL(location.href).searchParams.get('room'));
     this.form.addEventListener('submit', event => { event.preventDefault(); void this.enter(false); });
     document.getElementById('mp-create').addEventListener('click', () => { void this.enter(true); });
@@ -315,6 +317,7 @@ export class NgabragMultiplayer {
       this.updateBadge();
       await this.enablePvp(room);
       await this.enableSharedWorld(room);
+      if (this.room === room && room.connected) this.alliance?.attach(room);
     } catch (error) {
       await this.leave(errorText(error), false);
     } finally {
@@ -661,6 +664,7 @@ export class NgabragMultiplayer {
     if (!connected) {
       clearTimeout(room.reconnectTimer);
       this.clearPeers();
+      this.alliance?.detach();
       this.status.textContent = 'Koneksi terputus. Mencoba menyambung kembali…';
       this.updateBadge();
       return;
@@ -683,6 +687,7 @@ export class NgabragMultiplayer {
       this.updateBadge();
       await this.enablePvp(room);
       await this.enableSharedWorld(room);
+      if (this.room === room && room.connected) this.alliance?.attach(room);
     } catch (error) {
       if (!currentRoom()) return;
       this.status.textContent = isDenied(error) ? errorText(error) : 'Menunggu koneksi untuk memulihkan ruang…';
@@ -711,6 +716,7 @@ export class NgabragMultiplayer {
     this.room = null;
     clearTimeout(room?.reconnectTimer);
     this.chat?.detach();
+    this.alliance?.detach();
     const claims = [...this.claims.values()];
     this.claims.clear();
     const pendingReleases = [...this.pendingReleases.values()];
@@ -800,7 +806,7 @@ export class NgabragMultiplayer {
     const area = this.app.forest.active ? 'forest' : 'city';
     const now = performance.now();
     for (const peer of this.peers.values()) {
-      if (peer.data?.area !== area || peer.data.vehicle || !Number.isFinite(peer.data.hp) || peer.data.hp <= 0) continue;
+      if (this.alliance?.teammate(peer.uid) || peer.data?.area !== area || peer.data.vehicle || !Number.isFinite(peer.data.hp) || peer.data.hp <= 0) continue;
       const rendered = peer.rig?.root.position;
       if (!strikeHitsHero(strike, strike, peer.data) && (!rendered || !strikeHitsHero(strike, strike, rendered))) continue;
       peer.pendingImpact = { until: now + strikeFeedbackWindow, strike };
@@ -850,7 +856,7 @@ export class NgabragMultiplayer {
           }
         } else {
           // Never apply a strike recorded before we joined or saw this peer.
-          this.peers.set(key, { data, seat, velocity: null,
+          this.peers.set(key, { uid, data, seat, velocity: null,
             lastStrikeSeq: data.strike?.seq || 0, lastEffectSeq: data.effect?.seq || 0 });
         }
       }
@@ -887,6 +893,7 @@ export class NgabragMultiplayer {
   }
 
   receiveStrike(peer, strike) {
+    if (this.alliance?.teammate(peer.uid)) return;
     const room = this.room;
     if (!room?.ready || !room.connected || !room.pvpEnabled || room.syncing ||
       !this.state.started || this.state.paused || this.app.manualPause || this.state.inVehicle ||
@@ -979,6 +986,7 @@ export class NgabragMultiplayer {
       void this.leave('Waktu ruang habis. Buat ruang baru untuk melanjutkan online.');
       return;
     }
+    this.alliance?.update(now);
     if (!room.connected || room.syncing) return;
     this.maintainClaims();
     if (this.state.inVehicle && this.state.vehicleRole === 'passenger' && this.state.activeVehicle) {

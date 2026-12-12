@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
+import { ROUTES } from '../multiplayer-alliance.js';
 import { decodeRoomWorld, mergeWorldChange, captureRoomWorld } from '../multiplayer-world.js';
 
 const require = createRequire(import.meta.url);
@@ -31,7 +32,7 @@ const sandbox = {
   THREE, performance, console, setTimeout: noop, clearTimeout: noop
 };
 const ctx = vm.createContext(sandbox);
-for (const file of ['hero-style-catalog.js', 'src/core/game-state.js', 'src/world/living-city.js', 'src/world/world-crisis.js', 'src/economy/business-empire.js', 'src/hero/rig-factory.js',
+for (const file of ['hero-style-catalog.js', 'src/core/game-state.js', 'src/visual/visual-remastered.js', 'src/world/living-city.js', 'src/world/world-crisis.js', 'src/economy/business-empire.js', 'src/hero/rig-factory.js',
   'src/hero/hero-controller.js', 'src/hero/physique-system.js', 'src/audio/sound-engine.js',
   'src/economy/shop-controller.js', 'src/combat/jurus-system.js', 'src/combat/aerial-encounter.js',
   'src/combat/throwables.js']) vm.runInContext(content(file), ctx, { filename: file });
@@ -94,6 +95,8 @@ for(const origin of [{x:0,z:0},{x:-175,z:39},{x:183,z:-20},{x:34,z:183}]){
   tested++;
 }
 console.log(`PASS: ${tested} actual city districts provide reachable emergency sites and safe posts`);
+for(const r of ROUTES)for(const p of [r.a,r.b]){assert.equal(world.isCircleBlocked(p.x,p.z,2),false,r.title);assert.ok(!world.getBuildingAt(p.x,p.z),r.title);assert.ok(Math.abs(world.getGroundHeight(p.x,p.z))<.65,r.title);}
+console.log('PASS: all eight Alliance checkpoints are accessible on actual world geometry');
 
 
 hero.life = app.life;
