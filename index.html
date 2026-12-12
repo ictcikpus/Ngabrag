@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="navigation-hints-hud-20261203">
+  <meta name="ngabrag-release" content="living-city-20261212">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -22,6 +22,7 @@
   <script src="./combat-elements.js"></script>
   <script src="./hero-style-catalog.js"></script>
   <script src="./src/core/game-state.js"></script>
+  <script src="./src/world/living-city.js"></script>
   <script src="./src/audio/sound-engine.js"></script>
   <script src="./src/economy/shop-controller.js"></script>
   <script src="./src/hero/rig-factory.js"></script>
@@ -3635,6 +3636,7 @@
           }
 
           if (isDriven && !v.disabled) {
+            const grip = window.NgabragLivingCity.roadGrip(window.ngabragApp?.weather?.level, v.type, v.speed);
             const throttle = -input.moveY; // Forward = +1, Reverse = -1
             const steer = -input.moveX;
             v.steerLean = steer;
@@ -3645,16 +3647,16 @@
               GameState.nitro = Math.max(0, GameState.nitro - 24 * dt / (1 + 0.3 * (v.nitroLvl || 0)));
             }
 
-            const topSpeed = isNitro ? v.maxSpeed * (1.32 + 0.03 * (v.nitroLvl || 0)) : v.maxSpeed;
+            const topSpeed = (isNitro ? v.maxSpeed * (1.32 + 0.03 * (v.nitroLvl || 0)) : v.maxSpeed) * grip.speed;
             if (Math.abs(throttle) > 0.05) {
-              v.speed += throttle * v.accel * (isNitro ? 1.35 : 1.0) * dt;
+              v.speed += throttle * v.accel * grip.accel * (isNitro ? 1.35 : 1.0) * dt;
             } else {
               v.speed *= Math.max(0, 1 - 2.6 * dt);
             }
 
             // Brake / Drift
             if (input.crouch && !isDrifting) {
-              v.speed *= Math.max(0, 1 - 6.5 * dt);
+              v.speed *= Math.max(0, 1 - 6.5 * grip.brake * dt);
             }
 
             v.speed = clamp(v.speed, -topSpeed * 0.45, topSpeed);
@@ -3662,7 +3664,7 @@
             if (Math.abs(v.speed) > 0.35) {
               const reverseSign = v.speed >= 0 ? 1 : -1;
               const turnMult = isDrifting ? 1.42 : 1.0;
-              v.yaw += steer * v.turnRate * turnMult * reverseSign * dt * clamp(Math.abs(v.speed) / 8, 0.35, 1.1);
+              v.yaw += steer * v.turnRate * grip.turn * turnMult * reverseSign * dt * clamp(Math.abs(v.speed) / 8, 0.35, 1.1);
             }
 
             if (isDrifting && this.driftSoundCooldown <= 0) {
@@ -3685,9 +3687,11 @@
               ? this.world.stallImpact(v.pos, radius) : null;
             const collapsedStall = stall && this._hitWarung(v, stall, speed);
             if (collapsedStall && !v.disabled) v.speed *= 0.29;
+            if (stall) window.ngabragApp?.missions?.noteCargoImpact?.(speed, true);
             const contact = this.moveContact ??= { kind: null };
             contact.kind = null;
             if (this.world.resolveCircleCollision(v.pos, radius, false, contact) || hitTraffic) {
+              if (speed > 4) window.ngabragApp?.missions?.noteCargoImpact?.(speed);
               if (speed > 2.2) window.ngabragApp?.playerHints?.noteObstacle(hitTraffic ? 'traffic' : contact.kind, 0.25);
               if (Math.abs(v.speed) > 10 && v.impactCooldown <= 0 && v.boardGrace <= 0 && v.contactHold <= 0) {
                 this.damageVehicle(v, Math.min(37, Math.abs(v.speed) * 1.4));
@@ -3704,6 +3708,7 @@
                 const c = citizens.list[j];
                 if (!c.atHome && !c.offShift && !c.grakhorCaptured && v.pos.distanceTo(c.pos) < radius + 0.65) {
                   const pushDir = new THREE.Vector3().subVectors(c.pos, v.pos).normalize();
+                  window.ngabragApp?.missions?.noteCargoImpact?.(Math.abs(v.speed), true);
                   citizens.onHitCitizen(c, 35, pushDir, true);
                   v.speed *= 0.72;
                 }
@@ -10275,6 +10280,7 @@
       constructor(app) {
         this.app = app;
         this.active = null;
+        GameState.courierCareer = window.NgabragLivingCity.restore(GameState.courierCareer);
         this.offers = [];
         this.heat = 0;
         this.stars = 0;
@@ -10330,6 +10336,7 @@
               <div><div class="text-base sm:text-lg font-black text-amber-300">Papan Misi Bekasi–Karawang</div><div id="ms-stats" class="text-[10px] text-slate-400 font-bold"></div></div>
               <button id="btn-close-missions" type="button" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">✕</button>
             </div>
+            <div id="ms-career" class="rounded-xl border border-sky-400/30 bg-slate-900/60 p-2 text-xs text-sky-100"></div>
             <div id="ms-list" class="space-y-2"></div>
             <div class="flex gap-2"><button id="btn-ms-refresh" type="button" class="flex-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 py-2 text-xs font-bold text-slate-200">Acak Misi Baru</button><button id="btn-ms-cancel" type="button" class="flex-1 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 py-2 text-xs font-bold text-rose-300">Batalkan Misi Aktif</button></div>
             <div class="text-[10px] text-slate-400 leading-snug">Tawaran baru setiap 2 menit bermain. Pilih Terima untuk memulai misi.</div>
@@ -10337,7 +10344,7 @@
         document.body.appendChild(modal);
         modal.querySelector('#btn-close-missions').addEventListener('click', () => this.closeBoard());
         modal.querySelector('#btn-ms-refresh').addEventListener('click', () => { this._genOffers(); this.offerIn = MissionSystem.OFFER_INTERVAL; this._renderBoard(); });
-        modal.querySelector('#btn-ms-cancel').addEventListener('click', () => { if (this.active) { this._clearActive(); showToast('Misi dibatalkan', 'alert'); } this._renderBoard(); });
+        modal.querySelector('#btn-ms-cancel').addEventListener('click', () => { if (this.active) { this._recordCourier(false); this._clearActive(); showToast('Misi dibatalkan', 'alert'); } this._renderBoard(); });
       }
 
       _buildBeacon() {
@@ -10374,8 +10381,8 @@
         if (origins.length) {
           const a = pick(origins);
           const b = pick(spots.filter(spot => Math.hypot(a.x - spot.x, a.z - spot.z) >= 45));
-          const d = Math.hypot(a.x - b.x, a.z - b.z);
-          offers.push({ type: 'paket', title: 'Antar Paket Kilat', desc: `Ambil paket di ${a.name}, antar ke ${b.name}.`, a, b, time: Math.round(30 + d * 0.5), reward: Math.round((12000 + d * 190) / 1000) * 1000, xp: ['kelincahan', 1] });
+          offers.push(window.NgabragLivingCity.offer(a, b));
+          if (GameState.courierCareer.reputation >= 15) offers.push(window.NgabragLivingCity.offer(a, b, true));
         }
         offers.push({ type: 'copet', title: 'Kembalikan Dompet Warga', desc: 'Ada copet membawa dompet warga. Hentikan dan kembalikan dompetnya (50 detik). Hadiah berupa pengalaman, bukan uang.', time: 50, reward: 0, xp: ['kelincahan', 2] });
         const strong = this.app.citizens.list.filter(c => c.tier && !c.atHome && !c.grakhorCaptured && !c.nightAnchor && ['jagoan', 'preman'].includes(c.tier));
@@ -10383,13 +10390,13 @@
         const games = [['motor', 'Balap Motor'], ['sack', 'Balap Karung'], ['panco', 'Adu Panco'], ['sumo', 'Sumo Bekasi–Karawang'], ['shooting', 'Lomba Tembak']];
         const g = pick(games);
         offers.push({ type: 'lomba', title: 'Juara Lomba Kampung', desc: `Menangkan ${g[1]} di menu LOMBA.`, key: g[0], gname: g[1], reward: 18000, xp: ['dayaTahan', 1] });
-        this.offers = offers.slice(0, 4);
+        this.offers = offers.slice(0, 5);
       }
 
       openBoard(preferredEvent = null) {
         if (!GameState.started || GameState.paused) return;
         if (GameState.inVehicle || GameState.vehicleTransition) { showToast('Turun dari kendaraan dulu untuk membuka Papan Misi', 'flag'); return; }
-        this.offers = this.offers.filter(o => !o.event && (o.type !== 'bounty' || (!o.target.atHome && !o.target.grakhorCaptured)));
+        this.offers = this.offers.filter(o => !o.event && (o.courier !== 'fragile' || GameState.courierCareer.reputation >= 15) && (o.type !== 'bounty' || (!o.target.atHome && !o.target.grakhorCaptured)));
         if (!this.offers.length) this._genOffers();
         this.preferredEvent = preferredEvent;
         this.newOfferButton.classList.add('hidden');
@@ -10408,6 +10415,8 @@
         this._addLocalOffer();
         const st = document.getElementById('ms-stats');
         if (st) st.textContent = `Selesai: ${this.done} misi • Total penghasilan: ${formatRupiah(this.earned)}${this.active ? ' • 1 misi sedang berjalan' : ''}`;
+        const career = GameState.courierCareer;
+        document.getElementById('ms-career').textContent = `${window.NgabragLivingCity.rank(career.reputation)} · Reputasi ${career.reputation}/100 · Paket ${career.delivered} · Utuh ${career.perfect} · Rekor ${career.bestStreak} beruntun. ${career.reputation < 15 ? 'Reputasi 15 membuka barang rapuh.' : 'Kontrak barang rapuh tersedia.'}`;
         const list = document.getElementById('ms-list');
         list.innerHTML = this.offers.map((o, i) => `
           <div class="rounded-2xl bg-slate-900/70 border border-white/10 p-3 flex items-center gap-3">
@@ -10429,11 +10438,13 @@
         if (this.active) { showToast('Selesaikan atau batalkan misi yang sedang berjalan dulu', 'alert'); return; }
         const o = this.offers[i];
         if (!o) return;
+        if (o.courier === 'fragile' && GameState.courierCareer.reputation < 15) { this._genOffers(); this._renderBoard(); return; }
         if (o.event === 'marketRain' && !this.app.marketRain.available) { this._renderBoard(); return; }
         if (o.event === 'motorMogok' && !this.app.roadside.available) { this._renderBoard(); return; }
         this.closeBoard();
         const extraTime = o.type === 'paket' ? Math.hypot(this.app.hero.pos.x - o.a.x, this.app.hero.pos.z - o.a.z) / 4 : 0;
         const m = Object.assign({}, o, { stage: 0, timeLeft: (o.time || 0) + Math.ceil(extraTime) });
+        window.NgabragLivingCity.begin(m);
         this.active = m;
         this.newOfferButton.classList.add('hidden');
         this.offers.splice(i, 1);
@@ -10478,11 +10489,24 @@
         if (j >= 0) this.enforcers.splice(j, 1);
       }
 
+      _recordCourier(success) {
+        if (window.NgabragLivingCity.settle(GameState.courierCareer, this.active, success) && !success) this.app.progress?.save();
+      }
+
+      noteCargoImpact(speed, severe = false) {
+        const loss = window.NgabragLivingCity.impact(this.active, speed, severe);
+        if (loss > 0) {
+          showToast(`Paket terguncang! Kondisi ${this.active.cargo}%`, 'alert');
+          if (this.active.cargo <= 0) this._fail('Paket rusak total');
+        }
+      }
+
       _complete(extra = '') {
         const m = this.active;
         if (!m) return;
         const reward = NgabragEconomy.earn(GameState,
-          ['motorMogok', 'marketRain'].includes(m.event) ? 'rescue' : 'mission', m.reward);
+          ['motorMogok', 'marketRain'].includes(m.event) ? 'rescue' : 'mission', window.NgabragLivingCity.quote(m));
+        if (m.courier) extra += ` · Paket ${m.cargo}%`;
         this.done++;
         if (m.reward > 0) this.paidJobs++;
         this.earned += reward;
@@ -10505,11 +10529,13 @@
           this.app.life.say(this.app.life.marketStalls[0].vendorActor, 'Terima kasih! Petinya aman.', 3.2);
         }
         if (m.event === 'motorMogok') this.app.roadside.onComplete();
+        this._recordCourier(true);
         this._clearActive();
         if (GameState.robotForm && (['paket', 'copet'].includes(m.type) || ['motorMogok', 'marketRain'].includes(m.event))) {
           this.app.story?.record('robot-helped');
         }
         this.app.story?.onMissionComplete();
+        this.app.progress?.save();
         this._genOffers();
         this.app.updateHUD();
       }
@@ -10517,6 +10543,7 @@
       _fail(why) {
         showToast(`Misi gagal: ${why}`, 'alert');
         this.app.sound.playBlock();
+        this._recordCourier(false);
         this._clearActive();
       }
 
@@ -10596,6 +10623,7 @@
       _updateMission(dt, hero) {
         const m = this.active;
         if (!m) { this.beacon.visible = false; return; }
+        window.NgabragLivingCity.tick(m, dt);
         if (m.timeLeft > 0 || m.time) { m.timeLeft -= dt; if (m.timeLeft <= 0) { this._fail(m.type === 'copet' ? 'Copet kabur!' : 'Waktu habis'); return; } }
         if (m.type === 'copet') { if (m.thief && this.app.citizens.list.indexOf(m.thief) < 0) { this._fail('Copet hilang'); return; } m.target = { x: m.thief.pos.x, z: m.thief.pos.z, r: 0, label: 'Si Copet' }; }
         if (m.type === 'bounty') {
@@ -10618,7 +10646,8 @@
           const px = inV ? GameState.activeVehicle.pos.x : hero.pos.x; const pz = inV ? GameState.activeVehicle.pos.z : hero.pos.z;
           const canHandleCrate = !m.event ||
             (!inV && Math.abs(hero.pos.y - this.app.world.getGroundHeight(px, pz)) < 1.1);
-          if (canHandleCrate && Math.hypot(px - tp.x, pz - tp.z) < tp.r + (inV ? 1.5 : 0)) {
+          const canHandleCourier = window.NgabragLivingCity.canHandle(m, inV || GameState.vehicleTransition, this.app.power?.flying, hero.pos.y - this.app.world.getGroundHeight(px, pz));
+          if (canHandleCrate && canHandleCourier && Math.hypot(px - tp.x, pz - tp.z) < tp.r + (inV ? 1.5 : 0)) {
             if (m.stage === 0) {
               m.stage = 1;
               m.target = { x: m.b.x, z: m.b.z, r: 4.6, label: m.b.name };
@@ -10627,7 +10656,7 @@
               this.app.sound.playPickup();
               Haptics.buzz(30);
             }
-            else this._complete(m.timeLeft > m.time * 0.4 ? ' (bonus cepat!)' : '');
+            else this._complete(m.courier && m.cargo >= 90 && m.timeLeft > m.time * 0.4 ? ' (bonus cepat!)' : '');
           }
         }
       }
@@ -10775,7 +10804,9 @@
         const parts = [];
         if (dist !== null) parts.push(`${dist} m`);
         if (m.time) parts.push(`${Math.max(0, Math.ceil(m.timeLeft))} dtk`);
-        parts.push(m.reward ? formatRupiah(m.reward) : 'Pengalaman saja, tanpa uang');
+        if (m.courier && m.stage === 1) parts.push(`Paket ${m.cargo}%`);
+        if (m.courier && (GameState.inVehicle || this.app.power?.flying)) parts.push('Turun di titik');
+        parts.push(m.reward ? (m.courier ? 'Est. ' : '') + formatRupiah(window.NgabragLivingCity.quote(m)) : 'Pengalaman saja, tanpa uang');
         document.getElementById('ms-info').textContent = parts.join(' • ');
       }
 
@@ -11479,6 +11510,7 @@
               G.earningsDaily.amounts[key] = clamp(Number(d.earningsDaily.amounts[key]) || 0, 0, window.NgabragEconomy.dailyCaps[key]);
             }
           }
+          G.courierCareer = window.NgabragLivingCity.restore(d.courierCareer);
           if (d.cityDamage && typeof d.cityDamage === 'object') G.cityDamage = d.cityDamage;
           if (['forest', 'city', 'celebration', 'moon', 'defended'].includes(d.invasionChapter)) G.invasionChapter = d.invasionChapter;
           G.cityVictories = Math.floor(clamp(Number(d.cityVictories) || 0, 0, 3));
@@ -11581,7 +11613,7 @@
           const G = GameState;
           const m = this.app.missions;
           const d = {
-            v: 1, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
+            v: 1, courierCareer: G.courierCareer, heroName: G.heroName, cash: G.cash, boxingStage: G.boxingStage, gymPassUntil: G.gymPassUntil, fishCaught: G.fishCaught, boxingWins: G.boxingWins,
             timePresetIndex: G.timePresetIndex, clock: this.app.multiplayer?.room?.soloHour ?? G.clock, bossKills: G.bossKills || 0, cityDamage: G.cityDamage || {}, invasionChapter: G.invasionChapter, cityVictories: G.cityVictories,
             brokenRoads: G.brokenRoads, groundScars: G.groundScars, storyLog: G.storyLog, epilogue: G.epilogue,
             fat: G.fat || 0, foodInventory: G.foodInventory, stats: G.stats,
@@ -14690,7 +14722,7 @@
             const hpPct = Math.round(GameState.activeVehicle.integrity / GameState.activeVehicle.maxIntegrity * 100);
             const hpDisplay = document.getElementById('hud-veh-condition');
             const hpProgress = document.getElementById('hud-veh-condition-bar');
-            if (hpDisplay) { hpDisplay.textContent = `Kondisi ${hpPct}%`; hpDisplay.className = `text-[9px] font-bold ${hpPct <= 35 ? 'text-rose-300' : 'text-emerald-300'}`; }
+            if (hpDisplay) { hpDisplay.textContent = `Kondisi ${hpPct}%${this.weather.level > 0.5 && GameState.activeVehicle.type !== 'horse' ? ' · Jalan licin' : ''}`; hpDisplay.className = `text-[9px] font-bold ${hpPct <= 35 ? 'text-rose-300' : 'text-emerald-300'}`; }
             if (hpProgress) { hpProgress.style.width = `${hpPct}%`; hpProgress.className = `h-full transition-all duration-150 ${hpPct <= 35 ? 'bg-rose-500' : hpPct <= 65 ? 'bg-amber-400' : 'bg-emerald-400'}`; }
             if (rLab) rLab.textContent = RADIO_STATIONS[GameState.radioIndex];
           } else {
