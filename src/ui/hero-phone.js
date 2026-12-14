@@ -21,6 +21,8 @@
       ['settings','Pengaturan','Grafis, audio dan kontrol','sliders','btn-hud-pause','fps kamera suara getar setting']]]
   ];
   const entries = groups.flatMap(([group,items])=>items.map(([id,title,description,icon,target,keywords])=>({id,title,description,icon,target,keywords,group})));
+  const quickIds = new Set(['map','bag','power','costume']);
+  const visibleEntry = (entry,query) => normalize(query) ? matches(entry,query) : !quickIds.has(entry.id);
   const normalize = v => String(v??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const matches = (entry,query) => normalize(query).split(/\s+/).every(term=>normalize([entry.title,entry.description,entry.keywords,entry.group].join(' ')).includes(term));
   const percent = v => Number.isFinite(v) ? Math.round(Math.max(0,Math.min(100,v))) : null;
@@ -31,13 +33,25 @@
     if(id==='assets'&&(app.life?.busy||app.power?.flying||app.sky?.carrying)) return 'Selesaikan aktivitas hero terlebih dahulu.';
     return '';
   }
+  function bindBagTabs(nav,scroll){
+    if(!nav||!scroll)return;
+    const tabs=[...nav.querySelectorAll('[role="tab"]')];
+    const select=(tab,focus=false)=>{
+      for(const b of tabs){const active=b===tab;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;const panel=document.getElementById(b.getAttribute('aria-controls'));if(panel)panel.hidden=!active;}
+      scroll.scrollTop=0;if(focus)tab.focus();
+    };
+    for(const [i,b] of tabs.entries()){
+      b.addEventListener('click',()=>select(b));
+      b.addEventListener('keydown',e=>{let n;if(e.key==='ArrowRight')n=(i+1)%tabs.length;else if(e.key==='ArrowLeft')n=(i+tabs.length-1)%tabs.length;else if(e.key==='Home')n=0;else if(e.key==='End')n=tabs.length-1;else return;e.preventDefault();e.stopPropagation();select(tabs[n],true);});
+    }
+  }
   class Phone {
     constructor(app,state,icons,notify){
       this.app=app;this.g=state;this.icons=icons;this.notify=notify;this.ownsPause=false;
       this.trigger=document.getElementById('btn-hud-menu');
       if(!this.trigger) return;
       this.dialog=document.createElement('dialog');this.dialog.id='hero-phone';this.dialog.setAttribute('aria-labelledby','hero-phone-title');
-      this.dialog.innerHTML=`<div class="hp-shell"><header class="hp-header"><div><p class="hp-kicker">NGABRAG / MENU HERO</p><h2 id="hero-phone-title">Hero Phone</h2><p id="hp-context" class="hp-muted"></p></div><button type="button" id="hp-close" class="hp-close" aria-label="Tutup dan lanjut bermain" autofocus>×</button></header><div class="hp-scroll" id="hp-scroll"><section class="hp-summary" aria-label="Ringkasan hero"><div><p class="hp-muted" id="hp-name"></p><strong id="hp-money"></strong></div><div><p class="hp-muted">Kesehatan</p><strong id="hp-health"></strong></div><button type="button" id="hp-status-toggle" class="hp-status-toggle" aria-expanded="false" aria-controls="hp-status">Detail kondisi</button><div id="hp-status" class="hp-status" hidden></div></section><label class="hp-search-label" for="hp-search">Cari fitur</label><input id="hp-search" type="search" autocomplete="off" placeholder="Contoh: peta, garasi, misi"><div id="hp-groups"></div><p id="hp-empty" class="hp-muted" hidden role="status">Tidak ada fitur yang cocok. Coba kata lain.</p><p id="hp-message" role="status" aria-live="polite" class="hp-message" hidden></p></div><footer class="hp-footer"><span>Esc / O untuk menutup</span><button type="button" id="hp-resume">Lanjut bermain</button></footer></div>`;
+      this.dialog.innerHTML=`<div class="hp-shell"><header class="hp-header"><div><p class="hp-kicker">NGABRAG</p><h2 id="hero-phone-title">Menu lainnya</h2><p id="hp-context" class="hp-muted"></p></div><button type="button" id="hp-close" class="hp-close" aria-label="Tutup dan lanjut bermain" autofocus>×</button></header><div class="hp-scroll" id="hp-scroll"><section class="hp-summary" aria-label="Ringkasan hero"><div><p class="hp-muted" id="hp-name"></p><strong id="hp-money"></strong></div><div><p class="hp-muted">Kesehatan</p><strong id="hp-health"></strong></div><button type="button" id="hp-status-toggle" class="hp-status-toggle" aria-expanded="false" aria-controls="hp-status">Detail kondisi</button><div id="hp-status" class="hp-status" hidden></div></section><label class="hp-search-label" for="hp-search">Cari fitur</label><input id="hp-search" type="search" autocomplete="off" placeholder="Contoh: peta, garasi, misi"><div id="hp-groups"></div><p id="hp-empty" class="hp-muted" hidden role="status">Tidak ada fitur yang cocok. Coba kata lain.</p><p id="hp-message" role="status" aria-live="polite" class="hp-message" hidden></p></div><footer class="hp-footer"><span>Esc / O untuk menutup</span><button type="button" id="hp-resume">Lanjut bermain</button></footer></div>`;
       document.body.append(this.dialog);
       this.q=id=>this.dialog.querySelector('#'+id);
       this.search=this.q('hp-search');this.grid=this.q('hp-groups');this.buttons=new Map();
@@ -53,9 +67,21 @@
           b.addEventListener('click',()=>this.launch(entry.id));grid.append(b);this.buttons.set(entry.id,b);
         }
       }
-      this.trigger.setAttribute('aria-controls','hero-phone');this.trigger.setAttribute('aria-haspopup','dialog');this.trigger.setAttribute('aria-label','Buka Hero Phone (O)');this.trigger.setAttribute('aria-keyshortcuts','O');this.trigger.title='Hero Phone (O)';
-      this.trigger.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4m-3 14h2"/></svg>';
+      this.trigger.setAttribute('aria-controls','hero-phone');this.trigger.setAttribute('aria-haspopup','dialog');this.trigger.setAttribute('aria-label','Buka menu lainnya (O)');this.trigger.setAttribute('aria-keyshortcuts','O');this.trigger.title='Menu lainnya (O)';
+      this.trigger.innerHTML='<span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span>Menu</span>';
       document.body.classList.add('hero-phone-ready');
+      // Reuse the real HUD buttons (no duplicate IDs or duplicate controller listeners).
+      for(const id of ['btn-hud-ransel','btn-hud-jurus','btn-hud-customize']){
+        const b=document.getElementById(id);if(!b)continue;
+        b.addEventListener('click',e=>{
+          if(this.blocked()){e.preventDefault();e.stopImmediatePropagation();return;}
+          this.app.input.resetMovement();
+          document.getElementById('hud-more-panel')?.classList.remove('open');
+          document.getElementById('btn-hud-more')?.setAttribute('aria-expanded','false');
+        },true);
+      }
+      bindBagTabs(document.getElementById('ransel-tabs'),document.getElementById('ransel-scroll'));
+
       // Capture prevents the old feature-pill handler; its buttons remain as controller targets.
       this.trigger.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();this.open();},true);
       for(const id of ['hp-close','hp-resume']) this.q(id).addEventListener('click',()=>this.close());
@@ -93,7 +119,7 @@
       }
       for(const e of entries){const b=this.buttons.get(e.id),reason=unavailable(e.id,this.app,g)||(!document.getElementById(e.target)?'Fitur belum tersedia.':'');b.setAttribute('aria-disabled',String(!!reason));b.querySelector('small').textContent=reason||e.description;}
     }
-    filter(){let count=0;for(const e of entries){const b=this.buttons.get(e.id);b.hidden=!matches(e,this.search.value);if(!b.hidden)count++;}for(const section of this.grid.children)section.hidden=![...section.querySelectorAll('button')].some(b=>!b.hidden);this.q('hp-empty').hidden=count!==0;this.message('');}
+    filter(){let count=0;for(const e of entries){const b=this.buttons.get(e.id);b.hidden=!visibleEntry(e,this.search.value);if(!b.hidden)count++;}for(const section of this.grid.children)section.hidden=![...section.querySelectorAll('button')].some(b=>!b.hidden);this.q('hp-empty').hidden=count!==0;this.message('');}
     launch(id){
       if(!this.dialog?.open)return false;const e=entries.find(v=>v.id===id);if(!e)return false;
       const reason=unavailable(id,this.app,this.g),target=document.getElementById(e.target);
@@ -104,5 +130,5 @@
       return true;
     }
   }
-  root.NgabragPhone=Object.freeze({Phone,entries,matches,unavailable,gameTime,percent});
+  root.NgabragPhone=Object.freeze({Phone,entries,matches,visibleEntry,unavailable,gameTime,percent,bindBagTabs});
 })(window);

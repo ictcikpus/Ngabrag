@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="multiplayer-fleet-20261214">
+  <meta name="ngabrag-release" content="simple-quick-hud-20261214">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -863,7 +863,7 @@
     <!-- Top Bar Container -->
     <div class="flex items-start justify-between gap-2 safe-hud-top">
       <!-- Top-Left: Radar Minimap + Player Status & Quick Feature Bar -->
-      <div class="flex flex-col gap-1.5 sm:gap-2 pointer-events-auto min-w-0 flex-1 max-w-[calc(100%-118px)] sm:max-w-none">
+      <div id="hud-primary" class="flex flex-col gap-1.5 sm:gap-2 pointer-events-auto min-w-0 flex-1">
         <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <!-- Minimap -->
           <div class="relative rounded-2xl overflow-hidden border-2 border-amber-400/50 shadow-lg bg-slate-950/90 shrink-0">
@@ -890,10 +890,24 @@
               <span id="hud-cash" class="font-black text-emerald-400 truncate" style="font-size:9.5px;line-height:1.1">Rp 300.000</span>
             </div>
           </div>
+
+        </div>
+
+        <!-- Always-visible quick actions, no nested menu. -->
+        <nav id="hud-quick-actions" aria-label="Akses cepat hero">
+          <button id="btn-hud-ransel" type="button" aria-label="Buka Ransel" title="Buka Ransel" class="glass-pill rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-300 flex items-center gap-1.5 shadow">
+            <span data-icon="backpack" data-icon-class="w-3.5 h-3.5"></span><span>Ransel</span>
+          </button>
+          <button id="btn-hud-jurus" type="button" aria-label="Buka Jurus" title="Buka Jurus" class="glass-pill rounded-xl px-2 py-1 text-[11px] font-extrabold text-cyan-200 flex items-center gap-1.5">
+            <span data-icon="bolt" data-icon-class="w-3.5 h-3.5"></span><span>Jurus</span>
+          </button>
+          <button id="btn-hud-customize" type="button" aria-label="Buka Kostum" title="Buka Kostum" class="glass-pill rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] font-extrabold text-purple-300 flex items-center gap-1.5 shadow">
+            <span data-icon="shirt" data-icon-class="w-3.5 h-3.5"></span><span>Kostum</span>
+          </button>
           <button id="btn-hud-menu" type="button" aria-controls="hud-features-panel" aria-expanded="false" title="Buka menu fitur" class="glass-pill shrink-0 flex items-center justify-center text-amber-300" style="width:1.9rem;height:1.9rem;border-radius:.65rem">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
           </button>
-        </div>
+        </nav>
 
         <div class="flex items-center gap-1.5">
           <button id="mp-badge" type="button" hidden class="self-start rounded-full border border-cyan-300/50 bg-slate-950/90 px-2 py-0.5 text-[9px] font-bold text-cyan-100"></button>
@@ -902,29 +916,23 @@
 
         <p id="hud-player-hint" hidden role="status" aria-live="polite" aria-atomic="true"><strong></strong><span></span></p>
 
-        <!-- Primary Feature Pills -->
+        <!-- Other controller targets are kept in the legacy row for the menu. -->
         <div id="hud-features-panel" class="hud-pill-row flex flex-wrap items-center gap-1">
           <button id="btn-hud-shop" type="button" class="glass-pill rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] font-extrabold text-amber-300 flex items-center gap-1.5 shadow">
             <span data-icon="store" data-icon-class="w-3.5 h-3.5"></span><span>TOKO</span>
           </button>
-          <button id="btn-hud-ransel" type="button" class="glass-pill rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-300 flex items-center gap-1.5 shadow">
-            <span data-icon="backpack" data-icon-class="w-3.5 h-3.5"></span><span>RANSEL</span>
-          </button>
+
           <button id="btn-hud-edu" type="button" class="glass-pill rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] font-extrabold text-sky-300 flex items-center gap-1.5 shadow">
             <span data-icon="graduation" data-icon-class="w-3.5 h-3.5"></span><span>EDUKASI</span>
           </button>
           <button id="btn-hud-minigames" type="button" class="glass-pill rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] font-extrabold text-rose-300 flex items-center gap-1.5 shadow">
             <span data-icon="trophy" data-icon-class="w-3.5 h-3.5"></span><span>LOMBA</span>
           </button>
-          <button id="btn-hud-customize" type="button" class="glass-pill rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] font-extrabold text-purple-300 flex items-center gap-1.5 shadow">
-            <span data-icon="shirt" data-icon-class="w-3.5 h-3.5"></span><span>KOSTUM</span>
-          </button>
+
           <button id="btn-hud-mp" type="button" class="glass-pill rounded-xl px-2 py-1.5 text-[11px] font-extrabold text-cyan-100 flex items-center gap-1.5">
             <span data-icon="radio" data-icon-class="w-4 h-4"></span><span>MULTIPLAYER</span>
           </button>
-          <button id="btn-hud-jurus" type="button" class="glass-pill rounded-xl px-2 py-1 text-[11px] font-extrabold text-cyan-200 flex items-center gap-1.5">
-            <span data-icon="bolt" data-icon-class="w-3.5 h-3.5"></span><span>JURUS</span>
-          </button>
+
           <button id="btn-hud-robot" type="button" class="glass-pill rounded-xl px-2 py-1 text-[11px] font-extrabold text-cyan-200 flex items-center gap-1.5" title="Transformasi Robot (T)" aria-pressed="false">
             <span data-icon="shield" data-icon-class="w-3.5 h-3.5"></span><span data-robot-label>ROBOT</span>
           </button>
@@ -934,6 +942,7 @@
       <!-- Top-Right: Camera, Time, Audio, Touch Toggle -->
       <div class="flex flex-col items-end gap-1.5 pointer-events-auto shrink-0">
         <div id="hud-tr-row" class="flex flex-wrap justify-end items-center gap-1 max-w-[120px] sm:max-w-[170px]">
+          <button id="btn-hud-more" type="button" aria-label="Pengaturan cepat" aria-expanded="false" title="Pengaturan: suara, layar penuh, getar, kontrol, cuaca" class="glass-pill w-8 h-8 rounded-xl flex items-center justify-center text-slate-200" style="display:none"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
           <button id="btn-hud-collapse" type="button" title="Ringkas / Tampilkan HUD" class="glass-pill w-8 h-8 rounded-xl flex items-center justify-center text-slate-200"><span id="hud-collapse-icon" data-icon="panelMin" data-icon-class="w-4 h-4"></span></button>
           <button id="btn-hud-pause" type="button" aria-label="Jeda permainan" aria-keyshortcuts="Escape P" title="Jeda (Esc / P)" class="glass-pill w-8 h-8 rounded-xl flex items-center justify-center text-amber-100">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg>
@@ -961,7 +970,6 @@
           </button>
         </div>
 
-        <button id="btn-hud-more" type="button" title="Pengaturan: suara, layar penuh, getar, kontrol, cuaca" class="glass-pill w-8 h-8 rounded-xl flex items-center justify-center text-slate-200" style="display:none"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
         <!-- Equipped Gear Indicator -->
         <button id="hud-gear-pill" type="button" title="Buka Ransel untuk Pasang/Lepas Item" class="glass-pill rounded-xl px-2 py-1 sm:px-2.5 text-[9px] sm:text-[10px] font-bold text-slate-200 flex items-center gap-1.5 hover:border-emerald-400/50 max-w-[130px] sm:max-w-[235px]">
           <span class="shrink-0 text-emerald-400" data-icon="backpack" data-icon-class="w-3.5 h-3.5"></span>
@@ -1243,13 +1251,15 @@
           <span data-icon="close" data-icon-class="w-4 h-4"></span>
         </button>
       </div>
+      <div id="jurus-options" class="grid gap-2"></div>
+      <details class="quick-guide"><summary>Panduan membuka jurus & latihan</summary>
       <p id="jurus-milestones" class="mb-3 text-xs text-slate-300"></p>
       <div class="mb-3 grid grid-cols-2 gap-2">
         <button id="guide-musala" type="button" class="rounded-xl border border-emerald-300/30 px-2 py-2 text-xs font-bold text-emerald-100">Tandai Musala</button>
         <button id="guide-hutan" type="button" class="rounded-xl border border-violet-300/30 px-2 py-2 text-xs font-bold text-violet-100">Tandai Gerbang Hutan</button>
       </div>
       <button id="guide-latihan" type="button" class="mb-3 w-full rounded-xl border border-cyan-300/30 px-2 py-2 text-left text-xs font-bold text-cyan-100">Latihan Jurus di Samsak</button>
-      <div id="jurus-options" class="grid gap-2"></div>
+      </details>
       <h3 class="mt-4 mb-1 text-xs font-black text-amber-100 flex items-center gap-2"><span data-icon="punch" data-icon-class="w-4 h-4"></span>Pilih Gaya Bertarung</h3>
       <p class="mb-2 text-[11px] text-slate-300">Gratis dan bisa diganti kapan saja. Setiap aliran memengaruhi tempo, jangkauan dan tenaga serangan.</p>
       <div id="jurus-combat-styles" class="grid grid-cols-2 gap-2" role="group" aria-label="Pilih gaya bertarung"></div>
@@ -1260,7 +1270,7 @@
       <p id="jurus-petir-info" class="mt-3 text-xs text-cyan-200"></p>
       <p id="jurus-flight-info" class="mt-2 text-xs text-sky-200"></p>
       <p id="jurus-sky-info" hidden class="mt-2 text-xs text-sky-100">Mode solo: cari pusaran di atas Alun-Alun. Naik hingga melewati cincin awan untuk bertemu Awanraga.</p>
-      <p class="mt-3 rounded-xl border border-cyan-500/25 bg-cyan-900/20 p-2 text-[11px] leading-relaxed text-cyan-100"><strong>Kontrol HP:</strong> TANGKIS (N) muncul dekat ancaman; hadap lawan dan tekan sebelum serangan tiba. Tekan PUKUL empat kali beruntun—pukulan terakhir otomatis menjadi jurus jika siap. Tahan GULING untuk jurus manual, JONGKOK untuk mode elemen, GAYA untuk terbang. PC: F / X / V / Y.</p>
+      <details class="quick-guide"><summary>Cara menggunakan jurus</summary><p class="mt-3 rounded-xl border border-cyan-500/25 bg-cyan-900/20 p-2 text-[11px] leading-relaxed text-cyan-100"><strong>Kontrol HP:</strong> TANGKIS (N) muncul dekat ancaman; hadap lawan dan tekan sebelum serangan tiba. Tekan PUKUL empat kali beruntun—pukulan terakhir otomatis menjadi jurus jika siap. Tahan GULING untuk jurus manual, JONGKOK untuk mode elemen, GAYA untuk terbang. PC: F / X / V / Y.</p></details>
     </div>
   </div>
 
@@ -1332,8 +1342,14 @@
         </button>
       </div>
 
+      <div id="ransel-tabs" role="tablist" aria-label="Kategori ransel">
+        <button type="button" id="ransel-tab-bekal" role="tab" aria-selected="true" aria-controls="ransel-panel-bekal" data-bag-tab="bekal">Bekal</button>
+        <button type="button" id="ransel-tab-senjata" role="tab" aria-selected="false" aria-controls="ransel-panel-senjata" tabindex="-1" data-bag-tab="senjata">Senjata</button>
+        <button type="button" id="ransel-tab-alat" role="tab" aria-selected="false" aria-controls="ransel-panel-alat" tabindex="-1" data-bag-tab="alat">Perlengkapan</button>
+      </div>
       <!-- Stored Items Grid -->
-      <div class="p-4 sm:p-5 overflow-y-auto custom-scroll flex-1 space-y-5">
+      <div id="ransel-scroll" class="p-4 sm:p-5 overflow-y-auto custom-scroll flex-1 space-y-5">
+        <div id="ransel-panel-bekal" role="tabpanel" aria-labelledby="ransel-tab-bekal" class="space-y-4">
         <section aria-label="Kebutuhan Hero" class="bg-slate-900/85 border border-white/10 rounded-2xl p-3">
           <h3 class="text-xs font-black text-white mb-2">KONDISI HERO</h3>
           <div class="grid grid-cols-3 gap-2" id="ransel-survival-status"></div>
@@ -1347,12 +1363,13 @@
           <div id="ransel-food-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
         </div>
 
-        <section aria-label="Senjata dan alat" class="bg-slate-900/85 border border-white/10 rounded-2xl p-3">
+        </div>
+        <section id="ransel-panel-senjata" role="tabpanel" aria-labelledby="ransel-tab-senjata" hidden aria-label="Senjata dan alat" class="bg-slate-900/85 border border-white/10 rounded-2xl p-3">
           <h3 class="text-xs font-black text-amber-300 mb-2">ARSENAL & ALAT BANTU</h3>
           <p class="text-[10px] text-slate-300 mb-2">Pilih senjata, tutup Ransel, lalu tekan F / tombol serang. Senjata baru dan kit bengkel khusus Solo; kapsul HP dapat digunakan dalam kedua mode.</p>
           <div id="ransel-arsenal-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
         </section>
-        <div>
+        <div id="ransel-panel-alat" role="tabpanel" aria-labelledby="ransel-tab-alat" hidden>
           <div class="text-xs font-black uppercase tracking-wider text-emerald-300 mb-2.5 flex items-center gap-1.5">
             <span data-icon="shield" data-icon-class="w-4 h-4"></span>
             <span>Perlengkapan & Pakaian Hero</span>
@@ -15158,7 +15175,7 @@
         // tombol pengaturan masuk panel "lainnya"
         let panel = document.getElementById('hud-more-panel');
         if (!panel) { panel = document.createElement('div'); panel.id = 'hud-more-panel'; tr.appendChild(panel); }
-        ['btn-hud-collapse', 'btn-hud-weather', 'btn-hud-cam-settings', 'btn-hud-audio', 'btn-hud-fs', 'btn-hud-vib', 'btn-hud-touch'].forEach(id => {
+        ['btn-hud-collapse', 'btn-hud-weather', 'btn-hud-time', 'btn-hud-cam', 'btn-hud-cam-settings', 'btn-hud-audio', 'btn-hud-fs', 'btn-hud-vib', 'btn-hud-touch'].forEach(id => {
           const b = document.getElementById(id); if (b && b.parentElement !== panel) panel.appendChild(b);
         });
         moreBtn.style.display = 'flex';
@@ -15185,7 +15202,7 @@
         row.addEventListener('click', e => {
           if (e.target.closest('button') && !e.target.closest('#btn-hud-stats')) setTimeout(closeAll, 0);
         });
-        document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.hud-pill-row, #hud-more-panel, #btn-hud-menu, #btn-hud-more')) closeAll(); });
+        document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.hud-pill-row, #hud-more-panel, #hud-quick-actions, #btn-hud-menu, #btn-hud-more')) closeAll(); });
         window.addEventListener('keydown', e => { if (e.code === 'Escape') closeAll(); });
         this.updateGearBadge();
       }
@@ -15200,8 +15217,15 @@
         const arsenalItem = window.NgabragArsenal?.selected(GameState);
         if (arsenalItem) items.unshift(arsenalItem.name + (arsenalItem.id === 'ars_bomb' ? ` (${window.NgabragArsenal.count(GameState, 'ars_bomb')})` : ['ars_pulse','ars_plasma'].includes(arsenalItem.id) ? ` (${window.NgabragArsenal.count(GameState, 'ars_cell')} sel)` : ''));
         const el = document.getElementById('hud-gear-text');
-        if (el) el.textContent = items.length ? items.join(' • ') : 'Tangan Kosong';
-        document.getElementById('hud-gear-pill')?.classList.toggle('empty', !items.length);
+        if (el) {
+          const shortName = arsenalItem && ({ars_pulse:'Pulse',ars_plasma:'Plasma',ars_blade:'Pedang',ars_bomb:'Bom'})[arsenalItem.id];
+          const count = arsenalItem?.id === 'ars_bomb' ? window.NgabragArsenal.count(GameState, 'ars_bomb') : ['ars_pulse','ars_plasma'].includes(arsenalItem?.id) ? window.NgabragArsenal.count(GameState, 'ars_cell') : null;
+          el.textContent = arsenalItem ? `${shortName || arsenalItem.name}${count === null ? '' : ' · ' + count}` : (items.join(' • ') || 'Tangan Kosong');
+        }
+        const gear = document.getElementById('hud-gear-pill');
+        gear?.classList.toggle('empty', !items.length);
+        gear?.classList.toggle('arsenal-active', !!arsenalItem);
+        gear?.setAttribute('aria-label', `Buka Ransel. ${items.join(', ') || 'Tangan Kosong'}`);
       }
 
       _updateProximityAndPickups() {

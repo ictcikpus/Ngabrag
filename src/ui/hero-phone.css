@@ -39,3 +39,47 @@ body.hero-phone-ready #btn-hud-menu { display:flex!important; width:44px!importa
 @media (max-width:380px){ #hero-phone .hp-header,#hero-phone .hp-scroll,#hero-phone .hp-footer { padding-left:10px;padding-right:10px; } #hero-phone .hp-app { gap:7px;padding:8px; } #hero-phone .hp-icon { width:29px;height:29px; } #hero-phone .hp-svg { width:18px;height:18px; } #hero-phone .hp-app strong { font-size:13px; } }
 @media (orientation:landscape) and (max-height:520px){ #hero-phone { width:min(760px,calc(100% - max(32px, env(safe-area-inset-left) + env(safe-area-inset-right) + 16px))); border-radius:14px; } #hero-phone .hp-header { padding:6px 14px; } #hero-phone h2 { font-size:19px; } #hero-phone .hp-scroll { padding:8px 14px; } #hero-phone .hp-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } #hero-phone .hp-footer { padding:5px 14px; } }
 @media (max-width:300px){ #hero-phone .hp-grid { grid-template-columns:minmax(0,1fr); } }
+
+/* Simple HUD: primary actions are visible in both normal and compact mode. */
+body.hero-phone-ready #hud-primary { max-width:none; }
+#hud-quick-actions { display:grid; grid-template-columns:repeat(4,minmax(44px,1fr)); width:min(100%,248px); gap:4px; align-items:stretch; pointer-events:auto; }
+body.hero-phone-ready #hud-root #hud-quick-actions > button { display:flex!important; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:100%!important; height:44px!important; min-width:44px; min-height:44px; padding:3px 2px!important; border-radius:9px!important; box-shadow:none; color:#e5edf6; font:600 11px/1.1 system-ui,sans-serif; touch-action:manipulation; }
+#hud-quick-actions > button > span { display:block; }
+#hud-quick-actions > button svg { display:block; width:17px; height:17px; }
+#hud-quick-actions > button:focus-visible, #ransel-tabs button:focus-visible { outline:2px solid #91e4ca; outline-offset:2px; }
+body.hero-phone-ready #hud-root #btn-hud-more, body.hero-phone-ready #hud-root #btn-hud-pause { width:44px!important; height:44px!important; border-radius:10px!important; }
+body.hero-phone-ready #hud-root #hud-more-panel { top:48px; grid-template-columns:repeat(3,44px); }
+body.hero-phone-ready #hud-root #hud-more-panel .glass-pill { width:44px!important; height:44px!important; border-radius:9px!important; justify-content:center; }
+body.hero-phone-ready #hud-root #hud-gear-pill:not(.arsenal-active) { display:none!important; }
+/* The launcher shows secondary features by default. Search still finds all apps. */
+#hero-phone .hp-header { padding:10px 14px 8px; }
+#hero-phone h2 { font-size:21px; }
+#hero-phone .hp-summary { padding:8px 10px; gap:4px 10px; }
+#hero-phone .hp-summary strong { font-size:15px; }
+#hero-phone .hp-status-toggle { min-height:36px; grid-column:1/-1; }
+#hero-phone .hp-search-label { margin:10px 0 4px; font-size:12px; }
+#hero-phone .hp-app { min-height:44px; padding:7px 9px; gap:8px; border-radius:9px; }
+#hero-phone .hp-app strong { font-size:13px; }
+#hero-phone .hp-app:not([aria-disabled="true"]) small { display:none; }
+#hero-phone .hp-icon { width:25px; height:25px; background:transparent; }
+#hero-phone .hp-svg { width:19px;height:19px; }
+#hero-phone .hp-group h3 { margin:10px 0 5px; font-size:12px; }
+#hero-phone .hp-footer { padding:6px 14px; }
+/* Inventory tabs keep content short, with all original items and actions. */
+#ransel-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); flex-shrink:0; gap:4px; padding:6px 12px; border-bottom:1px solid #ffffff1f; background:#0f172a; }
+#ransel-tabs button { min-height:44px; border:1px solid transparent; border-radius:8px; color:#bac7d6; font:600 12px/1.2 system-ui,sans-serif; padding:6px 3px; touch-action:manipulation; }
+#ransel-tabs button[aria-selected="true"] { color:#d1fae5; background:#163c36; border-color:#388879; }
+#ransel-scroll { min-height:0; overflow:auto; overscroll-behavior:contain; }
+#ransel-scroll [role="tabpanel"][hidden] { display:none!important; }
+#modal-ransel > .glass-panel, #modal-customize > .glass-panel { max-height:min(92dvh,calc(100dvh - 16px)); }
+#modal-ransel > .glass-panel > :not(#ransel-scroll), #modal-customize > .glass-panel > :first-child, #modal-customize > .glass-panel > :last-child { flex-shrink:0; }
+#modal-customize > .glass-panel > .overflow-y-auto { min-height:0; overscroll-behavior:contain; }
+#btn-close-ransel,#btn-close-customize,#btn-close-jurus,#btn-ransel-open-shop,#btn-save-customize { min-height:44px; min-width:44px; }
+#modal-jurus .quick-guide { border:1px solid #ffffff20; border-radius:10px; padding:6px 10px; margin-top:10px; }
+#modal-jurus .quick-guide summary { min-height:36px; display:list-item; cursor:pointer; padding:8px 0; color:#cbd5e1; font-size:12px; font-weight:600; }
+@media (max-width:360px){ #hud-quick-actions { gap:3px; } body.hero-phone-ready #hud-root #hud-quick-actions > button { font-size:10px; } #ransel-tabs { padding:5px 7px; } #modal-ransel > .glass-panel > :first-child { padding:8px 10px; } }
+@media (orientation:landscape) and (max-height:520px){ #hero-phone .hp-header { padding:5px 14px; } #hero-phone .hp-summary { padding:5px 8px; } #modal-ransel > .glass-panel > :first-child,#modal-ransel > .glass-panel > :nth-child(2),#modal-customize > .glass-panel > :first-child,#modal-customize > .glass-panel > :last-child { padding:5px 10px; } #modal-ransel > .glass-panel > :first-child p { display:none; } #ransel-tabs { padding:3px 8px; } #ransel-scroll { padding:8px 10px; } }
+/* The right rail must not steal space from the four quick actions. */
+body.hero-phone-ready #hud-primary + div { width:92px; flex:0 0 92px; }
+body.hero-phone-ready #hud-root #hud-gear-pill { max-width:92px!important; }
+@media (max-width:420px){ body.hero-phone-ready #hud-root #hud-jurus-actions { max-width:92px; } }
