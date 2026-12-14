@@ -224,7 +224,7 @@
             return d > 0.08 && d <= move.reach && (dx * fwd.x + dz * fwd.z) / d >= move.cone;
           })
           : [citizens.findInCone(this.pos, fwd, move.reach, move.cone)].filter(Boolean);
-        if (!targets.length) { this.life?.tryHitBag(this, move.combo, move); return; }
+        if (!targets.length) { if (window.ngabragApp?.physics?.technique(this, fwd, move.reach, damage)) return; this.life?.tryHitBag(this, move.combo, move); return; }
         const dmg = Math.round((GameState.equipped.gloves ? 28 : 18) * GameStats.dmgMult() * move.damage * this.power.damageFactor);
         for (const target of targets) {
           const dir = move.splash ? target.pos.clone().sub(this.pos).setY(0).normalize() : fwd;

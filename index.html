@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="equipment-arsenal-20261212">
+  <meta name="ngabrag-release" content="advanced-physics-20261212">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -26,6 +26,7 @@
   <script src="./src/world/living-city.js"></script>
   <script src="./src/world/pedestrian-navigation.js"></script>
   <script src="./src/world/solid-collision.js"></script>
+  <script src="./src/world/advanced-physics.js"></script>
   <script src="./src/ui/full-world-map.js"></script>
   <script src="./src/world/smart-society.js"></script>
   <script src="./src/world/survival-life.js"></script>
@@ -3721,7 +3722,7 @@
         let bestD = maxDist;
         for (let i = 0; i < this.list.length; i++) {
           const v = this.list[i];
-          if (v.disabled || !v.mesh.visible || (v.traffic && !v.trafficTaken && Math.abs(v.speed) > 2.8 && !window.ngabragApp?.multiplayer?.remoteVehicle(v))) continue;
+          if (v.disabled || v.physicsBusy || !v.mesh.visible || (v.traffic && !v.trafficTaken && Math.abs(v.speed) > 2.8 && !window.ngabragApp?.multiplayer?.remoteVehicle(v))) continue;
           const d = pos.distanceTo(v.pos);
           if (d < bestD) {
             bestD = d;
@@ -3826,7 +3827,10 @@
           v.conditionWarned = true;
           showToast(v.type === 'horse' ? 'Kuda mulai panik! Segera cari tempat aman.' : `${v.name} rusak berat! Segera berhenti.`, 'alert');
         }
-        if (v.integrity > 0) return;
+        if (v.integrity > 0) {
+          if (attacker?.name === 'Hero' && amount >= 45 && app?.hero) this.physics?.impact(v, app.hero.pos, amount * .33);
+          return;
+        }
         v.disabled = true;
         if (v.type === 'horse') v.recoveryTimer = 22;
         v.speed = 0;
@@ -3840,6 +3844,10 @@
           app.citizens.forceHeroOut(v, attacker, true);
         }
         const exploded = this._explodeVehicle(v);
+        if (exploded) {
+          this.physics?.detach(v);
+          if (attacker?.name === 'Hero' && app?.hero) this.physics?.impact(v, app.hero.pos, amount * .33, true);
+        }
         if (!exploded && app && v.type !== 'horse' && !/Grakhor|Gelombang/i.test(attacker?.name || '')) {
           app.sound.playDestruction(false, v.pos.distanceTo(app.hero.pos));
         }
@@ -3848,6 +3856,7 @@
 
       update(dt, input, citizens) {
         this._updateCrash(dt);
+        this.physics?.update(dt);
         if (this.driftSoundCooldown > 0) this.driftSoundCooldown -= dt;
 
         for (let i = 0; i < this.list.length; i++) {
@@ -3868,6 +3877,7 @@
             }
             v.smokeCooldown = 0.65;
           }
+          if (this.physics?.held?.v === v || this.physics?.step(v, dt)) continue;
           if (v.traffic) {
             if (remoteDriver || controlled) { v.trafficTaken = true; v.mesh.visible = true; }
             if (v.driverExitPending && !controlled) {
@@ -3986,8 +3996,10 @@
                 if (other && !other.disabled && (other.impactCooldown || 0) <= 0 && !app?.multiplayer?.remoteVehicle(other)) {
                   this.damageVehicle(other, solids.impactDamage(impact*.91,other.maxIntegrity));
                   other.impactCooldown = .65; other.speed *= .2;
+                  this.physics?.impact(other, v.pos, impact);
                 }
               }
+              if (v.disabled) this.physics?.impact(v, other?.pos || v.pos.clone().add(new THREE.Vector3(Math.sin(v.yaw),0,Math.cos(v.yaw))), impact);
               v.contactHold = 0.38;
               v.speed = v.disabled ? 0 : v.speed * -0.35;
               this.sound.playBump();
@@ -4015,6 +4027,7 @@
           v.pos.y += (targetGroundY - v.pos.y) * Math.min(1, dt * 18);
 
           v.mesh.position.copy(v.pos);
+          v.mesh.position.y += Math.abs(Math.sin(v.wreckRoll || 0)) * .85;
           v.mesh.rotation.y = v.yaw;
 
           // Spin wheels
@@ -12334,6 +12347,7 @@
           v.integrity = v.maxIntegrity;
           v.disabled = false;
           v.exploded = false;
+          this.app.vehicles.physics?.repair(v);
           if(v.doorPivot) v.doorPivot.rotation.y=0;
           v.conditionWarned = false;
           v.mesh.rotation.z = 0;
@@ -14292,6 +14306,7 @@
         this.recovery = new HospitalRecovery(this);
         this.sky = new window.NgabragAerialEncounter(this, THREE, GameState, showToast, LifePoses);
         this.throwables = new window.NgabragThrowables(this, THREE, GameState, showToast);
+        this.physics = this.vehicles.physics = new window.NgabragAdvancedPhysics.Physics(this, THREE, GameState, showToast);
         this.arsenal = new window.NgabragArsenal.Arsenal(this, THREE, GameState, showToast);
         this.hero.sky = this.sky;
         this.playerHints = new window.NgabragPlayerHints(this, GameState, document.getElementById('hud-player-hint'));
@@ -14312,7 +14327,7 @@
           },
           onAttack: () => {
             if (this.learningArena?.active) { this.learningArena.interact(); return; }
-            if (this.sky.carrying) return;
+            if (this.sky.carrying || this.physics?.held) return;
             if (this.life.busy) { this.life.pressAction('attack'); return; }
             if (this.arsenal?.attack()) return;
             if (!GameState.equipped.blaster && this.hero.attackCombo === 3 &&
@@ -14325,11 +14340,11 @@
           onGuard: () => { if (!this.learningArena?.active && !this.recovery.active && !this.forest.chapterScene) this.hero.triggerGuard(); },
           canThrow: () => this.throwables.canHandle(),
           onThrow: () => this.throwables.act(),
-          onTechnique: () => { if (!this.learningArena?.active) this.power.useTechnique(); },
+          onTechnique: () => { if (!this.learningArena?.active && !this.physics?.held) this.power.useTechnique(); },
           onSurge: () => { if (!this.learningArena?.active) this.power.activateSurge(); },
-          onFlight: () => { if (!this.learningArena?.active) this.power.toggleFlight(); },
+          onFlight: () => { if (!this.learningArena?.active && !this.physics?.held) this.power.toggleFlight(); },
           isFlying: () => this.power.flying,
-          onRoll: () => { if (this.learningArena?.active) return; if (this.power.flying) return; if (this.life.busy) { this.life.pressAction('roll'); return; } this.hero.triggerRoll(this.input, this.camCtrl.yaw); },
+          onRoll: () => { if (this.learningArena?.active || this.physics?.held) return; if (this.power.flying) return; if (this.life.busy) { this.life.pressAction('roll'); return; } this.hero.triggerRoll(this.input, this.camCtrl.yaw); },
           onCrouch: () => { if (this.learningArena?.active) return; if (this.power.flying) { this.power.adjustFlight(-5); return; } if (this.life.busy) { this.life.pressAction('crouch'); return; } this.hero.toggleCrouch(); },
           gymActivity: () => this.life.gymActivity,
           onChat: () => this.multiplayer?.chat.open(true),
@@ -14882,7 +14897,7 @@
       }
 
       async boardVehicle(vehicle) {
-        if (!vehicle || vehicle.disabled || vehicle.mesh?.visible === false || this._vehicleClaiming || GameState.inVehicle ||
+        if (!vehicle || vehicle.disabled || vehicle.physicsBusy || this.physics?.held || vehicle.mesh?.visible === false || this._vehicleClaiming || GameState.inVehicle ||
             GameState.vehicleTransition || GameState.roomTransition || this.hero.pos.distanceTo(vehicle.pos) > 4.5) return;
         if (vehicle.traffic && !vehicle.trafficTaken && Math.abs(vehicle.speed) > 2.8 && !this.multiplayer?.remoteVehicle(vehicle)) {
           showToast('Tunggu mobil melambat atau berhenti.', 'car'); return;
@@ -14900,7 +14915,7 @@
           this.playerHints.noteObstacle('ride-unavailable', 0.25);
           return;
         }
-        if (vehicle.disabled || vehicle.mesh?.visible === false || GameState.inVehicle || GameState.vehicleTransition ||
+        if (vehicle.disabled || vehicle.physicsBusy || this.physics?.held || vehicle.mesh?.visible === false || GameState.inVehicle || GameState.vehicleTransition ||
             this.power?.flying || this.life?.busy || GameState.roomTransition || this.manualPause || this.hero.pos.distanceTo(vehicle.pos) > 4.5) {
           this.multiplayer?.releaseVehicle(vehicle, seat);
           return;
@@ -15268,6 +15283,7 @@
         this.vehicles.update(dt, this.input, this.citizens);
         this.hero.update(dt, this.input, this.camCtrl.yaw, this.citizens);
         this.hero.applyPvpReaction(dt);
+        this.physics?.pose();
         this.robot.update(dt);
         this.power.update(dt);
         this.sky.update(dt);

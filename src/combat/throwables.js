@@ -50,7 +50,7 @@
       return this.objects.find(item => item.phase === 'ready' && item.spot.distanceToSquared(pos) < 2.05 ** 2);
     }
 
-    canHandle() { return this._canUse() && Boolean(this.held || this._nearby()); }
+    canHandle() { return this._canUse() && Boolean(this.held || this._nearby() || this.app.physics?.canHandle()); }
 
     act() {
       if (!this._canUse() || this.cooldown > 0) return false;
@@ -58,8 +58,9 @@
         this._launch();
         return true;
       }
+      if (this.app.physics?.held) return this.app.physics.act();
       const item = this._nearby();
-      if (!item) return false;
+      if (!item) return this.app.physics?.act() || false;
       this.held = item;
       item.phase = 'held';
       this.cooldown = 0.25;
@@ -152,6 +153,9 @@
         }
       }
       if (!this.hint) return;
+      const physics = this.app.physics;
+      const vehicle = this._canUse() && (physics?.held?.v || (!this.held && !this._nearby() && physics?.nearby()));
+      if (vehicle) { this.hint.hidden = false; this.hint.textContent = `${physics.held ? 'Lempar' : 'Angkat'} mobil · ${this.state.touchUIEnabled ? 'tahan PUKUL' : 'J'}`; return; }
       const item = this._canUse() && (this.held || this._nearby());
       this.hint.hidden = !item;
       if (!item) return;
