@@ -4,12 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="intelligent-society-20261214">
+  <meta name="ngabrag-release" content="hero-phone-20261214">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
   <link rel="stylesheet" href="./reading.css">
   <link rel="stylesheet" href="./learning-arena.css">
+  <link rel="stylesheet" href="./src/ui/hero-phone.css">
   <meta name="apple-mobile-web-app-title" content="NGABRAG">
   <script defer src="./pwa.js"></script>
   <title>NGABRAG — Bekasi & Karawang Bekasi–Karawang 3D Open World</title>
@@ -29,6 +30,7 @@
   <script src="./src/world/advanced-physics.js"></script>
   <script src="./src/world/living-traffic.js"></script>
   <script src="./src/ui/full-world-map.js"></script>
+  <script src="./src/ui/hero-phone.js"></script>
   <script src="./src/world/smart-society.js"></script>
   <script src="./src/world/survival-life.js"></script>
   <script src="./src/world/world-crisis.js"></script>
@@ -14415,6 +14417,7 @@
         this._bindPause();
         this.currentMapFocus = () => GameState.inVehicle && GameState.activeVehicle ? GameState.activeVehicle.pos : this.hero.pos;
         this.fullMap = new window.NgabragFullMap.FullMap(this, GameState);
+        this.phone = new window.NgabragPhone.Phone(this, GameState, GameIcons, showToast);
         this._syncTouchVisibility();
         this.updateGearBadge();
         this.updateHUD();

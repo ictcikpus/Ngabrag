@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'intelligent-society-20261214';
+const release = 'hero-phone-20261214';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -36,6 +36,8 @@ const essentials = [
   './src/world/advanced-physics.js',
   './src/world/living-traffic.js',
   './src/ui/full-world-map.js',
+  './src/ui/hero-phone.js',
+  './src/ui/hero-phone.css',
   './src/world/smart-society.js',
   './src/world/survival-life.js',
   './src/world/world-crisis.js',
