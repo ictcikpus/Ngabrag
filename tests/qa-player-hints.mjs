@@ -31,7 +31,7 @@ player.hints.update(5500);
 assert.match(player.action.textContent, /I · Ransel · Gunakan obat/);
 player.state.touchUIEnabled = true;
 player.hints.update(5800);
-assert.match(player.action.textContent, /Menu › Ransel/);
+assert.match(player.action.textContent, /Ransel/);
 player.hints.update(11100);
 assert.equal(player.view.hidden, true, 'instructions disappear after their reading time');
 player.hints.update(11700);

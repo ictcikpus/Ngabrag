@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="simple-quick-hud-20261214">
+  <meta name="ngabrag-release" content="edge-popup-20261214">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -46,6 +46,8 @@
   <script src="./src/combat/aerial-encounter.js"></script>
   <script src="./src/combat/throwables.js"></script>
   <script src="./src/ui/player-hints.js"></script>
+  <script src="./src/ui/edge-popups.js"></script>
+  <link rel="stylesheet" href="./src/ui/edge-popups.css">
   <script src="./learning-arena.js"></script>
   <script defer src="./reading.js"></script>
   <style>
@@ -840,18 +842,13 @@
       <div style="margin-top:9px;height:5px;border-radius:10px;background:#21404a;overflow:hidden"><div id="recovery-fill" style="height:100%;background:#6ee7b7"></div></div>
     </div>
   </section>
-  <dialog id="society-dialog" aria-labelledby="society-name" style="width:min(420px,92vw);max-height:85dvh;overflow:auto;background:#101d2b;color:#f1f5f9;border:1px solid #41556b;border-radius:16px;padding:18px;box-sizing:border-box;margin:auto">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><strong id="society-name" style="font-size:19px"></strong><button id="society-close" type="button" class="glass-pill px-3 py-2" aria-label="Tutup percakapan">Tutup ×</button></div>
-    <p id="society-status" style="font-size:12px;color:#a7c9bd;margin:6px 0 12px"></p>
-    <p id="society-line" aria-live="polite" style="background:#213246;border-radius:10px;padding:12px;min-height:55px;margin-bottom:12px"></p>
-    <div style="display:grid;gap:7px">
-      <button id="society-greet" type="button" class="glass-pill px-3 py-2 text-left">Sapa warga</button>
-      <button id="society-work" type="button" class="glass-pill px-3 py-2 text-left">Ada pekerjaan?</button>
-      <button id="society-area" type="button" class="glass-pill px-3 py-2 text-left">Tanya lokasi</button>
-      <button id="society-news" type="button" class="glass-pill px-3 py-2 text-left">Bagaimana kabar kota?</button>
-      <button id="society-missions" type="button" class="glass-pill px-3 py-2 text-left text-emerald-300">Buka Papan Misi</button>
-    </div>
-  </dialog>
+  <aside id="society-dialog" hidden aria-labelledby="society-name" role="region">
+    <header><div><strong id="society-name"></strong><small id="society-status"></small></div><button id="society-close" type="button" aria-label="Tutup percakapan">×</button></header>
+    <p id="society-line" aria-live="polite"></p>
+    <select id="society-choice" aria-label="Pilih jawaban percakapan">
+      <option value="">Balas…</option><option id="society-greet" value="greet">Sapa warga</option><option value="work">Ada pekerjaan?</option><option value="area">Tanya lokasi</option><option value="news">Kabar kota?</option><option value="missions">Buka Papan Misi</option>
+    </select>
+  </aside>
   <dialog id="full-map-dialog" aria-labelledby="full-map-title">
     <header class="full-map-bar"><h2 id="full-map-title">PETA DUNIA NGABRAG</h2><div class="full-map-bar"><select id="full-map-area" aria-label="Wilayah peta"></select><button type="button" id="btn-full-map-close">Tutup peta ×</button></div></header>
     <div class="full-map-tools"><select id="full-map-filter" aria-label="Filter peta"><option value="all">Semua</option><option value="places">Lokasi</option><option value="mission">Misi</option><option value="peer">Pemain</option></select><select id="full-map-location" aria-label="Cari lokasi"></select><button id="full-map-minus" type="button" aria-label="Perkecil">−</button><span id="full-map-zoom">100%</span><button id="full-map-plus" type="button" aria-label="Perbesar">+</button><button id="full-map-reset" type="button">Reset</button></div>
@@ -985,7 +982,7 @@
     </div>
 
     <!-- Notifikasi ringkas di sisi layar, tidak menutupi hero. -->
-    <div id="toast-banner" class="hidden fixed top-28 sm:top-24 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-full px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-sm font-extrabold text-amber-300 border border-amber-400/40 max-w-[92vw] shadow-xl flex items-center gap-2">
+    <div id="toast-banner" role="status" aria-live="polite" class="hidden fixed z-30 glass-panel rounded-full px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-sm font-extrabold text-amber-300 border border-amber-400/40 max-w-[92vw] shadow-xl flex items-center gap-2">
       <span id="toast-icon" class="shrink-0 text-amber-400"></span>
       <span id="toast-text" class="truncate"></span>
     </div>
@@ -1598,7 +1595,7 @@
     let lastToastTime = 0;
     function showToast(msg, iconName = 'bolt') {
       const now = performance.now();
-      if (msg === lastToastText && now - lastToastTime < 1500) return;
+      if (msg === lastToastText && now - lastToastTime < 4500) return;
       lastToastText = msg;
       lastToastTime = now;
       const banner = document.getElementById('toast-banner');
@@ -1608,10 +1605,15 @@
       if (iconEl) iconEl.innerHTML = GameIcons.svg(iconName, 'w-4 h-4');
       textEl.textContent = msg;
       banner.classList.remove('hidden');
+      window.NgabragEdgePopups?.layout();
       clearTimeout(toastTimeout);
-      toastTimeout = setTimeout(() => {
+      const duration=iconName === 'alert' ? 3400 : 2500;
+      const deadline=now+8000;
+      const dismiss=()=>{
+        if(banner.style.visibility==='hidden' && performance.now()<deadline){toastTimeout=setTimeout(dismiss,600);return;}
         banner.classList.add('hidden');
-      }, iconName === 'alert' ? 3100 : 2100);
+      };
+      toastTimeout=setTimeout(dismiss,duration);
     }
 
     // ==========================================================================
@@ -5575,6 +5577,7 @@
         window.addEventListener('keydown', (e) => {
           if (e.repeat || e.isComposing || e.target?.closest?.('input, textarea, select, [contenteditable], #mp-chat-panel')) return;
           const code = e.code;
+          if (e.target?.closest?.('#society-dialog') && ['Space','Enter'].includes(code)) return;
           const firstPress = !this.keys[code];
           this.keys[code] = true;
 
@@ -9744,7 +9747,7 @@
           const tex = new THREE.CanvasTexture(cv);
           const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
           const sp = new THREE.Sprite(mat);
-          sp.scale.set(3.0, 1.0, 1);
+          sp.scale.set(2.1, 0.7, 1);
           sp.renderOrder = 30;
           sp.visible = false;
           this.scene.add(sp);
@@ -9786,7 +9789,7 @@
         b.tex.needsUpdate = true;
         b.t = dur;
         b.dur = dur;
-        b.sp.visible = true;
+        b.sp.visible = false; // visibility is selected centrally: one nearby speaker at most
         return b;
       }
 
@@ -10021,7 +10024,14 @@
           }
         }
 
-        // bubbles
+        // A single nearby speaker; no wall of overlapping ambient bubbles.
+        let speaker = null, speakerDistance = 9;
+        for (const c of this.bubbleList) {
+          if (!c.bubble || c.bubble.t <= dt || c.atHome || c.offShift || c.grakhorCaptured || c.rig.root.visible === false) continue;
+          const d = Math.hypot(hero.pos.x - c.pos.x, hero.pos.z - c.pos.z);
+          if (Math.abs(hero.pos.y-c.pos.y)<2.5 && d < speakerDistance) { speaker=c; speakerDistance=d; }
+        }
+        if (this.app.society?.activeConversation || GameState.inVehicle || this.app.power?.flying) speaker=null;
         for (let i = 0; i < this.bubbleList.length; i++) {
           const c = this.bubbleList[i];
           const b = c.bubble;
@@ -10032,8 +10042,8 @@
             b.sp.position.set(c.pos.x, c.pos.y + hY + 0.62, c.pos.z);
             const d = Math.hypot(hero.pos.x - c.pos.x, hero.pos.z - c.pos.z);
             const pop = Math.min(1, (b.dur - b.t) * 7);
-            b.sp.visible = !c.atHome && !c.offShift && !c.grakhorCaptured && b.t > 0 && d < 26;
-            b.sp.scale.set(3.0 * pop, 1.0 * pop, 1);
+            b.sp.visible = c === speaker && b.t > 0;
+            b.sp.scale.set(2.1 * pop, 0.7 * pop, 1);
             if (b.t <= 0) b.sp.visible = false;
           }
         }
@@ -14647,6 +14657,7 @@
         });
         window.addEventListener('keydown', event => {
           if (event.repeat || !['Escape', 'KeyP'].includes(event.code)) return;
+          if (event.code === 'Escape' && this.society?.activeConversation) { event.preventDefault(); this.society.closeConversation(); return; }
           if (event.code === 'KeyP' && event.target?.matches?.('input, textarea, select, [contenteditable="true"]')) return;
           if (dialog.open || (GameState.started && !GameState.paused && !document.querySelector('dialog[open]'))) {
             event.preventDefault();
@@ -15338,7 +15349,7 @@
             }
             if (promptText.textContent !== label) promptText.textContent = label;
           };
-          if (GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition || this.life?.busy ||
+          if (this.society?.activeConversation || GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition || this.life?.busy ||
               this.power.flying || this.multiplayer?.chat?.panel?.hidden === false) {
             promptEl.classList.add('hidden');
           } else if (this.multiplayer?.alliance?.prompt()) {
@@ -15560,6 +15571,8 @@
         this.sound.setDucked(!GameState.audioEnabled || this.manualPause ||
           (GameState.paused && !this.recovery.active) || !GameState.started);
         this.playerHints.update(now);
+        this.society?.updateConversation(now);
+        if (now >= (this.nextEdgeLayout || 0)) { this.nextEdgeLayout = now + 150; window.NgabragEdgePopups?.layout(); }
         this.arsenal?.cancelInvalidEffects();
         if (this.manualPause) {
           this.multiplayer?.update(dt, now);

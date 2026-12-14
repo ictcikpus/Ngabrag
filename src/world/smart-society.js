@@ -104,29 +104,48 @@
       if(actors[0]) this.app.life?.say(actors[0],'Awas! Menjauh dari bahaya!',2.5);
       return actors.length;
     }
+    closeConversation() {
+      if (!this.activeConversation) return false;
+      const popup=this.activeConversation.popup;
+      popup.hidden=true;
+      this.activeConversation=null;
+      return true;
+    }
+    conversationValid(c) {
+      return this.state.started !== false && this.canTalk(c) && !(c.flee>0) && !this.state.paused && !this.app.manualPause && !this.app.missions?.stars && !this.app.recovery?.active && !this.app.forest?.chapterScene && !this.app.learningArena?.active && !this.app.sky?.carrying && !(this.app.hero?.attackTimer>0) && !(this.app.hero?.rollTimer>0) && !(this.runtimeFor(c).alarmUntil>this.elapsed) && !this.app.multiplayer?.chat?.panel?.matches?.(':not([hidden])') && !document.querySelector('dialog[open]');
+    }
+    updateConversation(now = performance.now()) {
+      const active=this.activeConversation;
+      if (active && (!this.conversationValid(active.c) || now>=active.until)) this.closeConversation();
+    }
     openConversation(c) {
-      if(!c?.societyId || !this.canTalk(c) || this.state.paused || this.app.manualPause || this.app.missions?.stars>0 || this.app.recovery?.active || this.app.forest?.chapterScene || this.runtimeFor(c).alarmUntil>this.elapsed) return false;
-      if(typeof document==='undefined' || document.querySelector('dialog[open]')) return false;
-      const dialog=document.getElementById('society-dialog');
-      if(!dialog || typeof dialog.showModal!=='function') return false;
+      if(typeof document==='undefined' || !c?.societyId || !this.conversationValid(c)) return false;
+      if(this.activeConversation?.c===c) { this.closeConversation(); return true; }
+      this.closeConversation();
+      const popup=document.getElementById('society-dialog');
+      if(!popup) return false;
       const by=id=>document.getElementById(id);
-      const text=by('society-line');
-      const refresh=()=>{by('society-name').textContent=c.name;by('society-status').textContent=`${role(c)} · ${personality(c)} · ${this.mood(c)} · ${this.status(c)}`;by('society-greet').textContent=this.trust(c)<0?'Minta maaf':'Sapa warga';};
+      const text=by('society-line'), choices=by('society-choice');
+      const refresh=()=>{by('society-name').textContent=c.name;by('society-status').textContent=`${role(c)} · ${this.mood(c)} · ${this.status(c)}`;by('society-greet').textContent=this.trust(c)<0?'Minta maaf':'Sapa warga';};
       refresh();text.textContent=this.trust(c)<0?'Saya masih butuh waktu.':'Ada yang bisa saya bantu?';
-      for(const choice of ['work','area','news']) by('society-'+choice).onclick=()=>{text.textContent=this.conversation(c,choice)||'Percakapan tidak tersedia.';};
-      by('society-greet').onclick=()=>{
-        const result=this.greet(c);
-        if(!result || result.blocked){text.textContent='Beri saya waktu sebentar.';return;}
-        text.textContent=result.line;refresh();
-        if(result.changed) this.app.progress?.save();
+      choices.value='';
+      this.activeConversation={c,popup,until:performance.now()+18000};
+      choices.onchange=()=>{
+        const choice=choices.value; choices.value=''; choices.blur?.();
+        if(!this.activeConversation || this.activeConversation.c!==c || !this.conversationValid(c)) {this.closeConversation();return;}
+        this.activeConversation.until=performance.now()+18000;
+        if(choice==='missions'){this.closeConversation();this.app.missions?.openBoard();return;}
+        if(choice==='greet'){
+          const result=this.greet(c);
+          if(!result || result.blocked){text.textContent='Beri saya waktu sebentar.';return;}
+          text.textContent=result.line;refresh();
+          if(result.changed) this.app.progress?.save();
+        } else if(['work','area','news'].includes(choice)) text.textContent=this.conversation(c,choice)||'Percakapan tidak tersedia.';
+        root.NgabragEdgePopups?.layout();
       };
-      by('society-close').onclick=()=>dialog.close();
-      const close=()=>{this.state.paused=false;this.app.input?.resetMovement();this.app.lastTime=performance.now();};
-      dialog.onclose=()=>{if(!dialog.open && this._dialogActive){this._dialogActive=false;close();}};
-      // close synchronously before opening another game modal; the close event is asynchronous.
-      by('society-missions').onclick=()=>{this._dialogActive=false;dialog.close();close();this.app.missions?.openBoard();};
-      this.app.input?.resetMovement();
-      dialog.showModal();this._dialogActive=true;this.state.paused=true;
+      by('society-close').onclick=()=>this.closeConversation();
+      popup.hidden=false;
+      root.NgabragEdgePopups?.layout();
       return true;
     }
     greet(c) {

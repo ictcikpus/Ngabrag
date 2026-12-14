@@ -109,7 +109,7 @@
         if (state.inVehicle || state.vehicleTransition) return hint(prefix + 'vehicle', title, 'Menepi di tempat aman.', priority);
         if (app.power?.flying) return hint(prefix + 'flight', title, 'Mendarat di tempat aman.', priority);
         if (hasMedicine || available.some(item => item.category === 'food')) {
-          const ransel = state.touchUIEnabled ? 'Menu › Ransel' : 'I · Ransel';
+          const ransel = state.touchUIEnabled ? 'Ransel' : 'I · Ransel';
           return hint(prefix + 'inventory', title, `${ransel} · ${hasMedicine ? 'Gunakan obat.' : 'Santap bekal.'}`, priority);
         }
         if (app.life?.heroAct?.type === 'sit') return hint(prefix + 'resting', 'Sedang pulih', 'Tetap duduk sebentar.', priority);

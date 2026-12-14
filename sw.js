@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'ngabrag-pwa:' + scope + ':';
-const release = 'simple-quick-hud-20261214';
+const release = 'edge-popup-20261214';
 const cacheName = prefix + release;
 const shell = new URL('./index.html', scope).href;
 const refreshOnRead = new Set(['./firebase-config.js', './manifest.webmanifest']
@@ -54,6 +54,8 @@ const essentials = [
   './src/combat/aerial-encounter.js',
   './src/combat/throwables.js',
   './src/ui/player-hints.js',
+  './src/ui/edge-popups.js',
+  './src/ui/edge-popups.css',
   './firebase-config.js',
   './manifest.webmanifest',
   './vendor/three-r128.min.js',
