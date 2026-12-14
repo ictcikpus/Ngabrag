@@ -1,3 +1,4 @@
+import { FleetSync } from './multiplayer-fleet.js';
 import { Alliance } from './multiplayer-alliance.js';
 import { firebaseConfig } from './firebase-config.js';
 import { createStrike, strikeHitsHero, estimatePeerVelocity, predictedPeerPosition } from './multiplayer-combat.js';
@@ -203,6 +204,8 @@ export class NgabragMultiplayer {
     this.form = document.getElementById('mp-form');
     this.activePanel = document.getElementById('mp-active');
     this.status = document.getElementById('mp-status');
+    this.fleetStatus = document.getElementById('mp-fleet-status');
+    this.fleet = new FleetSync(this);
     this.badge = document.getElementById('mp-badge');
     this.link = document.getElementById('mp-link');
     this.chat = new NgabragRoomChat(this);
@@ -317,6 +320,7 @@ export class NgabragMultiplayer {
       this.updateBadge();
       await this.enablePvp(room);
       await this.enableSharedWorld(room);
+      await this.fleet?.attach(room);
       if (this.room === room && room.connected) this.alliance?.attach(room);
     } catch (error) {
       await this.leave(errorText(error), false);
@@ -499,7 +503,10 @@ export class NgabragMultiplayer {
     if (!room?.ready) return 'driver';
     if (!vehicle?.sharedId) return null;
     const prefix = `vehicle_${vehicle.sharedId}_`;
-    if (await this.reserveResource(prefix + 'driver')) return 'driver';
+    if (await this.reserveResource(prefix + 'driver')) {
+      if (this.fleet && !await this.fleet.beforeBoard(vehicle,room)) { this.releaseResource(prefix+'driver'); return null; }
+      return 'driver';
+    }
     // Two-wheelers, bicycles and horses have only one seat.
     if (vehicle.type === 'motorbike' || vehicle.type === 'bicycle' || vehicle.type === 'horse') return null;
     // Passengers need an actual driver, not an empty driver's seat.
@@ -509,14 +516,14 @@ export class NgabragMultiplayer {
     return await this.reserveResource(prefix + 'passenger') ? 'passenger' : null;
   }
 
-  releaseResource(resource) {
+  releaseResource(resource, beforeRelease = null) {
     const item = this.claims.get(resource);
     if (!item) return;
     this.claims.delete(resource);
     // The transaction checks the connection token, so an old release cannot
     // clear another player's newly acquired lease.
     if (item.room.connected) {
-      const done = Promise.resolve(item.refreshPromise).catch(() => {})
+      const done = Promise.allSettled([item.refreshPromise, beforeRelease])
         .then(() => releaseLease(this.backend, item.path, item.room.token)).catch(() => {})
         .finally(() => { if (this.pendingReleases.get(resource) === done) this.pendingReleases.delete(resource); });
       this.pendingReleases.set(resource, done);
@@ -524,7 +531,7 @@ export class NgabragMultiplayer {
   }
 
   releaseVehicle(vehicle, seat = 'driver') {
-    if (vehicle?.sharedId) this.releaseResource(`vehicle_${vehicle.sharedId}_${seat}`);
+    if (vehicle?.sharedId) this.releaseResource(`vehicle_${vehicle.sharedId}_${seat}`, seat==='driver'?this.fleet?.finish(vehicle):null);
   }
 
   remoteVehicle(vehicle) {
@@ -533,6 +540,8 @@ export class NgabragMultiplayer {
     for (const peer of this.peers.values()) {
       const v = peer.data.vehicle;
       if (v?.id === vehicle.sharedId && v.seat === 'driver' && now - peer.data.seen < 2500) {
+        const parked=this.fleet?.records.get(vehicle.sharedId);
+        if(parked?.parked&&parked.owner===peer.uid&&parked.token===peer.token&&peer.data.seen<=parked.seen)continue;
         return { ...v, yaw: peer.data.yaw };
       }
     }
@@ -664,6 +673,7 @@ export class NgabragMultiplayer {
     if (!connected) {
       clearTimeout(room.reconnectTimer);
       this.clearPeers();
+      this.fleet?.disconnect();
       this.alliance?.detach();
       this.status.textContent = 'Koneksi terputus. Mencoba menyambung kembali…';
       this.updateBadge();
@@ -687,6 +697,7 @@ export class NgabragMultiplayer {
       this.updateBadge();
       await this.enablePvp(room);
       await this.enableSharedWorld(room);
+      await this.fleet?.attach(room);
       if (this.room === room && room.connected) this.alliance?.attach(room);
     } catch (error) {
       if (!currentRoom()) return;
@@ -713,6 +724,11 @@ export class NgabragMultiplayer {
   async leave(message, manageControls = true) {
     if (manageControls) this.setBusy(true);
     const room = this.room;
+    // Flush the current driver state before removing its lease.
+    if(room)room.fleetLeaving=true;
+    const finalFleet = room?.connected && this.state.vehicleRole!=='passenger' ? this.fleet?.finish(this.state.activeVehicle) : null;
+    if(finalFleet) await finalFleet;
+    if(room&&this.fleet?.supports(this.state.activeVehicle||this.state.vehicleTransition?.vehicle)) this.app.vehicles.leaveRoomFleetRide?.();
     this.room = null;
     clearTimeout(room?.reconnectTimer);
     this.chat?.detach();
@@ -751,6 +767,7 @@ export class NgabragMultiplayer {
         this.app.progress?.save();
       }
       if (room?.ready) this.app.clock.setHour(room.soloHour);
+      this.fleet?.detach(room);
       this.clearSharedVehicles();
       this.form.hidden = false;
       this.activePanel.hidden = true;
@@ -856,7 +873,7 @@ export class NgabragMultiplayer {
           }
         } else {
           // Never apply a strike recorded before we joined or saw this peer.
-          this.peers.set(key, { uid, data, seat, velocity: null,
+          this.peers.set(key, { uid, token:id, data, seat, velocity: null,
             lastStrikeSeq: data.strike?.seq || 0, lastEffectSeq: data.effect?.seq || 0 });
         }
       }
@@ -980,7 +997,7 @@ export class NgabragMultiplayer {
 
   update(dt, now) {
     const room = this.room;
-    if (!room?.ready) return;
+    if (!room?.ready || room.fleetLeaving) return;
     const serverNow = nowFromServer(this.backend);
     if (serverNow - room.startedAt >= roomLifetime) {
       void this.leave('Waktu ruang habis. Buat ruang baru untuk melanjutkan online.');
@@ -989,6 +1006,7 @@ export class NgabragMultiplayer {
     this.alliance?.update(now);
     if (!room.connected || room.syncing) return;
     this.maintainClaims();
+    this.fleet?.update(now);
     if (this.state.inVehicle && this.state.vehicleRole === 'passenger' && this.state.activeVehicle) {
       if (this.remoteVehicle(this.state.activeVehicle)) room.driverMissingAt = 0;
       else {
