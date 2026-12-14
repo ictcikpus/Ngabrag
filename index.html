@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="advanced-physics-20261212">
+  <meta name="ngabrag-release" content="living-traffic-20261214">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -27,6 +27,7 @@
   <script src="./src/world/pedestrian-navigation.js"></script>
   <script src="./src/world/solid-collision.js"></script>
   <script src="./src/world/advanced-physics.js"></script>
+  <script src="./src/world/living-traffic.js"></script>
   <script src="./src/ui/full-world-map.js"></script>
   <script src="./src/world/smart-society.js"></script>
   <script src="./src/world/survival-life.js"></script>
@@ -987,9 +988,11 @@
         <div>
           <div id="hud-veh-name" class="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase truncate max-w-[120px] sm:max-w-[160px]">SEDAN BEKASI–KARAWANG</div>
           <div id="hud-speed-val" class="text-sm sm:text-lg font-black text-amber-400">0 KM/J</div>
+          <div id="hud-fuel" class="text-[10px] font-bold text-cyan-200" hidden></div>
           <div id="hud-veh-condition" class="text-[9px] font-bold text-emerald-300">Kondisi 100%</div>
           <div class="mt-1 h-1 rounded-full overflow-hidden bg-slate-800"><div id="hud-veh-condition-bar" class="h-full bg-emerald-400 transition-all duration-150" style="width:100%"></div></div>
         </div>
+        <button id="btn-hud-fuel" type="button" hidden class="whitespace-pre-line rounded-lg bg-emerald-700 px-2 py-2 text-[10px] font-bold text-white" aria-label="Isi bahan bakar di SPBU">ISI BBM</button>
         <button id="btn-hud-radio" type="button" class="rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-white/15 px-2.5 py-1.5 text-[10px] sm:text-[11px] font-bold text-cyan-300 flex items-center gap-1.5">
           <span data-icon="radio" data-icon-class="w-3.5 h-3.5"></span><span id="hud-radio-label" class="truncate max-w-[100px] sm:max-w-none">Bekasi Pop Hits FM</span>
         </button>
@@ -2737,7 +2740,11 @@
           const gBulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), greenMat);
           gBulb.position.set(tx, 4.85, tz + 0.28);
           this.scene.add(rBulb, gBulb);
-          this.trafficLights.push({ x, z, redMat, greenMat });
+          // Side-facing signal head for east/west traffic.
+          const ewRed=redMat.clone(), ewGreen=greenMat.clone();
+          const sideBox=new THREE.Mesh(new THREE.BoxGeometry(.55,1.5,.55),box.material);sideBox.position.set(tx-.64,5.2,tz);this.scene.add(sideBox);
+          for(const [mat,y] of [[ewRed,5.55],[ewGreen,4.85]]){const bulb=new THREE.Mesh(new THREE.SphereGeometry(.16,8,8),mat);bulb.position.set(tx-.95,y,tz);this.scene.add(bulb);}
+          this.trafficLights.push({ x, z, redMat, greenMat, ewRed, ewGreen });
         });
         this.tlTimer = 0;
       }
@@ -2819,8 +2826,12 @@
         const isGreen = this.tlTimer > 5;
         for (let i = 0; i < this.trafficLights.length; i++) {
           const tl = this.trafficLights[i];
-          tl.redMat.emissiveIntensity = isGreen ? 0.1 : 0.95;
-          tl.greenMat.emissiveIntensity = isGreen ? 0.95 : 0.1;
+          const phase = window.NgabragTraffic?.phase(GameState.clock, i);
+          const ns = phase ? phase === 'ns' : isGreen;
+          const ew = phase ? phase === 'ew' : !isGreen;
+          tl.redMat.emissiveIntensity = ns ? 0.1 : 0.95;
+          tl.greenMat.emissiveIntensity = ns ? 0.95 : 0.1;
+          if(tl.ewRed) {tl.ewRed.emissiveIntensity=ew?.1:.95;tl.ewGreen.emissiveIntensity=ew?.95:.1;}
         }
 
         // Animate Cash Pickups
@@ -3334,26 +3345,27 @@
         const t = v.traffic;
         const hour = GameState.clock ?? 16.5;
         const isDay = hour >= 6 && hour < 18;
-        v.mesh.visible = isDay || v.police || v.disabled;
+        v.mesh.visible = Boolean(window.NgabragTraffic) || isDay || v.police || v.disabled;
         this._updatePolicePatrol(v, dt, hero);
-        if ((!isDay && !v.police) || v.disabled) { v.speed = 0; return; }
+        if ((!window.NgabragTraffic && !isDay && !v.police) || v.disabled) { v.speed = 0; window.NgabragTraffic?.lights(v,dt,hour); return; }
         const near = hero && Math.hypot(hero.pos.x - v.pos.x, hero.pos.z - v.pos.z) < 55;
         if (near) this._trafficDriver(v);
         if (v.driverRig) v.driverRig.root.visible = Boolean(near);
 
         const fx = Math.sin(v.yaw);
         const fz = Math.cos(v.yaw);
-        let target = t.cruise;
+        const LT=window.NgabragTraffic;
+        let target = t.cruise * (LT ? (isDay?1:.78) * (1-.22*(window.ngabragApp?.weather?.level||0)) : 1);
         const clearance = (x, z, width, buffer) => {
           const dx = x - v.pos.x;
           const dz = z - v.pos.z;
           const ahead = dx * fx + dz * fz;
           if (ahead > 0 && ahead < 23 && Math.abs(dx * fz - dz * fx) < width) {
-            target = Math.min(target, Math.max(0, (ahead - buffer) * 1.3));
+            target = LT ? LT.limitForGap(target,ahead,buffer) : Math.min(target, Math.max(0, (ahead - buffer) * 1.3));
           }
         };
         for (const other of this.list) {
-          if (other !== v && other.mesh.visible) clearance(other.pos.x, other.pos.z, 1.8, 4.6);
+          if (other !== v && other.mesh.visible) clearance(other.pos.x, other.pos.z, 1.8, LT?6.1:4.6);
         }
         for (const road of this.world.brokenRoads) clearance(road.x, road.z, 7.5, 11);
         if (hero && !GameState.inVehicle && !GameState.vehicleTransition && Math.abs(hero.pos.y-v.pos.y)<1.5) {
@@ -3362,6 +3374,15 @@
           const dx=hero.pos.x-v.pos.x, dz=hero.pos.z-v.pos.z;
           if(Math.hypot(dx,dz)<4.2 && Math.abs(dx*fz-dz*fx)>1.2) target=Math.min(target,1.2);
         }
+        if(LT){
+          for(const c of window.ngabragApp?.citizens?.list||[])if(!c.atHome&&!c.offShift&&!c.grakhorCaptured&&c.pos&&Math.abs(c.pos.y-v.pos.y)<1.6)clearance(c.pos.x,c.pos.z,1.7,3.6);
+          const signalTarget=LT.signalLimit(t.cruise,v,this.world.trafficLights,hour);
+          target=Math.min(target,signalTarget);
+          // An occasional local courtesy horn, never while waiting at red lights.
+          v.hornWait=Math.max(0,(v.hornWait||0)-dt);
+          v.queueTime=target<.4&&Math.abs(v.speed)<.4&&signalTarget>2?(v.queueTime||0)+dt:0;
+          if(v.queueTime>4&&v.hornWait<=0&&hero&&Math.hypot(hero.pos.x-v.pos.x,hero.pos.z-v.pos.z)<14&&GameState.audioEnabled){this.sound.playHorn(v.type);v.hornWait=16;v.queueTime=0;}
+        } else {
         const northSouth = Math.abs(fz) > 0.75;
         const eastWest = Math.abs(fx) > 0.75;
         const greenNorthSouth = this.world.tlTimer > 5;
@@ -3371,6 +3392,8 @@
             clearance(signal.x, signal.z, 5.3, 8);
           }
         }
+        }
+        const oldYaw=v.yaw;
         v.speed += clamp(target - v.speed, -11 * dt, 3.8 * dt);
         const previousDistance = t.distance;
         t.distance = (t.distance + v.speed * dt) % t.length;
@@ -3381,7 +3404,7 @@
           const probe=hero?.pos?.clone();
           const candidate={...v,pos:{x:p.x,y:v.pos.y,z:p.z}};
           if(hit || (probe && !GameState.inVehicle && !GameState.vehicleTransition && solids.push(probe,solids.shape(candidate)))) {
-            t.distance=previousDistance;v.speed=0;return;
+            t.distance=previousDistance;v.speed=0;LT?.lights(v,dt,hour,{brake:true});return;
           }
         }
         const next = t.route.getPoint(((t.distance + 0.65) % t.length) / t.length);
@@ -3390,6 +3413,7 @@
         v.mesh.position.copy(v.pos);
         v.mesh.rotation.y = v.yaw;
         v.wheels.forEach(wheel => { wheel.rotation.x += v.speed * dt * 2.6; });
+        if(LT){const turn=Math.atan2(Math.sin(v.yaw-oldYaw),Math.cos(v.yaw-oldYaw));LT.lights(v,dt,hour,{steer:turn/Math.max(.01,dt),brake:target<.5});}
       }
 
       _createVehicleMesh(spec) {
@@ -3663,7 +3687,7 @@
         built.root.position.copy(pos);
         built.root.rotation.y = spec.yaw || 0;
         const hour = GameState.clock ?? 16.5;
-        if (spec.traffic) built.root.visible = hour >= 6 && hour < 18;
+        if (spec.traffic) built.root.visible = Boolean(window.NgabragTraffic) || (hour >= 6 && hour < 18);
         this.scene.add(built.root);
 
         const veh = {
@@ -3700,6 +3724,9 @@
           replica: Boolean(spec.replica),
           traffic: spec.traffic || null
         };
+        window.NgabragTraffic?.attach(veh,THREE);
+        const owned=GameState.business?.vehicles?.find(r=>r.id===veh.sharedId);
+        if(owned&&window.NgabragTraffic)veh.fuel=window.NgabragTraffic.fuel({...veh,fuel:owned.fuel});
         this.list.push(veh);
         if (typeof GarageSystem !== 'undefined') GarageSystem.apply(veh);
         return veh;
@@ -3914,17 +3941,20 @@
 
           if (isDriven && !v.disabled) {
             const grip = window.NgabragLivingCity.roadGrip(window.ngabragApp?.weather?.level, v.type, v.speed);
+            const LT=window.NgabragTraffic;
+            // Reserve limp mode keeps a player from being permanently stranded.
+            const empty=LT&&LT.capacity(v)>0&&LT.fuel(v)<=0;
             const throttle = -input.moveY; // Forward = +1, Reverse = -1
             const steer = -input.moveX;
             v.steerLean = steer;
-            const isNitro = input.sprint && throttle > 0.1 && GameState.nitro > 2;
+            const isNitro = !empty && input.sprint && throttle > 0.1 && GameState.nitro > 2;
             const isDrifting = input.crouch && Math.abs(v.speed) > 7 && Math.abs(steer) > 0.2;
 
             if (isNitro) {
               GameState.nitro = Math.max(0, GameState.nitro - 24 * dt / (1 + 0.3 * (v.nitroLvl || 0)));
             }
 
-            const topSpeed = (isNitro ? v.maxSpeed * (1.32 + 0.03 * (v.nitroLvl || 0)) : v.maxSpeed) * grip.speed * (window.ngabragApp?.crisis?.speedFactor(v.pos) ?? 1);
+            const topSpeed = (empty?.19:1) * (isNitro ? v.maxSpeed * (1.32 + 0.03 * (v.nitroLvl || 0)) : v.maxSpeed) * grip.speed * (window.ngabragApp?.crisis?.speedFactor(v.pos) ?? 1);
             if (Math.abs(throttle) > 0.05) {
               v.speed += throttle * v.accel * grip.accel * (isNitro ? 1.35 : 1.0) * dt;
             } else {
@@ -4018,6 +4048,11 @@
               }
             }
 
+            if(LT&&LT.capacity(v)){
+              const before=LT.fuel(v);LT.consume(v,dt,throttle,isNitro);
+              if(before>LT.capacity(v)*.15&&v.fuel<=LT.capacity(v)*.15)showToast('BBM menipis. Isi di SPBU Utara.','alert');
+              if(before>0&&v.fuel<=0)showToast('BBM habis. Mode darurat aktif, menuju SPBU Utara.','alert');
+            }
             if (!v.noEngine) this.sound.updateVehicleEngine(dt, v);
           } else {
             v.speed *= Math.max(0, 1 - 4 * dt);
@@ -4036,6 +4071,7 @@
             v.wheels[w].rotation.x += wheelSpin;
           }
           if (v.animate) v.animate(v, dt, isDriven, this.sound);
+          window.NgabragTraffic?.lights(v,dt,GameState.clock,{steer:isDriven?-input.moveX:0,brake:isDriven&&input.crouch,remote:Boolean(remote)});
         }
       }
     }
@@ -9033,7 +9069,7 @@
           {name:'Gudang Logistik',x:110,z:-110,kind:'service',accent:'#c4b5fd',color:0x64748b,desc:'Kompleks gudang dan halaman',h:6.2},
           {name:'Taman Barat Daya',x:-185,z:110,kind:'nature',accent:'#86efac',color:0x537b43,desc:'Taman terbuka dan tempat duduk',h:0},
           {name:'Ruko Karawang',x:110,z:110,kind:'food',accent:'#fdba74',color:0xa68b73,desc:'Deretan pertokoan dan area parkir',h:5.2,parking:true},
-          {name:'SPBU Utara',x:-35,z:-185,kind:'transport',accent:'#fda4af',color:0x76818a,desc:'Area SPBU dan istirahat (belum ada isi BBM)',h:3.5,parking:true},
+          {name:'SPBU Utara',x:-35,z:-185,kind:'transport',accent:'#fda4af',color:0x76818a,desc:'Isi BBM saat kendaraan berhenti · Rp10.000/liter',h:3.5,parking:true},
           {name:'Lapangan Selatan',x:110,z:185,kind:'sport',accent:'#93c5fd',color:0x527b46,desc:'Lapangan terbuka dan tempat duduk',h:0}
         ];
         this.world.expansionFootprints = [];
@@ -14728,6 +14764,12 @@
 
         document.getElementById('btn-hud-cam')?.addEventListener('click', () => this.cycleCameraMode());
         document.getElementById('btn-hud-radio')?.addEventListener('click', () => this.cycleRadio());
+        document.getElementById('btn-hud-fuel')?.addEventListener('click', () => {
+          const LT=window.NgabragTraffic,v=GameState.activeVehicle;if(!LT||!v)return;
+          const q=LT.refuel(GameState,v);
+          if(!q){showToast('Berhenti di SPBU dan pastikan saldo cukup.','alert');return;}
+          showToast(`Isi ${q.liters.toFixed(1)} L · Rp${q.cost.toLocaleString('id-ID')}`,'wallet');this.progress.save();this.updateHUD();
+        });
 
         this._setGameAudio(GameState.audioEnabled, false);
         document.getElementById('btn-hud-audio')?.addEventListener('click', () => {
@@ -15238,6 +15280,11 @@
             if (hpDisplay) { hpDisplay.textContent = `Kondisi ${hpPct}%${this.weather.level > 0.5 && GameState.activeVehicle.type !== 'horse' ? ' · Jalan licin' : ''}`; hpDisplay.className = `text-[9px] font-bold ${hpPct <= 35 ? 'text-rose-300' : 'text-emerald-300'}`; }
             if (hpProgress) { hpProgress.style.width = `${hpPct}%`; hpProgress.className = `h-full transition-all duration-150 ${hpPct <= 35 ? 'bg-rose-500' : hpPct <= 65 ? 'bg-amber-400' : 'bg-emerald-400'}`; }
             if (rLab) rLab.textContent = RADIO_STATIONS[GameState.radioIndex];
+            const LT=window.NgabragTraffic,v=GameState.activeVehicle,f=document.getElementById('hud-fuel'),b=document.getElementById('btn-hud-fuel');
+            if(LT){const cap=LT.capacity(v),driver=GameState.vehicleRole!=='passenger';
+              if(f){f.hidden=!cap||!driver;if(cap&&driver){const pct=Math.round(LT.fuel(v)/cap*100);f.textContent=`BBM ${pct}%${pct===0?' · Darurat':''}`;f.style.color=pct<=15?'#fbbf24':'#a5f3fc';}}
+              if(b){b.hidden=!cap||!driver||!LT.atStation(v);b.disabled=!!(v.disabled||Math.abs(v.speed)>.5||!LT.quote(GameState,v).liters);b.textContent=b.disabled?'ISI BBM':'ISI BBM\nRp'+LT.quote(GameState,v).cost.toLocaleString('id-ID');}
+            }
           } else {
             speedo.classList.add('hidden');
           }

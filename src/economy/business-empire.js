@@ -12,7 +12,7 @@
   const entry=(raw,def)=>({owned:raw?.owned===true,stock:integer(raw?.stock,def.capacity||0),pending:integer(raw?.pending,150000),sold:integer(raw?.sold),revenue:integer(raw?.revenue),expenses:integer(raw?.expenses),collected:integer(raw?.collected),elapsed:Math.min(def.interval||0,Math.max(0,Number.isFinite(raw?.elapsed)?raw.elapsed:0)),open:raw?.open!==false});
   function restore(raw){
     const result={home:raw?.home===true,warung:entry(raw?.warung,assets.warung),workshop:entry(raw?.workshop,assets.workshop),vehicles:[]};
-    for(const id of VEHICLES){const v=Array.isArray(raw?.vehicles)?raw.vehicles.find(x=>x?.item===id):null;if(v&&/^p[a-z0-9]{8,20}$/.test(v.id)&&!result.vehicles.some(x=>x.id===v.id)) result.vehicles.push({item:id,id:v.id,condition:typeof v.condition==='number'&&Number.isFinite(v.condition)?Math.max(0,Math.min(1,v.condition)):1});}
+    for(const id of VEHICLES){const v=Array.isArray(raw?.vehicles)?raw.vehicles.find(x=>x?.item===id):null;if(v&&/^p[a-z0-9]{8,20}$/.test(v.id)&&!result.vehicles.some(x=>x.id===v.id)) result.vehicles.push({item:id,id:v.id,...(Number.isFinite(v.fuel)?{fuel:Math.max(0,Math.min(id==='veh_superbike'?12:45,v.fuel))}:{}),condition:typeof v.condition==='number'&&Number.isFinite(v.condition)?Math.max(0,Math.min(1,v.condition)):1});}
     return result;
   }
   function buy(g,id){const d=Object.prototype.hasOwnProperty.call(assets,id)?assets[id]:null,b=g.business;if(!d||!b||!Number.isFinite(g.cash))return false;if(id==='home'?b.home:b[id].owned)return false;if(g.cash<d.price)return false;g.cash-=d.price;if(id==='home')b.home=true;else b[id].owned=true;return true;}
@@ -39,7 +39,7 @@
     open(){if(this.g.paused||!this.safe()||this.modal.open)return;this.g.paused=true;this.app.input?.resetMovement();this.render();this.modal.showModal();}
     persist(){this.app.updateHUD();this.app.progress?.save();}
     findVehicle(v){return this.app.vehicles.list.find(x=>x.sharedId===v.id&&!x.replica);}
-    snapshot(){for(const rec of this.g.business.vehicles){const v=this.findVehicle(rec);if(v)rec.condition=Math.max(0,Math.min(1,v.integrity/v.maxIntegrity));}return this.g.business;}
+    snapshot(){for(const rec of this.g.business.vehicles){const v=this.findVehicle(rec);if(v){rec.condition=Math.max(0,Math.min(1,v.integrity/v.maxIntegrity));if(root.NgabragTraffic)rec.fuel=root.NgabragTraffic.fuel(v);}}return this.g.business;}
     buyVehicle(item){const id='p'+(root.crypto?.randomUUID?.().replace(/-/g,'').slice(0,14)||Math.random().toString(36).slice(2).padEnd(10,'0')+Math.random().toString(36).slice(2,6));if(!acquireVehicle(this.g,item,id))return false;this.persist();return true;}
     parkingSpot(){const a=this.app,p=a.hero.pos;const anchors=this.near('home')?[[HOME.x+8,HOME.z+7],[HOME.x-8,HOME.z+7],[HOME.x+8,HOME.z+2],[HOME.x-8,HOME.z+2]]:[[38,-30],[46,-30],[30,-30],[48,-28],[28,-28]];for(const [x,z] of anchors){if(Math.abs(x)>a.world.worldLimit-5||Math.abs(z)>a.world.worldLimit-5||a.world.isCircleBlocked(x,z,2.8)||a.world.getBuildingAt(x,z)||a.vehicles.list.some(v=>Math.hypot(v.pos.x-x,v.pos.z-z)<5)||Math.hypot(p.x-x,p.z-z)<2.8)continue;return {x,z};}return null;}
     retrieve(rec){if(!this.garageNear()||this.app.vehicles.list.some(v=>v.sharedId===rec.id)||rec.condition<=0)return false;const spot=this.parkingSpot(),item=this.app.shopCtrl.catalog.find(x=>x.id===rec.item);if(!spot||!item)return false;const v=this.app.vehicles.addVehicle({...item.vehSpec,...spot,sharedId:rec.id,yaw:Math.PI});v.integrity=v.maxIntegrity*rec.condition;this.app.vehicles._updateBodyDamage(v);return true;}
