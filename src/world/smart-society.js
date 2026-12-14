@@ -30,13 +30,26 @@
     if (t === 'shift' || t === 'sweep' || t === 'garden') return 'Kegiatan harian';
     return 'Warga';
   }
+  const personalities=['Ramah','Tenang','Pemalu','Tegas'];
+  function personality(c) {
+    const key=String(c?.societyId || c?.name || '');
+    let hash=0; for(const char of key) hash=(hash*31+char.charCodeAt(0))>>>0;
+    return personalities[hash%personalities.length];
+  }
+  function mood(c, trust, rt, elapsed) {
+    if(c?.downTimer>0 || c?.staggerTimer>0) return 'Terluka';
+    if(rt?.alarmUntil>elapsed || c?.flee>0 || trust<=-15) return 'Takut';
+    if(c?.hostile>0 || c?.angryTimer>0) return 'Marah';
+    if(trust<0) return 'Waspada';
+    return trust>=FRIEND?'Senang':'Tenang';
+  }
   class Society {
     constructor(app, state, notify, now = () => Date.now()) {
       this.app=app; this.state=state; this.notify=notify; this.now=now;
       this.record=state.society=restore(state.society,now());
       this.elapsed=0; this.scan=0; this.nextReaction=0;
       this.runtime=new WeakMap();
-      this.nextRumor=0;
+      this.nextRumor=0; this.nextAlarm=0;
       // Only the initial, deterministic roster is persisted; transient police,
       // mission actors and remote heroes never acquire a saved identity.
       app.citizens.list.forEach((c,i)=>{ if (civilian(c)) c.societyId=`cit-${i}`; });
@@ -59,11 +72,66 @@
     prompt(c) {
       if (!c?.societyId) return `Sapa ${c.name}`;
       if (!available(c)) return `${c.name} sedang tidak bisa diajak bicara`;
-      return `${this.trust(c)<0?'Minta maaf ke':'Sapa'} ${c.name} · ${this.status(c)}`;
+      return `Bicara dengan ${c.name} · ${this.mood(c)}`;
+    }
+    mood(c) { return mood(c,this.trust(c),this.runtimeFor(c),this.elapsed); }
+    conversation(c, choice) {
+      if(!this.canTalk(c) || this.mood(c)==='Takut' && this.runtimeFor(c).alarmUntil>this.elapsed) return null;
+      const trust=this.trust(c), style=personality(c);
+      if(choice==='work') return trust>=FRIEND && this.record.reputation>-15 && !this.app.missions?.stars
+        ? 'Ada titipan untuk teman. Coba lihat Papan Misi saat saya masih di dekatmu.'
+        : 'Coba Papan Misi untuk pekerjaan kurir dan bantuan warga.';
+      if(choice==='area') return this.state.clock>=18 || this.state.clock<6
+        ? 'Hari sudah gelap. Gunakan peta untuk mencari tujuan dan hati-hati di jalan.'
+        : 'Buka peta untuk mencari SPBU, terminal, taman, sekolah atau rumah sakit.';
+      if(choice==='news') return this.app.missions?.stars>0?'Petugas sedang mencari kamu. Selesaikan masalah dulu.'
+        : this.record.reputation>=15?'Warga menghargai bantuanmu. Terima kasih!'
+        : this.record.reputation<=-15?'Warga masih khawatir. Semoga keadaan membaik.'
+        : style==='Pemalu'?'Maaf, saya tidak banyak tahu.':'Kota ramai hari ini. Semoga semua baik-baik saja.';
+      return null;
+    }
+    // Short, local reactions. No trust/heat change merely for witnessing a hazard.
+    alarm(pos, radius=16) {
+      if(!pos || this.elapsed<this.nextAlarm) return 0;
+      this.nextAlarm=this.elapsed+2;
+      const actors=this.app.citizens.list.filter(c=>available(c) && near(c.pos,pos,radius))
+        .sort((a,b)=>range(a.pos,pos)-range(b.pos,pos)).slice(0,8);
+      for(const c of actors) {
+        const rt=this.runtimeFor(c); rt.alarmUntil=this.elapsed+7;
+        rt.nextReaction=this.elapsed+8;
+        if(!c.fixed) { c.flee=Math.max(c.flee||0,4); c.greetTimer=0; c.societyAlarmOrigin={x:pos.x,z:pos.z}; }
+      }
+      if(actors[0]) this.app.life?.say(actors[0],'Awas! Menjauh dari bahaya!',2.5);
+      return actors.length;
+    }
+    openConversation(c) {
+      if(!c?.societyId || !this.canTalk(c) || this.state.paused || this.app.manualPause || this.app.missions?.stars>0 || this.app.recovery?.active || this.app.forest?.chapterScene || this.runtimeFor(c).alarmUntil>this.elapsed) return false;
+      if(typeof document==='undefined' || document.querySelector('dialog[open]')) return false;
+      const dialog=document.getElementById('society-dialog');
+      if(!dialog || typeof dialog.showModal!=='function') return false;
+      const by=id=>document.getElementById(id);
+      const text=by('society-line');
+      const refresh=()=>{by('society-name').textContent=c.name;by('society-status').textContent=`${role(c)} · ${personality(c)} · ${this.mood(c)} · ${this.status(c)}`;by('society-greet').textContent=this.trust(c)<0?'Minta maaf':'Sapa warga';};
+      refresh();text.textContent=this.trust(c)<0?'Saya masih butuh waktu.':'Ada yang bisa saya bantu?';
+      for(const choice of ['work','area','news']) by('society-'+choice).onclick=()=>{text.textContent=this.conversation(c,choice)||'Percakapan tidak tersedia.';};
+      by('society-greet').onclick=()=>{
+        const result=this.greet(c);
+        if(!result || result.blocked){text.textContent='Beri saya waktu sebentar.';return;}
+        text.textContent=result.line;refresh();
+        if(result.changed) this.app.progress?.save();
+      };
+      by('society-close').onclick=()=>dialog.close();
+      const close=()=>{this.state.paused=false;this.app.input?.resetMovement();this.app.lastTime=performance.now();};
+      dialog.onclose=()=>{if(!dialog.open && this._dialogActive){this._dialogActive=false;close();}};
+      // close synchronously before opening another game modal; the close event is asynchronous.
+      by('society-missions').onclick=()=>{this._dialogActive=false;dialog.close();close();this.app.missions?.openBoard();};
+      this.app.input?.resetMovement();
+      dialog.showModal();this._dialogActive=true;this.state.paused=true;
+      return true;
     }
     greet(c) {
       if (!c?.societyId) return null;
-      if (!this.canTalk(c)) return {blocked:true};
+      if (!this.canTalk(c) || this.runtimeFor(c).alarmUntil>this.elapsed) return {blocked:true};
       const rt=this.runtimeFor(c);
       if (this.elapsed < (rt.nextTalk || 0)) return {blocked:true};
       rt.nextTalk=this.elapsed+4;
@@ -89,12 +157,13 @@
       const rt=this.runtimeFor(c);
       if (this.elapsed < (rt.nextIncident || 0)) return false;
       rt.nextIncident=this.elapsed+3;
+      rt.alarmUntil=this.elapsed+5;
       this.record.incidents=Math.min(99999,this.record.incidents+1);
       this.record.reputation=int(this.record.reputation-(fromVehicle?8:5),-100,100);
       if(c.societyId) this.adjust(c,fromVehicle?-15:-10);
       const witnesses=this.app.citizens.list.filter(o=>o!==c && o.societyId && available(o) && near(o.pos,c.pos,12))
         .sort((a,b)=>range(a.pos,c.pos)-range(b.pos,c.pos)).slice(0,4);
-      for(const w of witnesses) this.adjust(w,-4);
+      for(const w of witnesses) { this.adjust(w,-4); this.runtimeFor(w).alarmUntil=this.elapsed+5; }
       const w=witnesses[0];
       if(w && this.elapsed>=this.nextReaction) {
         this.nextReaction=this.elapsed+5;
@@ -157,5 +226,5 @@
       }
     }
   }
-  root.NgabragSmartSociety=Object.freeze({Society,restore,label,reputation,protectedFight,available,FRIEND});
+  root.NgabragSmartSociety=Object.freeze({Society,restore,label,reputation,protectedFight,available,personality,mood,FRIEND});
 })(window);

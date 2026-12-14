@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
-  <meta name="ngabrag-release" content="living-traffic-20261214">
+  <meta name="ngabrag-release" content="intelligent-society-20261214">
   <link rel="icon" type="image/png" sizes="64x64" href="./icons/ngabrag-favicon-64.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/ngabrag-logo-180.png">
@@ -837,6 +837,18 @@
       <div style="margin-top:9px;height:5px;border-radius:10px;background:#21404a;overflow:hidden"><div id="recovery-fill" style="height:100%;background:#6ee7b7"></div></div>
     </div>
   </section>
+  <dialog id="society-dialog" aria-labelledby="society-name" style="width:min(420px,92vw);max-height:85dvh;overflow:auto;background:#101d2b;color:#f1f5f9;border:1px solid #41556b;border-radius:16px;padding:18px;box-sizing:border-box;margin:auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><strong id="society-name" style="font-size:19px"></strong><button id="society-close" type="button" class="glass-pill px-3 py-2" aria-label="Tutup percakapan">Tutup ×</button></div>
+    <p id="society-status" style="font-size:12px;color:#a7c9bd;margin:6px 0 12px"></p>
+    <p id="society-line" aria-live="polite" style="background:#213246;border-radius:10px;padding:12px;min-height:55px;margin-bottom:12px"></p>
+    <div style="display:grid;gap:7px">
+      <button id="society-greet" type="button" class="glass-pill px-3 py-2 text-left">Sapa warga</button>
+      <button id="society-work" type="button" class="glass-pill px-3 py-2 text-left">Ada pekerjaan?</button>
+      <button id="society-area" type="button" class="glass-pill px-3 py-2 text-left">Tanya lokasi</button>
+      <button id="society-news" type="button" class="glass-pill px-3 py-2 text-left">Bagaimana kabar kota?</button>
+      <button id="society-missions" type="button" class="glass-pill px-3 py-2 text-left text-emerald-300">Buka Papan Misi</button>
+    </div>
+  </dialog>
   <dialog id="full-map-dialog" aria-labelledby="full-map-title">
     <header class="full-map-bar"><h2 id="full-map-title">PETA DUNIA NGABRAG</h2><div class="full-map-bar"><select id="full-map-area" aria-label="Wilayah peta"></select><button type="button" id="btn-full-map-close">Tutup peta ×</button></div></header>
     <div class="full-map-tools"><select id="full-map-filter" aria-label="Filter peta"><option value="all">Semua</option><option value="places">Lokasi</option><option value="mission">Misi</option><option value="peer">Pemain</option></select><select id="full-map-location" aria-label="Cari lokasi"></select><button id="full-map-minus" type="button" aria-label="Perkecil">−</button><span id="full-map-zoom">100%</span><button id="full-map-plus" type="button" aria-label="Perbesar">+</button><button id="full-map-reset" type="button">Reset</button></div>
@@ -3788,6 +3800,7 @@
           app?.camCtrl?.addShake(.5 * (1-distance/24), .40);
         }
         this.sound.playDestruction(true, distance);
+        app?.society?.alarm?.(center);
         // A collapsed bonnet, open twisted door and lowered shell remain solid.
         if (v.hood) { v.hood.rotation.set(-1.15,.25,.35); v.hood.position.z -= .24; }
         if (v.doorPivot) v.doorPivot.rotation.y = .65;
@@ -4974,6 +4987,7 @@
           if (c._taunt > 0) c._taunt -= dt;
           if (c._vehicleShout > 0) c._vehicleShout -= dt;
           if (c.flee > 0) c.flee -= dt;
+          if (!(c.flee > 0)) c.societyAlarmOrigin = null;
           const stars = this.life && this.life.app.missions ? this.life.app.missions.stars : 0;
           const heroPos = GameState.inVehicle && GameState.activeVehicle ? GameState.activeVehicle.pos : hero.pos;
           const dangerDist = Math.hypot(heroPos.x - c.pos.x, heroPos.z - c.pos.z);
@@ -5040,7 +5054,8 @@
           } else if (c.hostile > 0 && c.staggerTimer > 0) {
             // Stay in place during recoil rather than resuming civilian wandering.
           } else if (c.flee > 0) {
-            c.yaw = Math.atan2(c.pos.x - hero.pos.x, c.pos.z - hero.pos.z);
+            const danger = c.societyAlarmOrigin || hero.pos;
+            c.yaw = Math.atan2(c.pos.x - danger.x, c.pos.z - danger.z);
             let fs = 4.6;
             if (c.thief) {
               c.yaw += Math.sin((this.life ? this.life.t : 0) * 0.9 + 1) * 0.7;
@@ -10770,6 +10785,7 @@
             <div class="flex items-center justify-center gap-2"><span id="wanted-stars" class="inline-flex items-center gap-0.5 text-rose-400"></span><span id="wanted-label" class="text-[10px] sm:text-[11px] font-black text-rose-300">DICARI PETUGAS</span></div>
             <div class="h-1.5 w-40 rounded-full bg-slate-800 overflow-hidden mt-0.5"><div id="wanted-bar" class="h-full bg-rose-500" style="width:0%"></div></div>
             <div id="wanted-hint" class="text-[9px] sm:text-[10px] text-slate-300 font-bold mt-0.5">Kabur! Tiarap jauh dari mereka atau masuk bangunan.</div>
+            <button id="wanted-surrender" type="button" class="hidden pointer-events-auto glass-pill rounded-lg px-2 py-1 mt-1 text-[11px] text-emerald-200">Menyerahkan diri</button>
           </div>
           <div id="hud-mission" class="hidden glass-panel rounded-2xl px-3 py-1.5 border border-amber-400/50 text-center shadow-lg max-w-[92vw]">
             <div id="ms-title" class="text-[10px] sm:text-[11px] font-black text-amber-300"></div>
@@ -10780,6 +10796,7 @@
         document.body.appendChild(wrap);
         this.newOfferButton = wrap.querySelector('#hud-new-mission');
         this.newOfferButton.addEventListener('click', () => this.openBoard());
+        wrap.querySelector('#wanted-surrender')?.addEventListener('click', () => this.surrender());
 
         const btn = document.createElement('button');
         btn.id = 'btn-hud-missions';
@@ -11032,6 +11049,7 @@
 
       // ---------------- hook dari sistem lain ----------------
       onCitizenHit(c, dmg, fromVehicle) {
+        if (!(dmg > 0)) return;
         const m = this.active;
         if (m && m.type === 'copet' && c === m.thief) {
           m.thief.flee = 0;
@@ -11077,14 +11095,32 @@
       }
 
       addHeat(n) {
-        const was = this.stars;
+        if (!(n > 0)) return;
+        const was = this.stars, before = this.heat;
         this.heat = Math.min(110, this.heat + n);
+        this.lastOffense = this.t;
         this.grace = 7;
         this._calcStars();
         if (this.stars > 0 && this.enforcers.length === 0) this.spawnT = Math.min(this.spawnT, 1.5);
-        if (this.stars > was && was === 0) { showToast('DICARI PETUGAS! Kabur sebelum Satpol & Polisi menangkapmu!', 'alert'); this.app.sound.playHorn && this.app.sound.playHorn('coupe'); Haptics.buzz([50, 40, 50]); }
+        if (this.stars === 0 && before === 0) showToast('Peringatan petugas: hentikan pelanggaran. Pelanggaran berulang memicu pengejaran.', 'alert');
+        if (this.stars > was && was === 0) { showToast('DICARI PETUGAS! Hentikan kerusuhan atau selesaikan dengan petugas.', 'alert'); this.app.sound.playHorn && this.app.sound.playHorn('coupe'); Haptics.buzz([50, 40, 50]); }
       }
 
+      canSurrender() {
+        if (!this.stars || this.t - (this.lastOffense ?? this.t) < 5 || GameState.inVehicle || GameState.vehicleTransition || GameState.roomTransition || GameState.currentBuilding || GameState.paused || this.app.manualPause || this.app.power?.flying || this.app.life?.busy || this.app.recovery?.active || this.app.forest?.active || this.app.learningArena?.active) return false;
+        const p = this.app.hero.pos;
+        return this.enforcers.some(e => e.enforcer && !(e.downTimer>0) && !(e.downBlend>0.05) && Math.abs(e.pos.y-p.y)<1.5 && Math.hypot(e.pos.x-p.x,e.pos.z-p.z)<6);
+      }
+      surrender() {
+        if (!this.canSurrender()) return false;
+        const cost = Math.min(Math.max(0, Number(GameState.cash)||0), this.stars*10000);
+        GameState.cash -= cost;
+        if (this.app.progress?.save?.() === false) { GameState.cash += cost; showToast('Gagal menyimpan penyelesaian. Coba lagi.', 'alert'); return false; }
+        this.heat=0; this.stars=0; this.grace=0;
+        for (const e of this.enforcers) { e.hostile=0; e.atk=null; e.leave=0; e.truce=10; }
+        showToast(`Pelanggaran diselesaikan. Denda ${formatRupiah(cost)}.`, 'shield');
+        this.app.updateHUD?.(); this._updateHud(); return true;
+      }
       _calcStars() { this.stars = this.heat >= 20 ? Math.min(5, Math.ceil(this.heat / 22)) : 0; }
 
       // ---------------- update ----------------
@@ -11151,22 +11187,8 @@
         const seePos = GameState.inVehicle && GameState.activeVehicle ? GameState.activeVehicle.pos : hero.pos;
         // pasukan Satpol yang masih hidup
         this.enforcers = this.enforcers.filter(e => cm.list.indexOf(e) >= 0);
-        // Pada tingkat kerusuhan puncak, polisi menyiapkan cegatan di depan jalan.
+        // Existing officers must travel normally rather than teleporting in front of the hero.
         const chaseVehicle = GameState.inVehicle ? GameState.activeVehicle : null;
-        if (this.stars >= 4 && chaseVehicle && Math.abs(chaseVehicle.speed) > 8) {
-          this.enforcers.forEach(e => {
-            if (e.downTimer > 0 || Math.hypot(e.pos.x - seePos.x, e.pos.z - seePos.z) < 68) return;
-            const lead = 17 + Math.random() * 10;
-            const side = (Math.random() - 0.5) * 13;
-            const sign = chaseVehicle.speed >= 0 ? 1 : -1;
-            const limit = this.app.world.worldLimit - 10;
-            e.pos.x = clamp(seePos.x + Math.sin(chaseVehicle.yaw) * lead * sign + Math.cos(chaseVehicle.yaw) * side, -limit, limit);
-            e.pos.z = clamp(seePos.z + Math.cos(chaseVehicle.yaw) * lead * sign - Math.sin(chaseVehicle.yaw) * side, -limit, limit);
-            this.app.world.resolveCircleCollision(e.pos, 0.65);
-            e.pos.y = this.app.world.getGroundHeight(e.pos.x, e.pos.z);
-            e._vehicleAttackCd = 0.3;
-          });
-        }
         let nearest = 1e9;
         this.enforcers.forEach(e => { nearest = Math.min(nearest, Math.hypot(e.pos.x - seePos.x, e.pos.z - seePos.z)); });
         if (this.heat > 0) {
@@ -11186,23 +11208,7 @@
         }
         const want = this.stars === 0 ? 0 : Math.min(4, this.stars === 5 ? 4 : Math.max(1, this.stars === 4 ? 3 : this.stars));
         const polWant = this.stars >= 2 ? Math.min(3, this.stars - 1) : 0;
-        // keonaran: banyak warga berkelahi / tumbang di dekat Hero -> polisi dikerahkan
-        this.riotT = (this.riotT || 0) - dt;
-        this._riotChk = (this._riotChk || 0) - dt;
-        if (this._riotChk <= 0) {
-          this._riotChk = 1;
-          let n = 0;
-          cm.list.forEach(c => {
-            if (c.enforcer || c.mission) return;
-            if (Math.hypot(c.pos.x - seePos.x, c.pos.z - seePos.z) > 30) return;
-            if (c.hostile > 0 || c.downTimer > 0) n++;
-          });
-          if (n >= 2 && this.riotT <= 0) {
-            this.riotT = 30;
-            this.addHeat(26);
-            showToast('KERUSUHAN! Polisi dikerahkan ke lokasi!', 'alert');
-          }
-        }
+        // Nearby NPC combat alone is not evidence of a player offence.
         // spawn
         this.spawnT -= dt;
         const polCount = this.enforcers.filter(e => e.tier === 'polisi').length;
@@ -11222,7 +11228,8 @@
             x = seePos.x + Math.sin(ang) * (24 + Math.random() * 8);
             z = seePos.z + Math.cos(ang) * (24 + Math.random() * 8);
           }
-          x = Math.max(-115, Math.min(115, x)); z = Math.max(-115, Math.min(115, z));
+          const limit = this.app.world.worldLimit - 10;
+          x = clamp(x, -limit, limit); z = clamp(z, -limit, limit);
           const p = new THREE.Vector3(x, 0, z);
           for (let k = 0; k < 4; k++) this.app.world.resolveCircleCollision(p, 0.8);
           let c;
@@ -11267,6 +11274,8 @@
               `<span class="${i < this.stars ? 'text-rose-400' : 'text-slate-600'}">${GameIcons.svg('star', 'w-3 h-3')}</span>`).join('');
             document.getElementById('wanted-label').textContent = this.stars >= 4 ? 'KERUSUHAN MAKSIMUM!' : (this.stars >= 2 ? 'DIKEJAR POLISI' : 'DICARI SATPOL PP');
             document.getElementById('wanted-bar').style.width = `${Math.min(100, this.heat / 1.1)}%`;
+            const surrender = document.getElementById('wanted-surrender');
+            if (surrender) { const ready=this.canSurrender(); surrender.classList.toggle('hidden', !ready); if(ready) surrender.textContent=`Menyerahkan diri · ${formatRupiah(Math.min(Math.max(0,GameState.cash),this.stars*10000))}`; }
             const near = this.enforcers.some(e => Math.hypot(e.pos.x - this.app.hero.pos.x, e.pos.z - this.app.hero.pos.z) < 18);
             document.getElementById('wanted-hint').textContent = GameState.inVehicle && this.stars >= 3 ? 'Kendaraan bisa dirusak! Saat berhenti, Hero bisa ditarik keluar.' : (near ? 'Petugas dekat! Jauhi mereka agar bintang turun.' : (this.app.hero.stance >= 1 || GameState.currentBuilding ? 'Bersembunyi... bintang menurun.' : 'Menjauh & tiarap/jongkok untuk sembunyi.'));
           } else wEl.classList.add('hidden');
@@ -15019,6 +15028,7 @@
           return;
         }
         if (GameState.nearestCitizen && !GameState.nearestCitizen.grakhorCaptured && !(GameState.nearestCitizen.grakhorPanic > 0)) {
+          if (this.society.openConversation(GameState.nearestCitizen)) return;
           if (this.citizens.greetCitizen(GameState.nearestCitizen)) this.hero.triggerEmote();
           return;
         }
